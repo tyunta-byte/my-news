@@ -1,8 +1,126 @@
 {
-  "_説明": "ジャンル・情報源を変えるときはこのファイルだけ編集。feeds に RSS を足せば取得元が増えます。keywords に当たった記事がそのジャンルに分類されます（英字はたとえば AI が said に当たらないよう単語単位で判定）。",
+  "_説明": "ジャンル・情報源を変えるときはこのファイルだけ編集。feeds に RSS を足せば取得元が増えます。keywords に当たった記事がそのジャンルに分類されます（英字は単語単位で判定）。watch_queries に語を足すと、その話題を Google ニュースから毎回集めます（「出ない」と言われた話題はここへ）。aliases は検索の言い換え辞書（例: スタエン で検索すると STARTO も探す）。",
+  "_説明_highlight": "highlight_journals: 論文に「注目誌」マークを付ける雑誌名。末尾 * は前方一致。",
   "retention_days": 30,
-  "max_archive_items": 15000,
   "latest_hours": 48,
+  "max_items_per_day": 12000,
+  "max_latest_items": 8000,
+  "google_rotation": 2,
+  "watch_queries": [],
+  "aliases": {
+    "スタエン": [
+      "STARTO",
+      "スタートエンターテイメント",
+      "スタート・エンターテイメント",
+      "スタート社"
+    ],
+    "STARTO": [
+      "スタエン",
+      "スタートエンターテイメント",
+      "スタート・エンターテイメント"
+    ],
+    "ジャニーズ": [
+      "STARTO",
+      "スタートエンターテイメント",
+      "SMILE-UP"
+    ],
+    "カウコン": [
+      "カウントダウンコンサート",
+      "カウントダウン・コンサート"
+    ],
+    "カウントダウン": [
+      "カウコン",
+      "カウントダウンコンサート"
+    ],
+    "年末": [
+      "大みそか",
+      "大晦日",
+      "年越し"
+    ],
+    "紅白": [
+      "紅白歌合戦"
+    ],
+    "AI": [
+      "人工知能",
+      "生成AI"
+    ],
+    "人工知能": [
+      "AI"
+    ],
+    "雇用保険": [
+      "失業手当",
+      "失業給付",
+      "基本手当",
+      "育児休業給付"
+    ],
+    "高齢者": [
+      "シニア",
+      "高年齢",
+      "65歳以上",
+      "70歳"
+    ],
+    "定義": [
+      "要件",
+      "対象",
+      "基準",
+      "条件",
+      "とは"
+    ],
+    "年収の壁": [
+      "103万円",
+      "106万円",
+      "130万円",
+      "178万円"
+    ],
+    "米国": [
+      "アメリカ",
+      "米政府"
+    ],
+    "アメリカ": [
+      "米国"
+    ],
+    "トランプ": [
+      "トランプ氏",
+      "トランプ大統領",
+      "Trump"
+    ],
+    "日銀": [
+      "日本銀行"
+    ],
+    "FRB": [
+      "米連邦準備制度理事会",
+      "Fed"
+    ],
+    "イスラエル": [
+      "ガザ",
+      "ネタニヤフ"
+    ],
+    "大谷": [
+      "大谷翔平",
+      "Ohtani"
+    ],
+    "代謝工学": [
+      "metabolic engineering"
+    ],
+    "合成生物学": [
+      "synthetic biology"
+    ]
+  },
+  "highlight_journals": [
+    "Nature*",
+    "Science",
+    "Science (New York, N.Y.)",
+    "Science Advances",
+    "Cell",
+    "Cell Systems",
+    "Molecular Cell",
+    "Proceedings of the National Academy of Sciences*",
+    "PNAS",
+    "Metabolic Engineering",
+    "ACS Synthetic Biology",
+    "Trends in Biotechnology",
+    "Nucleic Acids Research"
+  ],
   "genres": [
     {
       "id": "ai",
@@ -192,6 +310,236 @@
         "bioproduction"
       ],
       "exclude": []
+    },
+    {
+      "id": "politics",
+      "name": "政治",
+      "emoji": "🏛",
+      "queries": [
+        "国会",
+        "首相 会見",
+        "自民党",
+        "選挙 情勢",
+        "法案 成立",
+        "野党",
+        "官房長官"
+      ],
+      "keywords": [
+        "首相",
+        "内閣",
+        "国会",
+        "衆院",
+        "参院",
+        "衆議院",
+        "参議院",
+        "自民",
+        "立憲",
+        "維新",
+        "公明",
+        "国民民主",
+        "共産党",
+        "参政党",
+        "れいわ",
+        "選挙",
+        "与党",
+        "野党",
+        "閣議",
+        "官房長官",
+        "大臣",
+        "知事選",
+        "政治資金",
+        "法案",
+        "補正予算",
+        "予算案",
+        "政権"
+      ],
+      "exclude": []
+    },
+    {
+      "id": "life",
+      "name": "社会・くらし",
+      "emoji": "🏠",
+      "queries": [
+        "雇用保険",
+        "年金 改正",
+        "社会保険 パート",
+        "最低賃金",
+        "年収の壁",
+        "介護保険",
+        "子育て支援 給付",
+        "物価 値上げ",
+        "税制改正",
+        "保険料 負担",
+        "厚生労働省",
+        "高齢者 雇用",
+        "労働 働き方",
+        "事件 逮捕",
+        "地震 OR 大雨 OR 大雪"
+      ],
+      "keywords": [
+        "雇用保険",
+        "失業手当",
+        "年金",
+        "社会保険",
+        "健康保険",
+        "保険料",
+        "最低賃金",
+        "賃上げ",
+        "介護",
+        "保育",
+        "子育て",
+        "児童手当",
+        "出産",
+        "生活保護",
+        "物価",
+        "値上げ",
+        "税制",
+        "減税",
+        "増税",
+        "所得税",
+        "消費税",
+        "住民税",
+        "扶養",
+        "年収の壁",
+        "パート",
+        "アルバイト",
+        "非正規",
+        "雇用",
+        "労働",
+        "働き方",
+        "厚生労働省",
+        "厚労省",
+        "医療費",
+        "定年",
+        "高齢者",
+        "少子化",
+        "家賃",
+        "事件",
+        "逮捕",
+        "容疑者",
+        "事故",
+        "火災",
+        "地震",
+        "大雨",
+        "大雪",
+        "台風",
+        "気象庁",
+        "天気",
+        "教育",
+        "学校",
+        "受験"
+      ],
+      "exclude": []
+    },
+    {
+      "id": "ent",
+      "name": "エンタメ",
+      "emoji": "🎤",
+      "queries": [
+        "STARTO",
+        "芸能",
+        "紅白歌合戦",
+        "ドラマ 主演",
+        "映画 公開",
+        "アイドル ライブ",
+        "カウントダウンコンサート",
+        "お笑い 芸人",
+        "アニメ 放送",
+        "新曲 リリース",
+        "コンサート ツアー"
+      ],
+      "keywords": [
+        "芸能",
+        "俳優",
+        "女優",
+        "歌手",
+        "アイドル",
+        "ドラマ",
+        "映画",
+        "アニメ",
+        "漫画",
+        "声優",
+        "芸人",
+        "お笑い",
+        "紅白",
+        "ライブ",
+        "コンサート",
+        "ツアー",
+        "新曲",
+        "アルバム",
+        "MV",
+        "主演",
+        "出演",
+        "STARTO",
+        "スタエン",
+        "カウコン",
+        "timelesz",
+        "Snow Man",
+        "SixTONES",
+        "なにわ男子",
+        "King & Prince",
+        "Travis Japan",
+        "Number_i",
+        "Kis-My-Ft2",
+        "HiHi Jets",
+        "M-1",
+        "YouTuber",
+        "結婚",
+        "熱愛"
+      ],
+      "exclude": []
+    },
+    {
+      "id": "sports",
+      "name": "スポーツ",
+      "emoji": "⚽",
+      "queries": [
+        "プロ野球",
+        "大谷翔平",
+        "サッカー 日本代表",
+        "Jリーグ",
+        "大相撲",
+        "箱根駅伝",
+        "NBA 日本人",
+        "フィギュアスケート",
+        "ラグビー",
+        "テニス"
+      ],
+      "keywords": [
+        "プロ野球",
+        "野球",
+        "大リーグ",
+        "MLB",
+        "大谷",
+        "サッカー",
+        "Jリーグ",
+        "W杯",
+        "ワールドカップ",
+        "五輪",
+        "オリンピック",
+        "大相撲",
+        "横綱",
+        "大関",
+        "テニス",
+        "ゴルフ",
+        "ラグビー",
+        "バスケ",
+        "Bリーグ",
+        "NBA",
+        "駅伝",
+        "マラソン",
+        "競馬",
+        "フィギュア",
+        "卓球",
+        "バレーボール",
+        "柔道",
+        "ボクシング",
+        "F1",
+        "ドラフト",
+        "移籍",
+        "優勝"
+      ],
+      "exclude": []
     }
   ],
   "feeds": [
@@ -253,7 +601,8 @@
     },
     {
       "name": "NHKニュース 政治",
-      "url": "https://www3.nhk.or.jp/rss/news/cat4.xml"
+      "url": "https://www3.nhk.or.jp/rss/news/cat4.xml",
+      "genre": "politics"
     },
     {
       "name": "朝日新聞",
@@ -364,6 +713,130 @@
       "lang": "en"
     },
     {
+      "name": "Google ニュース エンタメ",
+      "url": "https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=ja&gl=JP&ceid=JP:ja",
+      "genre": "ent"
+    },
+    {
+      "name": "Google ニュース スポーツ",
+      "url": "https://news.google.com/rss/headlines/section/topic/SPORTS?hl=ja&gl=JP&ceid=JP:ja",
+      "genre": "sports"
+    },
+    {
+      "name": "Google ニュース 科学",
+      "url": "https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=ja&gl=JP&ceid=JP:ja"
+    },
+    {
+      "name": "Google ニュース 健康",
+      "url": "https://news.google.com/rss/headlines/section/topic/HEALTH?hl=ja&gl=JP&ceid=JP:ja"
+    },
+    {
+      "name": "Yahoo!ニュース エンタメ",
+      "url": "https://news.yahoo.co.jp/rss/topics/entertainment.xml",
+      "genre": "ent"
+    },
+    {
+      "name": "Yahoo!ニュース スポーツ",
+      "url": "https://news.yahoo.co.jp/rss/topics/sports.xml",
+      "genre": "sports"
+    },
+    {
+      "name": "Yahoo!ニュース 地域",
+      "url": "https://news.yahoo.co.jp/rss/topics/local.xml"
+    },
+    {
+      "name": "NHKニュース 社会",
+      "url": "https://www3.nhk.or.jp/rss/news/cat1.xml"
+    },
+    {
+      "name": "NHKニュース 文化・エンタメ",
+      "url": "https://www3.nhk.or.jp/rss/news/cat2.xml",
+      "genre": "ent"
+    },
+    {
+      "name": "NHKニュース 科学・医療",
+      "url": "https://www3.nhk.or.jp/rss/news/cat3.xml"
+    },
+    {
+      "name": "NHKニュース スポーツ",
+      "url": "https://www3.nhk.or.jp/rss/news/cat7.xml",
+      "genre": "sports"
+    },
+    {
+      "name": "ライブドアニュース 主要",
+      "url": "https://news.livedoor.com/topics/rss/top.xml"
+    },
+    {
+      "name": "ライブドアニュース 国内",
+      "url": "https://news.livedoor.com/topics/rss/dom.xml"
+    },
+    {
+      "name": "ライブドアニュース 芸能",
+      "url": "https://news.livedoor.com/topics/rss/ent.xml",
+      "genre": "ent"
+    },
+    {
+      "name": "ライブドアニュース スポーツ",
+      "url": "https://news.livedoor.com/topics/rss/spo.xml",
+      "genre": "sports"
+    },
+    {
+      "name": "読売新聞",
+      "url": "https://assets.wor.jp/rss/rdf/yomiuri/latestnews.rdf"
+    },
+    {
+      "name": "毎日新聞",
+      "url": "https://assets.wor.jp/rss/rdf/mainichi/flash.rdf"
+    },
+    {
+      "name": "産経新聞",
+      "url": "https://assets.wor.jp/rss/rdf/sankei/flash.rdf"
+    },
+    {
+      "name": "日本経済新聞",
+      "url": "https://assets.wor.jp/rss/rdf/nikkei/news.rdf"
+    },
+    {
+      "name": "厚生労働省 新着",
+      "url": "https://www.mhlw.go.jp/stf/news.rdf",
+      "genre": "life"
+    },
+    {
+      "name": "音楽ナタリー",
+      "url": "https://natalie.mu/music/feed/news",
+      "genre": "ent"
+    },
+    {
+      "name": "お笑いナタリー",
+      "url": "https://natalie.mu/owarai/feed/news",
+      "genre": "ent"
+    },
+    {
+      "name": "映画ナタリー",
+      "url": "https://natalie.mu/eiga/feed/news",
+      "genre": "ent"
+    },
+    {
+      "name": "コミックナタリー",
+      "url": "https://natalie.mu/comic/feed/news",
+      "genre": "ent"
+    },
+    {
+      "name": "ステージナタリー",
+      "url": "https://natalie.mu/stage/feed/news",
+      "genre": "ent"
+    },
+    {
+      "name": "Real Sound",
+      "url": "https://realsound.jp/feed",
+      "genre": "ent"
+    },
+    {
+      "name": "ORICON NEWS",
+      "url": "https://www.oricon.co.jp/rss/news_total/",
+      "genre": "ent"
+    },
+    {
       "name": "Nature Biotechnology",
       "url": "https://www.nature.com/nbt.rss",
       "lang": "en",
@@ -461,21 +934,5 @@
       "genre": "bio",
       "type": "paper"
     }
-  ],
-  "highlight_journals": [
-    "Nature*",
-    "Science",
-    "Science (New York, N.Y.)",
-    "Science Advances",
-    "Cell",
-    "Cell Systems",
-    "Molecular Cell",
-    "Proceedings of the National Academy of Sciences*",
-    "PNAS",
-    "Metabolic Engineering",
-    "ACS Synthetic Biology",
-    "Trends in Biotechnology",
-    "Nucleic Acids Research"
-  ],
-  "_説明_highlight": "highlight_journals: 論文に「注目誌」マークを付ける雑誌名。末尾 * は前方一致。"
+  ]
 }

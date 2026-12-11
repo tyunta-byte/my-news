@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """ニュースを集めて、サイト用の JSON を書き出す（標準ライブラリのみ）。
 
-  python fetch_news.py --prev 前回のarchive.json --out docs
+  python fetch_news.py --prev https://xxx.github.io/my-news --out _site
+  （--prev は公開中サイトの URL か、前回の出力フォルダ。無ければ新規）
 
 出力:
-  latest.json  … 直近 latest_hours 時間の記事（トップ画面用）
-  archive.json … retention_days 日分の記事（検索用。前回分に追記していく）
-  status.json  … 取得元ごとの成否
+  latest.json              … 直近の記事（トップ画面用）
+  archive/index.json       … 保存している日付の一覧
+  archive/YYYY-MM-DD.json  … 日ごとの記事（検索用。日本時間の日付で分割）
+  status.json              … 取得元ごとの成否
 """
 import argparse
 import html
@@ -25,6 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 UA = "Mozilla/5.0 (compatible; personal-news-reader/1.0)"
 NOW = datetime.now(timezone.utc)
+JST = timezone(timedelta(hours=9))
 
 
 # ---------- 取得・解析 ----------
@@ -138,10 +141,50 @@ def norm(title):
     return re.sub(r"[\s\W_]+", "", title.lower())[:50]
 
 
+# ---------- 前回分の読み込み ----------
+def read_any(base, name):
+    """base が URL なら HTTP で、フォルダならファイルから読む。"""
+    if base.startswith("http"):
+        return json.loads(fetch(base.rstrip("/") + "/" + name + "?t=" + str(int(time.time()))))
+    p = Path(base) / name
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
+def load_prev(base):
+    if not base:
+        return []
+    try:
+        idx = read_any(base, "archive/index.json")
+        if idx:
+            def day(d):
+                try:
+                    return read_any(base, f"archive/{d['date']}.json") or []
+                except Exception as e:
+                    print(f"  ! archive/{d['date']}.json: {e}")
+                    return []
+            with ThreadPoolExecutor(max_workers=6) as ex:
+                return [i for items in ex.map(day, idx["days"]) for i in items]
+    except Exception as e:
+        print(f"archive/index.json なし（{type(e).__name__}）")
+    for name in ("archive.json", "data.json"):  # 旧形式
+        try:
+            prev = read_any(base, name)
+        except Exception:
+            continue
+        if not prev:
+            continue
+        if "items" in prev:
+            return prev["items"]
+        return [{"t": i["title"], "l": i["link"], "s": i.get("source", ""), "d": i["published"],
+                 "en": i.get("lang") == "en", "x": "", "g": [g["id"]]}
+                for g in prev.get("genres", []) for i in g.get("items", [])]
+    return []
+
+
 # ---------- メイン ----------
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--prev", help="前回の archive.json（無ければ新規）")
+    ap.add_argument("--prev", help="前回分：公開中サイトの URL か出力フォルダ")
     ap.add_argument("--out", default=str(ROOT / "docs"))
     ap.add_argument("--config", default=str(ROOT / "config.json"))
     args = ap.parse_args()
@@ -154,6 +197,11 @@ def main():
         jobs += [(f"PubMed「{q[:40]}…」", "pubmed:" + q, "en", g["id"], True) for q in g.get("pubmed", [])]
         jobs += [(f"Google検索「{q}」", google_news(q, "ja"), "ja", g["id"], False) for q in g.get("queries", [])]
         jobs += [(f"Google検索「{q}」", google_news(q, "en"), "en", g["id"], False) for q in g.get("english_queries", [])]
+    # Google 検索は件数が多いので、毎回すべては取らず google_rotation 回に分けて順番に取る（検索は2日分なので取りこぼさない）
+    rot = max(1, cfg.get("google_rotation", 1))
+    slot = NOW.hour % rot
+    jobs = [j for k, j in enumerate(jobs) if not j[0].startswith("Google検索") or k % rot == slot]
+    jobs += [(f"Google検索「{q}」", google_news(q, "ja"), "ja", None, False) for q in cfg.get("watch_queries", [])]
     jobs += [(f["name"], f["url"], f.get("lang", "ja"), f.get("genre"), f.get("type") == "paper") for f in cfg.get("feeds", [])]
 
     def run(job):
@@ -167,11 +215,10 @@ def main():
         except Exception as e:  # 1つ失敗しても全体は止めない
             return name, [], f"{type(e).__name__}: {e}"[:200]
 
-    with ThreadPoolExecutor(max_workers=10) as ex:
+    with ThreadPoolExecutor(max_workers=8) as ex:
         results = list(ex.map(run, jobs))
 
-    status = []
-    fresh = []
+    status, fresh = [], []
     for name, items, err in results:
         status.append({"name": name, "count": len(items), "error": err})
         print(f"{'NG' if err else 'OK'} {len(items):4d} {name}" + (f"  ({err})" if err else ""))
@@ -181,25 +228,11 @@ def main():
     if not fresh:
         sys.exit("1件も取得できませんでした（前回のデータを残します）")
 
-    # 前回分を読み込む（旧形式 data.json にも対応）
-    old = []
-    if args.prev and Path(args.prev).exists():
-        try:
-            prev = json.loads(Path(args.prev).read_text(encoding="utf-8"))
-            if "items" in prev:
-                old = prev["items"]
-            else:
-                for g in prev.get("genres", []):
-                    for i in g.get("items", []):
-                        old.append({"t": i["title"], "l": i["link"], "s": i.get("source", ""), "d": i["published"],
-                                    "en": i.get("lang") == "en", "x": "", "g": [g["id"]]})
-            print(f"前回分 {len(old)} 件を引き継ぎ")
-        except Exception as e:
-            print(f"前回データを読めませんでした: {e}")
+    old = load_prev(args.prev)
+    print(f"前回分 {len(old)} 件を引き継ぎ")
 
     # ジャンル分類・除外
     matchers = {g["id"]: (make_matcher(g.get("keywords", [])), make_matcher(g.get("exclude", []))) for g in genres}
-
     hot_journals = cfg.get("highlight_journals", [])
 
     def classify(it):
@@ -216,47 +249,75 @@ def main():
             it["hot"] = True
         return it
 
-    # 新しい取得分を優先して重複を除く（同じ記事が複数ジャンルに来たらジャンルを合算）
+    # 重複を除く（同じ記事が複数の取得元から来たらジャンルを合算し、最初に見つけた日時を使う）
     cutoff = NOW - timedelta(days=cfg.get("retention_days", 30))
     by_key, order = {}, []
     for it in fresh + old:
-        d = parse_date(it["d"])
-        if not d or d < cutoff:
+        d = parse_date(it.get("d"))
+        if not d or d < cutoff or not it.get("t"):
             continue
         it["d"] = iso(d)
         key = norm(it["t"])
         if key in by_key:
             e = by_key[key]
             e["g"] = e["g"] + [g for g in it.get("g", []) if g not in e["g"]]
-            e["d"] = min(e["d"], it["d"])  # 同じ記事は最初に見つけた日時を使う
+            e["d"] = min(e["d"], it["d"])
             if it.get("p"):
                 e["p"] = True
-            if not by_key[key].get("x") and it.get("x"):
-                by_key[key]["x"] = it["x"]
+            if not e.get("x") and it.get("x"):
+                e["x"] = it["x"]
             continue
         by_key[key] = dict(it)
         order.append(key)
     items = [classify(by_key[k]) for k in order]
     items.sort(key=lambda i: i["d"], reverse=True)
-    # 件数上限はニュースにだけかける（論文は数が少ないので保存期間いっぱい残す）
-    cap = cfg.get("max_archive_items", 15000)
-    news = [i for i in items if not i.get("p")][:cap]
-    keep = {id(i) for i in news}
-    items = [i for i in items if i.get("p") or id(i) in keep]
+    for i in items:  # 空の項目は省いてサイズを節約
+        for k in ("x", "g"):
+            if not i.get(k):
+                i.pop(k, None)
+        if not i.get("en"):
+            i.pop("en", None)
+
+    # 日ごと（日本時間）に分割。1日あたりの上限はニュースにだけかける
+    per_day_cap = cfg.get("max_items_per_day", 12000)
+    days = {}
+    for i in items:
+        days.setdefault(datetime.fromisoformat(i["d"]).astimezone(JST).date().isoformat(), []).append(i)
+    for d, lst in days.items():
+        news = [i for i in lst if not i.get("p")]
+        if len(news) > per_day_cap:
+            drop = {id(i) for i in news[per_day_cap:]}
+            days[d] = [i for i in lst if id(i) not in drop]
 
     latest_cut = iso(NOW - timedelta(hours=cfg.get("latest_hours", 48)))
+    paper_cut = iso(NOW - timedelta(days=max([g.get("browse_days", 0) for g in genres] + [0])))
+    latest = [i for i in items if i["d"] >= latest_cut or (i.get("p") and i["d"] >= paper_cut)]
+    latest = latest[: cfg.get("max_latest_items", 8000)]
+
     meta = {
         "updated": NOW.isoformat(timespec="seconds"),
-        "genres": [{"id": g["id"], "name": g["name"], "emoji": g.get("emoji", ""), **({"browse_days": g["browse_days"]} if g.get("browse_days") else {})} for g in genres],
+        "genres": [{"id": g["id"], "name": g["name"], "emoji": g.get("emoji", ""),
+                    **({"browse_days": g["browse_days"]} if g.get("browse_days") else {})} for g in genres],
+        "aliases": cfg.get("aliases", {}),
         "source_count": ok_sources,
+        "latest_hours": cfg.get("latest_hours", 48),
     }
     out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
-    dump = lambda name, obj: (out / name).write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    dump("latest.json", {**meta, "items": [i for i in items if i["d"] >= latest_cut]})
-    dump("archive.json", {**meta, "items": items})
+    (out / "archive").mkdir(parents=True, exist_ok=True)
+    for old_file in (out / "archive").glob("*.json"):
+        old_file.unlink()
+
+    def dump(name, obj):
+        (out / name).write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+    dump("latest.json", {**meta, "items": latest})
+    for d, lst in days.items():
+        dump(f"archive/{d}.json", lst)
+    dump("archive/index.json", {"updated": meta["updated"],
+                                "days": [{"date": d, "count": len(days[d])} for d in sorted(days, reverse=True)]})
     dump("status.json", {"updated": meta["updated"], "sources": status})
-    print(f"保存: 最新 {sum(1 for i in items if i['d'] >= latest_cut)} 件 / アーカイブ {len(items)} 件")
+    total = sum(len(v) for v in days.values())
+    print(f"保存: トップ用 {len(latest)} 件 / 検索用 {total} 件（{len(days)} 日分）")
 
 
 if __name__ == "__main__":

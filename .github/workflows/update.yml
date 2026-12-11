@@ -29,19 +29,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      # 公開中のサイトから前回までの記事（最大30日分）を取ってきて引き継ぐ
-      - name: Download previous archive
-        run: |
-          base="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}"
-          curl -fsSL "$base/archive.json" -o prev.json \
-            || curl -fsSL "$base/data.json" -o prev.json \
-            || echo "前回データなし（初回）"
-
+      # 公開中のサイトから前回までの記事（最大30日分）を読み込んで引き継ぎ、新しい記事を足す
       - name: Fetch news
         run: |
           mkdir -p _site
           cp docs/index.html _site/
-          python fetch_news.py --prev prev.json --out _site
+          python fetch_news.py --prev "https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}" --out _site
 
       - uses: actions/upload-pages-artifact@v3
         with:
