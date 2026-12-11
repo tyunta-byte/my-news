@@ -13,6 +13,7 @@ import html
 import json
 import re
 import sys
+import time
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -68,7 +69,7 @@ def clean(s, n=None):
     return s[:n] + "…" if n and len(s) > n else s
 
 
-def parse_feed(raw, feed_name, lang):
+def parse_feed(raw, feed_name, lang, paper=False):
     """RSS 2.0 / RSS 1.0 (RDF) / Atom のどれでも読む。"""
     root = ET.fromstring(raw)
     items = []
@@ -85,11 +86,11 @@ def parse_feed(raw, feed_name, lang):
         source = child_text(el, "source") or feed_name
         if source and title.endswith(" - " + source):  # Google ニュースの「 - 媒体名」を外す
             title = title[: -len(" - " + source)]
-        summary = "" if "news.google.com" in link else clean(child_text(el, "description", "summary", "content", "encoded"), 140)
+        summary = "" if "news.google.com" in link else clean(child_text(el, "description", "summary", "content", "encoded"), 300 if paper else 140)
         published = parse_date(child_text(el, "pubdate", "published", "updated", "date", "issued")) or NOW
         if title and link.startswith("http"):
             items.append({"t": title, "l": link, "s": source, "d": iso(min(published, NOW)),
-                          "en": lang == "en", "x": summary, "g": []})
+                          "en": lang == "en", "x": summary, "g": [], **({"p": True} if paper else {})})
     return items
 
 
@@ -98,6 +99,28 @@ def google_news(query, lang):
     if lang == "ja":
         return f"https://news.google.com/rss/search?q={q}+when:2d&hl=ja&gl=JP&ceid=JP:ja"
     return f"https://news.google.com/rss/search?q={q}+when:2d&hl=en-US&gl=US&ceid=US:en"
+
+
+def pubmed(query, days=14, retmax=60):
+    """PubMed（NCBI E-utilities）で直近 days 日に登録された論文を取得。"""
+    base = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
+    q = urllib.parse.urlencode({"db": "pubmed", "term": query, "retmode": "json", "sort": "pub_date",
+                                "datetype": "edat", "reldate": days, "retmax": retmax})
+    ids = json.loads(fetch(base + "esearch.fcgi?" + q))["esearchresult"]["idlist"]
+    if not ids:
+        return []
+    time.sleep(0.5)  # NCBI の回数制限（3回/秒）に配慮
+    summ = json.loads(fetch(base + "esummary.fcgi?" + urllib.parse.urlencode(
+        {"db": "pubmed", "id": ",".join(ids), "retmode": "json"})))["result"]
+    items = []
+    for uid in ids:
+        r = summ.get(uid) or {}
+        title = clean(r.get("title", "")).rstrip(".")
+        d = parse_date((r.get("sortpubdate") or "").replace("/", "-")) or NOW
+        if title:
+            items.append({"t": title, "l": f"https://pubmed.ncbi.nlm.nih.gov/{uid}/", "s": r.get("fulljournalname") or r.get("source", "PubMed"),
+                          "d": iso(min(d, NOW)), "en": True, "x": "", "g": [], "p": True})
+    return items
 
 
 # ---------- ジャンル分類 ----------
@@ -126,16 +149,17 @@ def main():
     cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
     genres = cfg["genres"]
 
-    jobs = []  # (表示名, url, lang, 既定ジャンル)
+    jobs = []  # (表示名, url, lang, 既定ジャンル, 論文か)
     for g in genres:
-        jobs += [(f"Google検索「{q}」", google_news(q, "ja"), "ja", g["id"]) for q in g.get("queries", [])]
-        jobs += [(f"Google検索「{q}」", google_news(q, "en"), "en", g["id"]) for q in g.get("english_queries", [])]
-    jobs += [(f["name"], f["url"], f.get("lang", "ja"), f.get("genre")) for f in cfg.get("feeds", [])]
+        jobs += [(f"PubMed「{q[:40]}…」", "pubmed:" + q, "en", g["id"], True) for q in g.get("pubmed", [])]
+        jobs += [(f"Google検索「{q}」", google_news(q, "ja"), "ja", g["id"], False) for q in g.get("queries", [])]
+        jobs += [(f"Google検索「{q}」", google_news(q, "en"), "en", g["id"], False) for q in g.get("english_queries", [])]
+    jobs += [(f["name"], f["url"], f.get("lang", "ja"), f.get("genre"), f.get("type") == "paper") for f in cfg.get("feeds", [])]
 
     def run(job):
-        name, url, lang, genre = job
+        name, url, lang, genre, paper = job
         try:
-            items = parse_feed(fetch(url), name, lang)
+            items = pubmed(url[7:]) if url.startswith("pubmed:") else parse_feed(fetch(url), name, lang, paper)
             for it in items:
                 if genre:
                     it["g"].append(genre)
@@ -176,15 +200,20 @@ def main():
     # ジャンル分類・除外
     matchers = {g["id"]: (make_matcher(g.get("keywords", [])), make_matcher(g.get("exclude", []))) for g in genres}
 
+    hot_journals = cfg.get("highlight_journals", [])
+
     def classify(it):
         text = it["t"] + " " + it.get("x", "")
-        gs = set(it.get("g", []))
+        gs = list(it.get("g", []))  # 先頭＝取得元の既定ジャンル（ラベル表示に使う）
         for gid, (inc, exc) in matchers.items():
-            if inc and inc.search(text):
-                gs.add(gid)
-            if exc and exc.search(it["t"]):
-                gs.discard(gid)
-        it["g"] = sorted(gs)
+            if inc and inc.search(text) and gid not in gs:
+                gs.append(gid)
+            if exc and exc.search(it["t"]) and gid in gs:
+                gs.remove(gid)
+        it["g"] = gs
+        src = it["s"].lower()
+        if it.get("p") and any(src.startswith(j[:-1].lower()) if j.endswith("*") else src == j.lower() for j in hot_journals):
+            it["hot"] = True
         return it
 
     # 新しい取得分を優先して重複を除く（同じ記事が複数ジャンルに来たらジャンルを合算）
@@ -197,7 +226,11 @@ def main():
         it["d"] = iso(d)
         key = norm(it["t"])
         if key in by_key:
-            by_key[key]["g"] = sorted(set(by_key[key]["g"]) | set(it.get("g", [])))
+            e = by_key[key]
+            e["g"] = e["g"] + [g for g in it.get("g", []) if g not in e["g"]]
+            e["d"] = min(e["d"], it["d"])  # 同じ記事は最初に見つけた日時を使う
+            if it.get("p"):
+                e["p"] = True
             if not by_key[key].get("x") and it.get("x"):
                 by_key[key]["x"] = it["x"]
             continue
@@ -205,12 +238,16 @@ def main():
         order.append(key)
     items = [classify(by_key[k]) for k in order]
     items.sort(key=lambda i: i["d"], reverse=True)
-    items = items[: cfg.get("max_archive_items", 15000)]
+    # 件数上限はニュースにだけかける（論文は数が少ないので保存期間いっぱい残す）
+    cap = cfg.get("max_archive_items", 15000)
+    news = [i for i in items if not i.get("p")][:cap]
+    keep = {id(i) for i in news}
+    items = [i for i in items if i.get("p") or id(i) in keep]
 
     latest_cut = iso(NOW - timedelta(hours=cfg.get("latest_hours", 48)))
     meta = {
         "updated": NOW.isoformat(timespec="seconds"),
-        "genres": [{"id": g["id"], "name": g["name"], "emoji": g.get("emoji", "")} for g in genres],
+        "genres": [{"id": g["id"], "name": g["name"], "emoji": g.get("emoji", ""), **({"browse_days": g["browse_days"]} if g.get("browse_days") else {})} for g in genres],
         "source_count": ok_sources,
     }
     out = Path(args.out)

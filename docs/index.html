@@ -60,6 +60,7 @@
   .g-ai     { background:linear-gradient(135deg,#3b5bdb,#7048e8); }
   .g-war    { background:linear-gradient(135deg,#495057,#c92a2a); }
   .g-stocks { background:linear-gradient(135deg,#087f5b,#1971c2); }
+  .g-bio    { background:linear-gradient(135deg,#0b7285,#5f3dc4); }
   .g-other  { background:linear-gradient(135deg,#5c5f66,#9aa0a8); }
 
   .hero { background:var(--card); border-radius:8px; overflow:hidden; margin-bottom:16px; border:1px solid var(--line); }
@@ -85,7 +86,11 @@
   .meta { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--sub); margin-top:auto; padding-top:8px; }
   .meta > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .label { font-weight:700; font-size:11px; padding:1px 6px; border-radius:3px; color:#fff; flex:none; }
-  .label.ai { background:#5c4dd6; } .label.war { background:#b02a2a; } .label.stocks { background:#0b7a5a; }
+  .label.ai { background:#5c4dd6; } .label.war { background:#b02a2a; } .label.stocks { background:#0b7a5a; } .label.bio { background:#0b7285; }
+  .badge { font-size:11px; font-weight:700; border-radius:3px; padding:0 5px; flex:none; }
+  .badge.paper { color:#0b7285; border:1px solid #0b7285; }
+  .badge.hot { color:#fff; background:#e8590c; }
+  .subf { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
   .en { border:1px solid var(--line); border-radius:3px; padding:0 4px; font-size:10px; }
   .pickbtn { margin-left:auto; flex:none; background:none; border:1px solid var(--line); border-radius:999px; padding:2px 10px;
              font-size:12px; font-weight:700; color:var(--sub); cursor:pointer; white-space:nowrap; }
@@ -123,6 +128,7 @@
   .rank li { counter-increment:r; display:flex; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); font-size:13px; line-height:1.5; }
   .rank li:last-child { border-bottom:0; }
   .rank li::before { content:counter(r); font-weight:800; color:var(--pick); min-width:14px; }
+  .rank li.small::before { content:none; }
   .rank a { color:inherit; text-decoration:none; } .rank a:hover { color:var(--accent); }
   .opts label { display:flex; align-items:center; gap:8px; font-size:13px; padding:4px 0; cursor:pointer; }
   .small { font-size:12px; color:var(--sub); line-height:1.7; }
@@ -174,12 +180,12 @@ const store = {
 };
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const nz = s => String(s ?? "").normalize("NFKC").toLowerCase();
-const GCLS = ["ai", "war", "stocks"];
+const GCLS = ["ai", "war", "stocks", "bio"];
 
 // ---------- 状態 ----------
 let meta = null, latest = [], archive = null, archiveLoading = null;
 let tab = store.get("tab", "all"), shown = 30;
-let period = "all", srcFilter = "", sortBy = "new";
+let period = "all", srcFilter = "", sortBy = "new", kind = "all", hotOnly = false;
 const read = new Set(store.get("read", []));
 let picks = store.get("picks", []);
 let saved = store.get("savedSearches", []);
@@ -255,7 +261,7 @@ function ago(iso) {
   if (m < 1440 * 7) return `${Math.round(m / 1440)}日前`;
   return new Date(iso).toLocaleDateString("ja-JP", { month:"numeric", day:"numeric" });
 }
-const gOf = i => meta.genres.find(g => (i.g || []).includes(g.id)) || { id:"other", name:"", emoji:"📰" };
+const gOf = i => meta.genres.find(g => g.id === (i.g || [])[0]) || { id:"other", name:"", emoji:"📰" };
 const gcls = id => GCLS.includes(id) ? id : "other";
 const thumb = i => { const g = gOf(i); return `<div class="thumb g-${gcls(g.id)}"><span class="em">${g.emoji}</span><span class="src">${esc(i.s)}</span></div>`; };
 const isPicked = l => picks.some(p => p.l === l);
@@ -264,6 +270,7 @@ function metaHtml(i) {
   const g = gOf(i);
   return `<div class="meta">
     ${g.name ? `<span class="label ${gcls(g.id)}">${esc(g.name.split("・")[0])}</span>` : ""}
+    ${i.p ? '<span class="badge paper">📄 論文</span>' : ""}${i.hot ? '<span class="badge hot">★ 注目誌</span>' : ""}
     <span class="srcname">${esc(i.s)}</span><span>${ago(i.d)}</span>
     ${i.en ? '<span class="en">EN</span>' : ""}
     <button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button>
@@ -273,7 +280,7 @@ function rowHtml(i, words) {
   return `<article class="row ${read.has(i.l) ? "read" : ""}">
     <div class="txt">
       <a class="t" href="${esc(i.l)}" target="_blank" rel="noopener" data-link="${esc(i.l)}"><h3>${hl(i.t, words)}</h3></a>
-      ${i.x && words.length ? `<p class="sum">${hl(i.x, words)}</p>` : ""}
+      ${i.x && (words.length || i.p) ? `<p class="sum">${hl(i.x, words)}</p>` : ""}
       ${metaHtml(i)}
     </div>
     <a class="t" href="${esc(i.l)}" target="_blank" rel="noopener" data-link="${esc(i.l)}" tabindex="-1">${thumb(i)}</a>
@@ -284,7 +291,15 @@ function baseFilter(items) {
   return items.filter(i =>
     (tab === "all" || (tab === "other" ? !(i.g || []).length : (i.g || []).includes(tab))) &&
     ($("#en").checked || !i.en) &&
-    (!$("#hideRead").checked || !read.has(i.l)));
+    (!$("#hideRead").checked || !read.has(i.l)) &&
+    (kind === "all" || (kind === "paper") === !!i.p) &&
+    (!hotOnly || i.hot));
+}
+function subFilterHtml(pool) {
+  if (!pool.some(i => i.p)) return "";
+  const b = (k, l) => `<button class="btn ${kind === k ? "on" : ""}" data-kind="${k}">${l}</button>`;
+  return `<div class="subf">${b("all", "すべて")}${b("paper", "📄 論文")}${b("news", "📰 ニュース")}
+    <button class="btn ${hotOnly ? "on" : ""}" data-hot>★ 注目誌のみ</button></div>`;
 }
 
 function renderTabs() {
@@ -304,16 +319,26 @@ async function render() {
   renderBrowse();
 }
 
-function renderBrowse() {
-  const items = baseFilter(latest);
-  if (!items.length) { $("#main").innerHTML = `<div class="feed"><div class="empty">該当する記事はありません</div></div>`; return; }
+async function renderBrowse() {
+  const g = meta.genres.find(g => g.id === tab);
+  const days = g?.browse_days;
+  let pool = latest;
+  if (days) {
+    if (!archive) { $("#main").innerHTML = `<div class="feed"><div class="empty">読み込み中…</div></div>`; await loadArchive(); }
+    const cut = new Date(Date.now() - days * 864e5).toISOString();
+    pool = archive.filter(i => i.d >= cut);
+  }
+  const sub = subFilterHtml(pool.filter(i => tab === "all" || (i.g || []).includes(tab)));
+  const items = baseFilter(pool);
+  const span = days ? `直近${days}日` : "直近48時間";
+  if (!items.length) { $("#main").innerHTML = `${sub}<div class="feed"><div class="empty">該当する記事はありません</div></div>`; return; }
   const [top, ...rest] = items;
-  $("#main").innerHTML = `
+  $("#main").innerHTML = `${sub}
     <article class="hero ${read.has(top.l) ? "read" : ""}">
       <a class="t" href="${esc(top.l)}" target="_blank" rel="noopener" data-link="${esc(top.l)}">${thumb(top)}<div class="body" style="padding-bottom:0"><h2>${esc(top.t)}</h2></div></a>
       <div class="body" style="padding-top:0">${metaHtml(top)}</div>
     </article>
-    <p class="sec-title"><span>新着（直近48時間）</span><span>${items.length}件</span></p>
+    <p class="sec-title"><span>新着（${span}）</span><span>${items.length}件</span></p>
     <div class="feed">${rest.slice(0, shown).map(i => rowHtml(i, [])).join("")}
       ${rest.length > shown ? `<button class="more" data-more>もっと見る（残り${rest.length - shown}件）</button>` : ""}</div>`;
 }
@@ -327,6 +352,7 @@ async function renderSearch(q) {
   }
   const since = { "1d":1, "3d":3, "7d":7, "30d":30 }[period];
   const cut = since ? new Date(Date.now() - since * 864e5).toISOString() : "";
+  const sub = subFilterHtml(archive.filter(i => tab === "all" || (i.g || []).includes(tab)));
   let items = baseFilter(archive).filter(i => (!cut || i.d >= cut) && (!pq.groups.length && !pq.exc.length || matches(i, pq)));
   const srcCounts = {};
   for (const i of items) srcCounts[i.s] = (srcCounts[i.s] || 0) + 1;
@@ -360,6 +386,7 @@ async function renderSearch(q) {
       <p class="hint">スペース区切りで AND 検索／<code>A OR B</code> でどちらか／<code>-ワード</code> で除外。
         ${q ? `見つからないときは <a href="https://news.google.com/search?q=${gq}&hl=ja&gl=JP&ceid=JP:ja" target="_blank" rel="noopener">Googleニュースで探す</a>` : ""}</p>
     </div>
+    ${sub}
     <div class="feed">
       ${items.length ? items.slice(0, shown).map(i => rowHtml(i, pq.words)).join("")
         : `<div class="empty">該当する記事は見つかりませんでした。<br>ワードを減らすか、別の言い方で試してみてください。</div>`}
@@ -421,7 +448,7 @@ document.addEventListener("change", e => {
 
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-tab]");
-  if (t) { tab = t.dataset.tab; shown = 30; store.set("tab", tab); render(); window.scrollTo(0, 0); return; }
+  if (t) { tab = t.dataset.tab; shown = 30; kind = "all"; hotOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); return; }
   const q = e.target.closest("[data-q]");
   if (q) { $("#q").value = q.dataset.q; period = "all"; srcFilter = ""; shown = 30; if (tab === "picks") tab = "all"; render(); window.scrollTo(0, 0); return; }
   const sv = e.target.closest("[data-save]");
@@ -436,6 +463,9 @@ document.addEventListener("click", e => {
     else { const i = (archive || latest).find(x => x.l === l) || latest.find(x => x.l === l);
            if (i) picks.unshift({ t:i.t, l:i.l, s:i.s, d:i.d, en:i.en, g:i.g }); }
     store.set("picks", picks); render(); renderSide(); return; }
+  const kd = e.target.closest("[data-kind]");
+  if (kd) { kind = kd.dataset.kind; shown = 30; render(); return; }
+  if (e.target.closest("[data-hot]")) { hotOnly = !hotOnly; shown = 30; render(); return; }
   if (e.target.closest("[data-more]")) { shown += 30; render(); return; }
   const a = e.target.closest("a[data-link]");
   if (a) { read.add(a.dataset.link); store.set("read", [...read].slice(-3000)); a.closest("article")?.classList.add("read"); }
