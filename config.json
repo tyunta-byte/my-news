@@ -1,0 +1,31 @@
+{
+  "_説明": "ジャンルを増やす・減らすときはこのファイルだけ編集してください。queries は Google ニュースの検索語、exclude はタイトルに含まれていたら除外する語です。",
+  "max_items_per_genre": 60,
+  "max_age_hours": 72,
+  "genres": [
+    {
+      "id": "ai",
+      "name": "AI",
+      "emoji": "🤖",
+      "queries": ["生成AI", "人工知能", "OpenAI OR Anthropic OR Google Gemini", "LLM"],
+      "english_queries": ["artificial intelligence", "generative AI"],
+      "exclude": []
+    },
+    {
+      "id": "war",
+      "name": "戦争・安全保障",
+      "emoji": "🌍",
+      "queries": ["ウクライナ 戦争", "ガザ イスラエル", "軍事 衝突", "安全保障"],
+      "english_queries": ["war", "military conflict"],
+      "exclude": ["戦争映画", "ゲーム"]
+    },
+    {
+      "id": "stocks",
+      "name": "株・マーケット",
+      "emoji": "📈",
+      "queries": ["日経平均", "株価", "米国株 ダウ ナスダック", "為替 円相場"],
+      "english_queries": ["stock market", "S&P 500"],
+      "exclude": ["株式会社"]
+    }
+  ]
+}

@@ -1,0 +1,481 @@
+{
+ "updated": "2026-12-11T07:27:04.262314+00:00",
+ "genres": [
+  {
+   "id": "ai",
+   "name": "AI",
+   "emoji": "🤖",
+   "items": [
+    {
+     "title": "【サンプル】生成AI に関する記事 0",
+     "link": "https://example.com/4278329254245555357/0",
+     "source": "例新聞",
+     "published": "2026-12-11T07:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】人工知能 に関する記事 0",
+     "link": "https://example.com/1739854010700079165/0",
+     "source": "例新聞",
+     "published": "2026-12-11T07:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】OpenAI OR Anthropic OR Google Gemini に関する記事 0",
+     "link": "https://example.com/2668517122906058332/0",
+     "source": "例新聞",
+     "published": "2026-12-11T07:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】LLM に関する記事 0",
+     "link": "https://example.com/7073369777683945741/0",
+     "source": "例新聞",
+     "published": "2026-12-11T07:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】artificial intelligence に関する記事 0",
+     "link": "https://example.com/5342089656412901382/0",
+     "source": "例新聞",
+     "published": "2026-12-11T07:27:04+00:00",
+     "lang": "en"
+    },
+    {
+     "title": "【サンプル】generative AI に関する記事 0",
+     "link": "https://example.com/1302235674437224706/0",
+     "source": "例新聞",
+     "published": "2026-12-11T07:27:04+00:00",
+     "lang": "en"
+    },
+    {
+     "title": "【サンプル】生成AI に関する記事 1",
+     "link": "https://example.com/4278329254245555357/1",
+     "source": "例新聞",
+     "published": "2026-12-11T04:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】人工知能 に関する記事 1",
+     "link": "https://example.com/1739854010700079165/1",
+     "source": "例新聞",
+     "published": "2026-12-11T04:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】LLM に関する記事 1",
+     "link": "https://example.com/7073369777683945741/1",
+     "source": "例新聞",
+     "published": "2026-12-11T04:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】artificial intelligence に関する記事 1",
+     "link": "https://example.com/5342089656412901382/1",
+     "source": "例新聞",
+     "published": "2026-12-11T04:27:04+00:00",
+     "lang": "en"
+    },
+    {
+     "title": "【サンプル】generative AI に関する記事 1",
+     "link": "https://example.com/1302235674437224706/1",
+     "source": "例新聞",
+     "published": "2026-12-11T04:27:04+00:00",
+     "lang": "en"
+    },
+    {
+     "title": "【サンプル】生成AI に関する記事 2",
+     "link": "https://example.com/4278329254245555357/2",
+     "source": "例新聞",
+     "published": "2026-12-11T01:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】人工知能 に関する記事 2",
+     "link": "https://example.com/1739854010700079165/2",
+     "source": "例新聞",
+     "published": "2026-12-11T01:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】LLM に関する記事 2",
+     "link": "https://example.com/7073369777683945741/2",
+     "source": "例新聞",
+     "published": "2026-12-11T01:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】artificial intelligence に関する記事 2",
+     "link": "https://example.com/5342089656412901382/2",
+     "source": "例新聞",
+     "published": "2026-12-11T01:27:04+00:00",
+     "lang": "en"
+    },
+    {
+     "title": "【サンプル】generative AI に関する記事 2",
+     "link": "https://example.com/1302235674437224706/2",
+     "source": "例新聞",
+     "published": "2026-12-11T01:27:04+00:00",
+     "lang": "en"
+    },
+    {
+     "title": "【サンプル】生成AI に関する記事 3",
+     "link": "https://example.com/4278329254245555357/3",
+     "source": "例新聞",
+     "published": "2026-12-10T22:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】人工知能 に関する記事 3",
+     "link": "https://example.com/1739854010700079165/3",
+     "source": "例新聞",
+     "published": "2026-12-10T22:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】LLM に関する記事 3",
+     "link": "https://example.com/7073369777683945741/3",
+     "source": "例新聞",
+     "published": "2026-12-10T22:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】artificial intelligence に関する記事 3",
+     "link": "https://example.com/5342089656412901382/3",
+     "source": "例新聞",
+     "published": "2026-12-10T22:27:04+00:00",
+     "lang": "en"
+    },
+    {
+     "title": "【サンプル】generative AI に関する記事 3",
+     "link": "https://example.com/1302235674437224706/3",
+     "source": "例新聞",
+     "published": "2026-12-10T22:27:04+00:00",
+     "lang": "en"
+    }
+   ]
+  },
+  {
+   "id": "war",
+   "name": "戦争・安全保障",
+   "emoji": "🌍",
+   "items": [
+    {
+     "title": "【サンプル】ウクライナ 戦争 に関する記事 0",
+     "link": "https://example.com/1856646454022297964/0",
+     "source": "例新聞",
+     "published": "2026-12-11T07:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】ガザ イスラエル に関する記事 0",
+     "link": "https://example.com/343295404705726238/0",
+     "source": "例新聞",
+     "published": "2026-12-11T07:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】軍事 衝突 に関する記事 0",
+     "link": "https://example.com/2425004970246113347/0",
+     "source": "例新聞",
+     "published": "2026-12-11T07:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】安全保障 に関する記事 0",
+     "link": "https://example.com/8332593060734342017/0",
+     "source": "例新聞",
+     "published": "2026-12-11T07:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】war に関する記事 0",
+     "link": "https://example.com/7219983070696739587/0",
+     "source": "例新聞",
+     "published": "2026-12-11T07:27:04+00:00",
+     "lang": "en"
+    },
+    {
+     "title": "【サンプル】military conflict に関する記事 0",
+     "link": "https://example.com/886548988729654290/0",
+     "source": "例新聞",
+     "published": "2026-12-11T07:27:04+00:00",
+     "lang": "en"
+    },
+    {
+     "title": "【サンプル】ウクライナ 戦争 に関する記事 1",
+     "link": "https://example.com/1856646454022297964/1",
+     "source": "例新聞",
+     "published": "2026-12-11T04:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】ガザ イスラエル に関する記事 1",
+     "link": "https://example.com/343295404705726238/1",
+     "source": "例新聞",
+     "published": "2026-12-11T04:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】軍事 衝突 に関する記事 1",
+     "link": "https://example.com/2425004970246113347/1",
+     "source": "例新聞",
+     "published": "2026-12-11T04:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】安全保障 に関する記事 1",
+     "link": "https://example.com/8332593060734342017/1",
+     "source": "例新聞",
+     "published": "2026-12-11T04:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】war に関する記事 1",
+     "link": "https://example.com/7219983070696739587/1",
+     "source": "例新聞",
+     "published": "2026-12-11T04:27:04+00:00",
+     "lang": "en"
+    },
+    {
+     "title": "【サンプル】military conflict に関する記事 1",
+     "link": "https://example.com/886548988729654290/1",
+     "source": "例新聞",
+     "published": "2026-12-11T04:27:04+00:00",
+     "lang": "en"
+    },
+    {
+     "title": "【サンプル】ウクライナ 戦争 に関する記事 2",
+     "link": "https://example.com/1856646454022297964/2",
+     "source": "例新聞",
+     "published": "2026-12-11T01:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】ガザ イスラエル に関する記事 2",
+     "link": "https://example.com/343295404705726238/2",
+     "source": "例新聞",
+     "published": "2026-12-11T01:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】軍事 衝突 に関する記事 2",
+     "link": "https://example.com/2425004970246113347/2",
+     "source": "例新聞",
+     "published": "2026-12-11T01:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】安全保障 に関する記事 2",
+     "link": "https://example.com/8332593060734342017/2",
+     "source": "例新聞",
+     "published": "2026-12-11T01:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】war に関する記事 2",
+     "link": "https://example.com/7219983070696739587/2",
+     "source": "例新聞",
+     "published": "2026-12-11T01:27:04+00:00",
+     "lang": "en"
+    },
+    {
+     "title": "【サンプル】military conflict に関する記事 2",
+     "link": "https://example.com/886548988729654290/2",
+     "source": "例新聞",
+     "published": "2026-12-11T01:27:04+00:00",
+     "lang": "en"
+    },
+    {
+     "title": "【サンプル】ウクライナ 戦争 に関する記事 3",
+     "link": "https://example.com/1856646454022297964/3",
+     "source": "例新聞",
+     "published": "2026-12-10T22:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】ガザ イスラエル に関する記事 3",
+     "link": "https://example.com/343295404705726238/3",
+     "source": "例新聞",
+     "published": "2026-12-10T22:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】軍事 衝突 に関する記事 3",
+     "link": "https://example.com/2425004970246113347/3",
+     "source": "例新聞",
+     "published": "2026-12-10T22:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】安全保障 に関する記事 3",
+     "link": "https://example.com/8332593060734342017/3",
+     "source": "例新聞",
+     "published": "2026-12-10T22:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】war に関する記事 3",
+     "link": "https://example.com/7219983070696739587/3",
+     "source": "例新聞",
+     "published": "2026-12-10T22:27:04+00:00",
+     "lang": "en"
+    },
+    {
+     "title": "【サンプル】military conflict に関する記事 3",
+     "link": "https://example.com/886548988729654290/3",
+     "source": "例新聞",
+     "published": "2026-12-10T22:27:04+00:00",
+     "lang": "en"
+    }
+   ]
+  },
+  {
+   "id": "stocks",
+   "name": "株・マーケット",
+   "emoji": "📈",
+   "items": [
+    {
+     "title": "【サンプル】日経平均 に関する記事 0",
+     "link": "https://example.com/5086863687278592692/0",
+     "source": "例新聞",
+     "published": "2026-12-11T07:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】株価 に関する記事 0",
+     "link": "https://example.com/4984109855277434948/0",
+     "source": "例新聞",
+     "published": "2026-12-11T07:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】米国株 ダウ ナスダック に関する記事 0",
+     "link": "https://example.com/5163260484300429030/0",
+     "source": "例新聞",
+     "published": "2026-12-11T07:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】為替 円相場 に関する記事 0",
+     "link": "https://example.com/8176151727085243347/0",
+     "source": "例新聞",
+     "published": "2026-12-11T07:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】stock market に関する記事 0",
+     "link": "https://example.com/6153163839005949888/0",
+     "source": "例新聞",
+     "published": "2026-12-11T07:27:04+00:00",
+     "lang": "en"
+    },
+    {
+     "title": "【サンプル】日経平均 に関する記事 1",
+     "link": "https://example.com/5086863687278592692/1",
+     "source": "例新聞",
+     "published": "2026-12-11T04:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】株価 に関する記事 1",
+     "link": "https://example.com/4984109855277434948/1",
+     "source": "例新聞",
+     "published": "2026-12-11T04:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】米国株 ダウ ナスダック に関する記事 1",
+     "link": "https://example.com/5163260484300429030/1",
+     "source": "例新聞",
+     "published": "2026-12-11T04:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】為替 円相場 に関する記事 1",
+     "link": "https://example.com/8176151727085243347/1",
+     "source": "例新聞",
+     "published": "2026-12-11T04:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】stock market に関する記事 1",
+     "link": "https://example.com/6153163839005949888/1",
+     "source": "例新聞",
+     "published": "2026-12-11T04:27:04+00:00",
+     "lang": "en"
+    },
+    {
+     "title": "【サンプル】日経平均 に関する記事 2",
+     "link": "https://example.com/5086863687278592692/2",
+     "source": "例新聞",
+     "published": "2026-12-11T01:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】株価 に関する記事 2",
+     "link": "https://example.com/4984109855277434948/2",
+     "source": "例新聞",
+     "published": "2026-12-11T01:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】米国株 ダウ ナスダック に関する記事 2",
+     "link": "https://example.com/5163260484300429030/2",
+     "source": "例新聞",
+     "published": "2026-12-11T01:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】為替 円相場 に関する記事 2",
+     "link": "https://example.com/8176151727085243347/2",
+     "source": "例新聞",
+     "published": "2026-12-11T01:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】stock market に関する記事 2",
+     "link": "https://example.com/6153163839005949888/2",
+     "source": "例新聞",
+     "published": "2026-12-11T01:27:04+00:00",
+     "lang": "en"
+    },
+    {
+     "title": "【サンプル】日経平均 に関する記事 3",
+     "link": "https://example.com/5086863687278592692/3",
+     "source": "例新聞",
+     "published": "2026-12-10T22:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】株価 に関する記事 3",
+     "link": "https://example.com/4984109855277434948/3",
+     "source": "例新聞",
+     "published": "2026-12-10T22:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】米国株 ダウ ナスダック に関する記事 3",
+     "link": "https://example.com/5163260484300429030/3",
+     "source": "例新聞",
+     "published": "2026-12-10T22:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】為替 円相場 に関する記事 3",
+     "link": "https://example.com/8176151727085243347/3",
+     "source": "例新聞",
+     "published": "2026-12-10T22:27:04+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【サンプル】stock market に関する記事 3",
+     "link": "https://example.com/6153163839005949888/3",
+     "source": "例新聞",
+     "published": "2026-12-10T22:27:04+00:00",
+     "lang": "en"
+    }
+   ]
+  }
+ ]
+}
