@@ -54,6 +54,8 @@
 
   /* サムネイル */
   .thumb { position:relative; border-radius:6px; overflow:hidden; display:flex; align-items:center; justify-content:center; color:#fff; flex:none; }
+  .thumb img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .thumb.has-img .src { background:linear-gradient(transparent,rgba(0,0,0,.65)); left:0; right:0; bottom:0; padding:10px 6px 4px; }
   .thumb .em { font-size:28px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.3)); }
   .thumb .src { position:absolute; left:6px; bottom:5px; right:6px; font-size:10px; font-weight:700; opacity:.92;
                 white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -87,7 +89,7 @@
   a.t:hover h2, a.t:hover h3 { color:var(--accent); }
   .read h2, .read h3 { color:var(--read); font-weight:500; }
 
-  .meta { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--sub); margin-top:auto; padding-top:8px; }
+  .meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; font-size:12px; color:var(--sub); margin-top:auto; padding-top:8px; }
   .meta > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .label { font-weight:700; font-size:11px; padding:1px 6px; border-radius:3px; color:#fff; flex:none; }
   .label.ai { background:#5c4dd6; } .label.war { background:#b02a2a; } .label.stocks { background:#0b7a5a; } .label.bio { background:#0b7285; }
@@ -101,6 +103,10 @@
   .badge { font-size:11px; font-weight:700; border-radius:3px; padding:0 5px; flex:none; }
   .badge.paper { color:#0b7285; border:1px solid #0b7285; }
   .badge.hot { color:#fff; background:#e8590c; }
+  .badge.cov { color:#fff; background:#364fc7; border:0; cursor:pointer; font:inherit; font-size:11px; font-weight:700; }
+  .badge.hb { color:#00a4de; border:1px solid #00a4de; }
+  .badge.tp { color:#c92a2a; border:1px solid #c92a2a; }
+  .sortbar { display:flex; gap:6px; margin:0 0 10px; }
   .subf { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
   .en { border:1px solid var(--line); border-radius:3px; padding:0 4px; font-size:10px; }
   .pickbtn { margin-left:auto; flex:none; background:none; border:1px solid var(--line); border-radius:999px; padding:2px 10px;
@@ -200,7 +206,8 @@ let archiveIndex = null;          // [{date, count}]
 const dayCache = {};              // date -> items
 const dayLoading = {};            // date -> Promise
 let tab = store.get("tab", "all"), shown = 30;
-let period = "all", srcFilter = "", sortBy = "new", kind = "all", hotOnly = false;
+let period = "all", srcFilter = "", sortBy = "pop", kind = "all", hotOnly = false, clusterView = null;
+let browseSort = store.get("browseSort", "pop");
 const read = new Set(store.get("read", []));
 let picks = store.get("picks", []);
 let saved = store.get("savedSearches", []);
@@ -289,6 +296,22 @@ function hl(text, words) {
   return text.normalize("NFKC").split(re).map((p, k) => k % 2 ? `<mark>${esc(p)}</mark>` : esc(p)).join("");
 }
 
+// ---------- 人気度 ----------
+// 人気度（複数媒体の報道・主要ニュース欄・はてなブックマーク・写真や説明の詳しさ）に、新しさを少し加味した並び順
+const rankOf = i => ((i.pop || 0) + 1) / Math.sqrt(1 + (Date.now() - new Date(i.d)) / 36e5 / 48);
+const byRank = (a, b) => rankOf(b) - rankOf(a) || b.d.localeCompare(a.d);
+// 同じニュースは代表記事（写真付き・詳しい記事）1件にまとめる
+function collapse(items) {
+  const best = new Map(), out = [];
+  for (const i of items) {
+    if (!i.c) { out.push(i); continue; }
+    const cur = best.get(i.c);
+    if (!cur) { best.set(i.c, i); out.push(i); }
+    else if (i.r && !cur.r) { out[out.indexOf(cur)] = i; best.set(i.c, i); }
+  }
+  return out;
+}
+
 // ---------- 表示 ----------
 function ago(iso) {
   const m = Math.round((Date.now() - new Date(iso)) / 60000);
@@ -299,14 +322,19 @@ function ago(iso) {
 }
 const gOf = i => meta.genres.find(g => g.id === i.g[0]) || { id:"other", name:"", emoji:"📰" };
 const gcls = id => GCLS.includes(id) ? id : "other";
-const thumb = i => { const g = gOf(i); return `<div class="thumb g-${gcls(g.id)}"><span class="em">${g.emoji}</span><span class="src">${esc(i.s)}</span></div>`; };
+const thumb = i => { const g = gOf(i);
+  return `<div class="thumb g-${gcls(g.id)} ${i.i ? "has-img" : ""}"><span class="em">${g.emoji}</span>` +
+    (i.i ? `<img src="${esc(i.i)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('has-img');this.remove()">` : "") +
+    `<span class="src">${esc(i.s)}</span></div>`; };
 const isPicked = l => picks.some(p => p.l === l);
 
 function metaHtml(i, extra = "") {
   const g = gOf(i);
   return `<div class="meta">
     ${g.name ? `<span class="label ${gcls(g.id)}">${esc(g.name.split("・")[0])}</span>` : ""}
-    ${i.p ? '<span class="badge paper">📄 論文</span>' : ""}${i.hot ? '<span class="badge hot">★ 注目誌</span>' : ""}${extra}
+    ${i.p ? '<span class="badge paper">📄 論文</span>' : ""}${i.hot ? '<span class="badge hot">★ 注目誌</span>' : ""}
+    ${i.n > 1 ? `<button class="badge cov" data-cluster="${esc(i.c)}" title="同じニュースを報じた記事を見る">📰 ${i.n}社が報道</button>` : ""}
+    ${i.tp ? '<span class="badge tp">主要ニュース</span>' : ""}${i.hb >= 3 ? `<span class="badge hb">🔖 はてブ ${i.hb}</span>` : ""}${extra}
     <span class="srcname">${esc(i.s)}</span><span>${ago(i.d)}</span>
     ${i.en ? '<span class="en">EN</span>' : ""}
     <button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button>
@@ -350,6 +378,7 @@ function render() {
   const q = $("#q").value.trim();
   $("#clr").style.display = q ? "block" : "none";
   history.replaceState(null, "", q ? "#q=" + encodeURIComponent(q) : location.pathname);
+  if (clusterView) return renderCluster();
   if (tab === "picks") return renderPicksTab();
   if (q || period !== "all") return renderSearch(q);
   renderBrowse();
@@ -358,16 +387,19 @@ function render() {
 function renderBrowse() {
   const g = meta.genres.find(g => g.id === tab);
   const sub = subFilterHtml(latest);
-  const items = baseFilter(latest);
+  let items = baseFilter(latest);
+  if (browseSort === "pop") items = collapse([...items].sort(byRank));
+  const sortbar = `<div class="sortbar"><button class="btn ${browseSort === "pop" ? "on" : ""}" data-bsort="pop">🔥 注目</button>
+    <button class="btn ${browseSort === "new" ? "on" : ""}" data-bsort="new">🕒 新着</button></div>`;
   const span = g?.browse_days ? `ニュースは直近${meta.latest_hours || 48}時間・論文は直近${g.browse_days}日` : `直近${meta.latest_hours || 48}時間`;
-  if (!items.length) { $("#main").innerHTML = `${sub}<div class="feed"><div class="empty">該当する記事はありません</div></div>`; return; }
+  if (!items.length) { $("#main").innerHTML = `${sortbar}${sub}<div class="feed"><div class="empty">該当する記事はありません</div></div>`; return; }
   const [top, ...rest] = items;
-  $("#main").innerHTML = `${sub}
+  $("#main").innerHTML = `${sortbar}${sub}
     <article class="hero ${read.has(top.l) ? "read" : ""}">
       <a class="t" href="${esc(top.l)}" target="_blank" rel="noopener" data-link="${esc(top.l)}">${thumb(top)}<div class="body" style="padding-bottom:0"><h2>${esc(top.t)}</h2></div></a>
       <div class="body" style="padding-top:0">${metaHtml(top)}</div>
     </article>
-    <p class="sec-title"><span>新着（${span}）</span><span>${items.length.toLocaleString()}件</span></p>
+    <p class="sec-title"><span>${browseSort === "pop" ? "注目のニュース" : "新着"}（${span}）</span><span>${items.length.toLocaleString()}件</span></p>
     <div class="feed">${rest.slice(0, shown).map(i => rowHtml(i, [])).join("")}
       ${rest.length > shown ? `<button class="more" data-more>もっと見る（残り${(rest.length - shown).toLocaleString()}件）</button>` : ""}</div>`;
 }
@@ -401,13 +433,14 @@ async function renderSearch(q) {
     const hit = new Set(items.map(i => i.l));
     partial = base.map(i => [i, excluded(i, pq) ? 0 : groupHits(i, pq)])
       .filter(([i, n]) => n >= need && !hit.has(i.l))
-      .sort((a, b) => b[1] - a[1] || b[0].d.localeCompare(a[0].d)).slice(0, 200);
+      .sort((a, b) => b[1] - a[1] || rankOf(b[0]) - rankOf(a[0])).slice(0, 200);
   }
 
   const srcCounts = {};
   for (const i of items) srcCounts[i.s] = (srcCounts[i.s] || 0) + 1;
   if (srcFilter) items = items.filter(i => i.s === srcFilter);
   if (sortBy === "old") items = [...items].reverse();
+  if (sortBy === "pop") items = collapse([...items].sort(byRank));
 
   const isSaved = saved.some(s => s.q === q);
   const topSrc = Object.entries(srcCounts).sort((a, b) => b[1] - a[1]).slice(0, 50);
@@ -435,6 +468,7 @@ async function renderSearch(q) {
           ${topSrc.map(([s, n]) => `<option value="${esc(s)}" ${s === srcFilter ? "selected" : ""}>${esc(s)}（${n}）</option>`).join("")}
         </select>
         <select id="sort">
+          <option value="pop" ${sortBy === "pop" ? "selected" : ""}>🔥 注目度順</option>
           <option value="new" ${sortBy === "new" ? "selected" : ""}>新しい順</option>
           <option value="old" ${sortBy === "old" ? "selected" : ""}>古い順</option>
         </select>
@@ -455,6 +489,15 @@ async function renderSearch(q) {
     </div>` : ""}
     ${partial.length ? `<p class="sec-title partial"><span>一部のワードに一致した記事</span><span>${partial.length}件</span></p>
       <div class="feed">${partial.slice(0, 30).map(([i, n]) => rowHtml(i, pq.words, `<span class="score">${n}/${pq.groups.length}語一致</span>`)).join("")}</div>` : ""}`;
+}
+
+function renderCluster() {
+  const pool = searchPool(archiveIndex || []).filter(i => i.c === clusterView)
+    .sort((a, b) => (b.r || 0) - (a.r || 0) || !!b.i - !!a.i || (b.x || "").length - (a.x || "").length);
+  $("#main").innerHTML = `<div class="sbox"><div class="head"><button class="btn" data-back>← 戻る</button>
+      <strong>同じニュースを報じた記事</strong><span class="small">${pool.length}件</span></div>
+      <p class="hint">写真付き・説明が詳しい記事を上に並べています</p></div>
+    <div class="feed">${pool.map(i => rowHtml(i, [])).join("") || '<div class="empty">記事が見つかりませんでした</div>'}</div>`;
 }
 
 function renderPicksTab() {
@@ -497,7 +540,7 @@ function renderSide() {
 
 // ---------- 操作 ----------
 let timer;
-const resetFilters = () => { srcFilter = ""; shown = 30; };
+const resetFilters = () => { srcFilter = ""; shown = 30; clusterView = null; };
 $("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { resetFilters(); if (tab === "picks") tab = "all"; render(); }, 250); });
 $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(timer); resetFilters(); render(); $("#q").blur(); } });
 $("#clr").addEventListener("click", () => { $("#q").value = ""; period = "all"; resetFilters(); render(); });
@@ -512,7 +555,7 @@ document.addEventListener("change", e => {
 
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-tab]");
-  if (t) { tab = t.dataset.tab; shown = 30; kind = "all"; hotOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); return; }
+  if (t) { clusterView = null; tab = t.dataset.tab; shown = 30; kind = "all"; hotOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); return; }
   const q = e.target.closest("[data-q]");
   if (q) { $("#q").value = q.dataset.q; period = "all"; resetFilters(); if (tab === "picks") tab = "all"; render(); window.scrollTo(0, 0); return; }
   const sv = e.target.closest("[data-save]");
@@ -527,6 +570,11 @@ document.addEventListener("click", e => {
     else { const i = searchPool(archiveIndex || []).find(x => x.l === l);
            if (i) picks.unshift({ t:i.t, l:i.l, s:i.s, d:i.d, en:i.en, g:i.g, p:i.p, hot:i.hot }); }
     store.set("picks", picks); render(); renderSide(); return; }
+  const cl = e.target.closest("[data-cluster]");
+  if (cl) { clusterView = cl.dataset.cluster; render(); window.scrollTo(0, 0); return; }
+  if (e.target.closest("[data-back]")) { clusterView = null; render(); return; }
+  const bs = e.target.closest("[data-bsort]");
+  if (bs) { browseSort = bs.dataset.bsort; store.set("browseSort", browseSort); shown = 30; render(); return; }
   const kd = e.target.closest("[data-kind]");
   if (kd) { kind = kd.dataset.kind; shown = 30; render(); return; }
   if (e.target.closest("[data-hot]")) { hotOnly = !hotOnly; shown = 30; render(); return; }

@@ -545,51 +545,63 @@
   "feeds": [
     {
       "name": "Google ニュース 主要",
-      "url": "https://news.google.com/rss?hl=ja&gl=JP&ceid=JP:ja"
+      "url": "https://news.google.com/rss?hl=ja&gl=JP&ceid=JP:ja",
+      "top": true
     },
     {
       "name": "Google ニュース 国際",
-      "url": "https://news.google.com/rss/headlines/section/topic/WORLD?hl=ja&gl=JP&ceid=JP:ja"
+      "url": "https://news.google.com/rss/headlines/section/topic/WORLD?hl=ja&gl=JP&ceid=JP:ja",
+      "top": true
     },
     {
       "name": "Google ニュース ビジネス",
-      "url": "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=ja&gl=JP&ceid=JP:ja"
+      "url": "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=ja&gl=JP&ceid=JP:ja",
+      "top": true
     },
     {
       "name": "Google ニュース テクノロジー",
-      "url": "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=ja&gl=JP&ceid=JP:ja"
+      "url": "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=ja&gl=JP&ceid=JP:ja",
+      "top": true
     },
     {
       "name": "Google ニュース 国内",
-      "url": "https://news.google.com/rss/headlines/section/topic/NATION?hl=ja&gl=JP&ceid=JP:ja"
+      "url": "https://news.google.com/rss/headlines/section/topic/NATION?hl=ja&gl=JP&ceid=JP:ja",
+      "top": true
     },
     {
       "name": "Yahoo!ニュース 主要",
-      "url": "https://news.yahoo.co.jp/rss/topics/top-picks.xml"
+      "url": "https://news.yahoo.co.jp/rss/topics/top-picks.xml",
+      "top": true
     },
     {
       "name": "Yahoo!ニュース 国内",
-      "url": "https://news.yahoo.co.jp/rss/topics/domestic.xml"
+      "url": "https://news.yahoo.co.jp/rss/topics/domestic.xml",
+      "top": true
     },
     {
       "name": "Yahoo!ニュース 国際",
-      "url": "https://news.yahoo.co.jp/rss/topics/world.xml"
+      "url": "https://news.yahoo.co.jp/rss/topics/world.xml",
+      "top": true
     },
     {
       "name": "Yahoo!ニュース 経済",
-      "url": "https://news.yahoo.co.jp/rss/topics/business.xml"
+      "url": "https://news.yahoo.co.jp/rss/topics/business.xml",
+      "top": true
     },
     {
       "name": "Yahoo!ニュース IT",
-      "url": "https://news.yahoo.co.jp/rss/topics/it.xml"
+      "url": "https://news.yahoo.co.jp/rss/topics/it.xml",
+      "top": true
     },
     {
       "name": "Yahoo!ニュース 科学",
-      "url": "https://news.yahoo.co.jp/rss/topics/science.xml"
+      "url": "https://news.yahoo.co.jp/rss/topics/science.xml",
+      "top": true
     },
     {
       "name": "NHKニュース 主要",
-      "url": "https://www3.nhk.or.jp/rss/news/cat0.xml"
+      "url": "https://www3.nhk.or.jp/rss/news/cat0.xml",
+      "top": true
     },
     {
       "name": "NHKニュース 国際",
@@ -715,34 +727,41 @@
     {
       "name": "Google ニュース エンタメ",
       "url": "https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=ja&gl=JP&ceid=JP:ja",
-      "genre": "ent"
+      "genre": "ent",
+      "top": true
     },
     {
       "name": "Google ニュース スポーツ",
       "url": "https://news.google.com/rss/headlines/section/topic/SPORTS?hl=ja&gl=JP&ceid=JP:ja",
-      "genre": "sports"
+      "genre": "sports",
+      "top": true
     },
     {
       "name": "Google ニュース 科学",
-      "url": "https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=ja&gl=JP&ceid=JP:ja"
+      "url": "https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=ja&gl=JP&ceid=JP:ja",
+      "top": true
     },
     {
       "name": "Google ニュース 健康",
-      "url": "https://news.google.com/rss/headlines/section/topic/HEALTH?hl=ja&gl=JP&ceid=JP:ja"
+      "url": "https://news.google.com/rss/headlines/section/topic/HEALTH?hl=ja&gl=JP&ceid=JP:ja",
+      "top": true
     },
     {
       "name": "Yahoo!ニュース エンタメ",
       "url": "https://news.yahoo.co.jp/rss/topics/entertainment.xml",
-      "genre": "ent"
+      "genre": "ent",
+      "top": true
     },
     {
       "name": "Yahoo!ニュース スポーツ",
       "url": "https://news.yahoo.co.jp/rss/topics/sports.xml",
-      "genre": "sports"
+      "genre": "sports",
+      "top": true
     },
     {
       "name": "Yahoo!ニュース 地域",
-      "url": "https://news.yahoo.co.jp/rss/topics/local.xml"
+      "url": "https://news.yahoo.co.jp/rss/topics/local.xml",
+      "top": true
     },
     {
       "name": "NHKニュース 社会",
@@ -764,7 +783,8 @@
     },
     {
       "name": "ライブドアニュース 主要",
-      "url": "https://news.livedoor.com/topics/rss/top.xml"
+      "url": "https://news.livedoor.com/topics/rss/top.xml",
+      "top": true
     },
     {
       "name": "ライブドアニュース 国内",
@@ -835,6 +855,34 @@
       "name": "ORICON NEWS",
       "url": "https://www.oricon.co.jp/rss/news_total/",
       "genre": "ent"
+    },
+    {
+      "name": "はてなブックマーク 人気 総合",
+      "url": "https://b.hatena.ne.jp/hotentry/all.rss",
+      "top": true
+    },
+    {
+      "name": "はてなブックマーク 人気 世の中",
+      "url": "https://b.hatena.ne.jp/hotentry/social.rss",
+      "top": true,
+      "genre": "life"
+    },
+    {
+      "name": "はてなブックマーク 人気 政治と経済",
+      "url": "https://b.hatena.ne.jp/hotentry/economics.rss",
+      "top": true
+    },
+    {
+      "name": "はてなブックマーク 人気 エンタメ",
+      "url": "https://b.hatena.ne.jp/hotentry/entertainment.rss",
+      "top": true,
+      "genre": "ent"
+    },
+    {
+      "name": "はてなブックマーク 人気 暮らし",
+      "url": "https://b.hatena.ne.jp/hotentry/life.rss",
+      "top": true,
+      "genre": "life"
     },
     {
       "name": "Nature Biotechnology",
@@ -934,5 +982,7 @@
       "genre": "bio",
       "type": "paper"
     }
-  ]
+  ],
+  "_説明_top": "feeds の top: true は「編集部やランキングが選んだ主要ニュース欄」。ここに載った記事は人気度が上がります。",
+  "hatena_max_urls": 1500
 }

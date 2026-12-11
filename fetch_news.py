@@ -11,8 +11,10 @@
   status.json              … 取得元ごとの成否
 """
 import argparse
+import hashlib
 import html
 import json
+import math
 import re
 import sys
 import time
@@ -72,6 +74,25 @@ def clean(s, n=None):
     return s[:n] + "…" if n and len(s) > n else s
 
 
+IMG_EXT = re.compile(r"\.(jpe?g|png|webp|gif)(\?|$)", re.I)
+
+
+def find_image(el, raw_desc):
+    """media:thumbnail / media:content / enclosure / 本文中の <img> から画像 URL を探す。"""
+    for c in el.iter():
+        name, url = local(c.tag), c.get("url") or ""
+        if name == "thumbnail" and url:
+            return url
+        if name == "content" and url and (c.get("medium") == "image" or (c.get("type") or "").startswith("image") or IMG_EXT.search(url)):
+            return url
+        if name == "enclosure" and url and ((c.get("type") or "").startswith("image") or IMG_EXT.search(url)):
+            return url
+        if name == "imageurl" and (c.text or "").startswith("http"):  # はてな
+            return c.text.strip()
+    m = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', raw_desc or "")
+    return m.group(1) if m and m.group(1).startswith("http") else ""
+
+
 def parse_feed(raw, feed_name, lang, paper=False):
     """RSS 2.0 / RSS 1.0 (RDF) / Atom のどれでも読む。"""
     root = ET.fromstring(raw)
@@ -89,11 +110,27 @@ def parse_feed(raw, feed_name, lang, paper=False):
         source = child_text(el, "source") or feed_name
         if source and title.endswith(" - " + source):  # Google ニュースの「 - 媒体名」を外す
             title = title[: -len(" - " + source)]
-        summary = "" if "news.google.com" in link else clean(child_text(el, "description", "summary", "content", "encoded"), 300 if paper else 140)
+        raw_desc = child_text(el, "description", "summary", "encoded", "content")
+        google = "news.google.com" in link
+        summary = "" if google else clean(raw_desc, 300 if paper else 140)
         published = parse_date(child_text(el, "pubdate", "published", "updated", "date", "issued")) or NOW
-        if title and link.startswith("http"):
-            items.append({"t": title, "l": link, "s": source, "d": iso(min(published, NOW)),
-                          "en": lang == "en", "x": summary, "g": [], **({"p": True} if paper else {})})
+        if not (title and link.startswith("http")):
+            continue
+        it = {"t": title, "l": link, "s": source, "d": iso(min(published, NOW)),
+              "en": lang == "en", "x": summary, "g": []}
+        if paper:
+            it["p"] = True
+        img = "" if google else find_image(el, raw_desc)
+        if img:
+            it["i"] = img
+        if google:  # Google ニュースのトップ記事には関連記事の一覧が付く＝多くの媒体が報じている
+            n = len(re.findall(r"<li", raw_desc or ""))
+            if n > 1:
+                it["gc"] = n
+        bc = child_text(el, "bookmarkcount")  # はてなブックマークのホッテントリ
+        if bc.isdigit() and int(bc) > 0:
+            it["hb"] = int(bc)
+        items.append(it)
     return items
 
 
@@ -139,6 +176,100 @@ def make_matcher(words):
 
 def norm(title):
     return re.sub(r"[\s\W_]+", "", title.lower())[:50]
+
+
+# ---------- 人気度 ----------
+def hatena_counts(urls):
+    """はてなブックマーク数を 50 件ずつまとめて取得。"""
+    out = {}
+    for k in range(0, len(urls), 50):
+        chunk = urls[k:k + 50]
+        q = "&".join("url=" + urllib.parse.quote(u, safe="") for u in chunk)
+        try:
+            out.update(json.loads(fetch("https://bookmark.hatenaapis.com/count/urls?" + q)))
+        except Exception as e:
+            print(f"  ! はてなブックマーク数: {type(e).__name__}: {e}")
+            break
+        time.sleep(0.3)
+    return out
+
+
+def shingles(title):
+    t = re.sub(r"【[^】]*】|\[[^\]]*\]|（[^）]*）|\([^)]*\)", "", title)  # 【速報】(写真) などは除く
+    t = re.sub(r"[\s\W_]+", "", t.lower())
+    return {t[k:k + 2] for k in range(len(t) - 1)}
+
+
+def cluster(items, hours=48):
+    """似た見出し（文字2-gramの重なり）を同じニュースとしてまとめる。"""
+    cut = iso(NOW - timedelta(hours=hours))
+    recent = [i for i in items if i["d"] >= cut and not i.get("p")]
+    sh = [shingles(i["t"]) for i in recent]
+    srcs = [frozenset([i["s"], *i.get("ss", [])]) for i in recent]
+    post = {}
+    for k, ss in enumerate(sh):
+        for b in ss:
+            post.setdefault(b, []).append(k)
+    parent = list(range(len(recent)))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    for k, ss in enumerate(sh):
+        if len(ss) < 6:
+            continue
+        cnt = {}
+        for b in ss:
+            lst = post[b]
+            if len(lst) > 80:  # どこにでも出る 2-gram は手がかりにしない
+                continue
+            for j in lst:
+                if j < k:
+                    cnt[j] = cnt.get(j, 0) + 1
+        for j, c in cnt.items():
+            # 同じ媒体の似た見出し（「【アナリスト評価】○○社…」のような定型文）はまとめない
+            if c >= 5 and c / (len(ss) + len(sh[j]) - c) >= 0.4 and not (srcs[k] == srcs[j] and len(srcs[k]) == 1):
+                parent[find(k)] = find(j)
+    groups = {}
+    for k in range(len(recent)):
+        groups.setdefault(find(k), []).append(recent[k])
+    return list(groups.values())
+
+
+MAJOR = ("NHK", "共同通信", "時事通信", "読売", "朝日", "毎日", "日本経済新聞", "日経", "産経", "東京新聞", "TBS", "日テレ", "テレ朝", "フジ", "ロイター", "Reuters", "BBC", "Bloomberg", "ブルームバーグ")
+
+
+def score_clusters(groups):
+    """まとめたニュースごとに人気度を計算し、代表記事（写真付き・説明が詳しい・主要媒体）を選ぶ。"""
+    for g in groups:
+        srcs = set()
+        for i in g:
+            srcs.add(i["s"])
+            srcs.update(i.get("ss", []))
+        cov = len(srcs)
+        top = any(i.get("tp") for i in g)
+        gc = max((i.get("gc", 0) for i in g), default=0)
+        hb = max((i.get("hb", 0) for i in g), default=0)
+        img = any(i.get("i") for i in g)
+        detail = max((len(i.get("x", "")) for i in g), default=0)
+        pop = (2.0 * math.log(cov) + 1.5 * top + 0.8 * math.log1p(gc) + 1.2 * math.log1p(hb)
+               + 0.3 * img + 0.2 * (detail > 60))
+        rep = max(g, key=lambda i: (bool(i.get("i")), "news.google.com" not in i["l"], any(m in i["s"] for m in MAJOR),
+                                     len(i.get("x", "")), i.get("hb", 0)))
+        cid = hashlib.md5(rep["l"].encode()).hexdigest()[:8]
+        for i in g:
+            i.pop("r", None)
+            i["pop"] = round(pop, 2)
+            i.pop("c", None)
+            i.pop("n", None)
+            if len(g) > 1:
+                i["c"] = cid
+            if cov > 1:
+                i["n"] = cov
+        if len(g) > 1:
+            rep["r"] = 1
 
 
 # ---------- 前回分の読み込み ----------
@@ -199,10 +330,11 @@ def main():
         jobs += [(f"Google検索「{q}」", google_news(q, "en"), "en", g["id"], False) for q in g.get("english_queries", [])]
     # Google 検索は件数が多いので、毎回すべては取らず google_rotation 回に分けて順番に取る（検索は2日分なので取りこぼさない）
     rot = max(1, cfg.get("google_rotation", 1))
-    slot = NOW.hour % rot
+    slot = (NOW.hour * 2 + NOW.minute // 30) % rot  # 30分ごとの実行で順番に回す
     jobs = [j for k, j in enumerate(jobs) if not j[0].startswith("Google検索") or k % rot == slot]
     jobs += [(f"Google検索「{q}」", google_news(q, "ja"), "ja", None, False) for q in cfg.get("watch_queries", [])]
     jobs += [(f["name"], f["url"], f.get("lang", "ja"), f.get("genre"), f.get("type") == "paper") for f in cfg.get("feeds", [])]
+    top_feeds = {f["name"] for f in cfg.get("feeds", []) if f.get("top")}
 
     def run(job):
         name, url, lang, genre, paper = job
@@ -211,6 +343,8 @@ def main():
             for it in items:
                 if genre:
                     it["g"].append(genre)
+                if name in top_feeds:  # 編集部が選んだ主要ニュース欄に載った
+                    it["tp"] = 1
             return name, items, None
         except Exception as e:  # 1つ失敗しても全体は止めない
             return name, [], f"{type(e).__name__}: {e}"[:200]
@@ -262,8 +396,16 @@ def main():
             e = by_key[key]
             e["g"] = e["g"] + [g for g in it.get("g", []) if g not in e["g"]]
             e["d"] = min(e["d"], it["d"])
-            if it.get("p"):
-                e["p"] = True
+            for k in ("p", "tp"):
+                if it.get(k):
+                    e[k] = it[k]
+            for k in ("gc", "hb", "hbt"):
+                if it.get(k, 0) > e.get(k, 0):
+                    e[k] = it[k]
+            if it.get("i") and not e.get("i"):
+                e["i"] = it["i"]
+            if it["s"] != e["s"] or it.get("ss"):  # 同じ見出しを載せた媒体を覚えておく
+                e["ss"] = sorted((set(e.get("ss", [])) | {it["s"]} | set(it.get("ss", []))) - {e["s"]})[:20]
             if not e.get("x") and it.get("x"):
                 e["x"] = it["x"]
             continue
@@ -271,8 +413,25 @@ def main():
         order.append(key)
     items = [classify(by_key[k]) for k in order]
     items.sort(key=lambda i: i["d"], reverse=True)
+
+    # はてなブックマーク数（直近48時間の記事を、3時間ごとに取り直す。Google の転送リンクは対象外）
+    hour = int(NOW.timestamp() // 3600)
+    cut48 = iso(NOW - timedelta(hours=48))
+    targets = [i for i in items if i["d"] >= cut48 and "news.google.com" not in i["l"]
+               and hour - i.get("hbt", 0) >= 3][: cfg.get("hatena_max_urls", 1500)]
+    counts = hatena_counts([i["l"] for i in targets])
+    for i in targets:
+        if i["l"] in counts:
+            i["hbt"] = hour
+            if counts[i["l"]]:
+                i["hb"] = counts[i["l"]]
+    print(f"はてなブックマーク数: {len(counts)} 件確認、{sum(1 for v in counts.values() if v)} 件にブックマークあり")
+
+    groups = cluster(items)
+    score_clusters(groups)
+    print(f"話題のまとめ: {sum(1 for g in groups if len(g) > 1)} 件のニュースを複数媒体の報道としてまとめました")
     for i in items:  # 空の項目は省いてサイズを節約
-        for k in ("x", "g"):
+        for k in ("x", "g", "ss"):
             if not i.get(k):
                 i.pop(k, None)
         if not i.get("en"):
