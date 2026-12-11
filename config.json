@@ -1,31 +1,73 @@
 {
-  "_説明": "ジャンルを増やす・減らすときはこのファイルだけ編集してください。queries は Google ニュースの検索語、exclude はタイトルに含まれていたら除外する語です。",
-  "max_items_per_genre": 60,
-  "max_age_hours": 72,
+  "_説明": "ジャンル・情報源を変えるときはこのファイルだけ編集。feeds に RSS を足せば取得元が増えます。keywords に当たった記事がそのジャンルに分類されます（英字はたとえば AI が said に当たらないよう単語単位で判定）。",
+  "retention_days": 30,
+  "max_archive_items": 15000,
+  "latest_hours": 48,
   "genres": [
     {
-      "id": "ai",
-      "name": "AI",
-      "emoji": "🤖",
-      "queries": ["生成AI", "人工知能", "OpenAI OR Anthropic OR Google Gemini", "LLM"],
+      "id": "ai", "name": "AI", "emoji": "🤖",
+      "queries": ["生成AI", "人工知能", "OpenAI OR Anthropic OR Gemini", "LLM"],
       "english_queries": ["artificial intelligence", "generative AI"],
+      "keywords": ["AI", "人工知能", "生成AI", "ChatGPT", "OpenAI", "Anthropic", "Claude", "Gemini", "LLM", "機械学習", "深層学習", "エヌビディア", "NVIDIA", "Copilot", "machine learning", "chatbot"],
       "exclude": []
     },
     {
-      "id": "war",
-      "name": "戦争・安全保障",
-      "emoji": "🌍",
-      "queries": ["ウクライナ 戦争", "ガザ イスラエル", "軍事 衝突", "安全保障"],
-      "english_queries": ["war", "military conflict"],
-      "exclude": ["戦争映画", "ゲーム"]
+      "id": "war", "name": "戦争・安全保障", "emoji": "🌍",
+      "queries": ["ウクライナ 戦争", "ガザ イスラエル", "ロシア 攻撃", "停戦", "軍事 衝突", "ミサイル 発射"],
+      "english_queries": ["war", "military conflict", "ceasefire"],
+      "keywords": ["戦争", "紛争", "侵攻", "空爆", "ミサイル", "停戦", "ウクライナ", "ロシア軍", "ガザ", "ハマス", "イスラエル軍", "ヒズボラ", "軍事", "防衛省", "防衛費", "自衛隊", "NATO", "核兵器", "ドローン攻撃", "war", "missile", "airstrike", "ceasefire", "Ukraine", "Gaza", "military", "troops", "Pentagon"],
+      "exclude": ["戦争映画", "ゲーム", "価格戦争", "受験戦争"]
     },
     {
-      "id": "stocks",
-      "name": "株・マーケット",
-      "emoji": "📈",
-      "queries": ["日経平均", "株価", "米国株 ダウ ナスダック", "為替 円相場"],
-      "english_queries": ["stock market", "S&P 500"],
-      "exclude": ["株式会社"]
+      "id": "stocks", "name": "株・マーケット", "emoji": "📈",
+      "queries": ["日経平均", "株価", "米国株 ダウ ナスダック", "為替 円相場", "決算 上方修正"],
+      "english_queries": ["stock market", "Wall Street stocks"],
+      "keywords": ["株価", "日経平均", "TOPIX", "NYダウ", "ダウ平均", "ナスダック", "S&P", "株式市場", "東証", "円安", "円高", "為替", "相場", "決算", "ストップ高", "ストップ安", "利上げ", "利下げ", "日銀", "FRB", "stocks", "stock market", "Wall Street", "Nasdaq", "Dow", "shares", "earnings", "Fed"],
+      "exclude": []
     }
+  ],
+  "feeds": [
+    {"name": "Google ニュース 主要", "url": "https://news.google.com/rss?hl=ja&gl=JP&ceid=JP:ja"},
+    {"name": "Google ニュース 国際", "url": "https://news.google.com/rss/headlines/section/topic/WORLD?hl=ja&gl=JP&ceid=JP:ja"},
+    {"name": "Google ニュース ビジネス", "url": "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=ja&gl=JP&ceid=JP:ja"},
+    {"name": "Google ニュース テクノロジー", "url": "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=ja&gl=JP&ceid=JP:ja"},
+    {"name": "Google ニュース 国内", "url": "https://news.google.com/rss/headlines/section/topic/NATION?hl=ja&gl=JP&ceid=JP:ja"},
+
+    {"name": "Yahoo!ニュース 主要", "url": "https://news.yahoo.co.jp/rss/topics/top-picks.xml"},
+    {"name": "Yahoo!ニュース 国内", "url": "https://news.yahoo.co.jp/rss/topics/domestic.xml"},
+    {"name": "Yahoo!ニュース 国際", "url": "https://news.yahoo.co.jp/rss/topics/world.xml"},
+    {"name": "Yahoo!ニュース 経済", "url": "https://news.yahoo.co.jp/rss/topics/business.xml"},
+    {"name": "Yahoo!ニュース IT", "url": "https://news.yahoo.co.jp/rss/topics/it.xml"},
+    {"name": "Yahoo!ニュース 科学", "url": "https://news.yahoo.co.jp/rss/topics/science.xml"},
+
+    {"name": "NHKニュース 主要", "url": "https://www3.nhk.or.jp/rss/news/cat0.xml"},
+    {"name": "NHKニュース 国際", "url": "https://www3.nhk.or.jp/rss/news/cat6.xml"},
+    {"name": "NHKニュース 経済", "url": "https://www3.nhk.or.jp/rss/news/cat5.xml"},
+    {"name": "NHKニュース 政治", "url": "https://www3.nhk.or.jp/rss/news/cat4.xml"},
+    {"name": "朝日新聞", "url": "https://www.asahi.com/rss/asahi/newsheadlines.rdf"},
+    {"name": "BBC News Japan", "url": "https://feeds.bbci.co.uk/japanese/rss.xml"},
+    {"name": "東洋経済オンライン", "url": "https://toyokeizai.net/list/feed/rss"},
+    {"name": "ダイヤモンド・オンライン", "url": "https://diamond.jp/list/feed/rss/dol"},
+
+    {"name": "ITmedia NEWS", "url": "https://rss.itmedia.co.jp/rss/2.0/news_bursts.xml"},
+    {"name": "ITmedia AI+", "url": "https://rss.itmedia.co.jp/rss/2.0/aiplus.xml", "genre": "ai"},
+    {"name": "GIGAZINE", "url": "https://gigazine.net/news/rss_2.0/"},
+    {"name": "CNET Japan", "url": "https://japan.cnet.com/rss/index.rdf"},
+    {"name": "Impress Watch", "url": "https://www.watch.impress.co.jp/data/rss/1.0/ipw/feed.rdf"},
+    {"name": "Publickey", "url": "https://www.publickey1.jp/atom.xml"},
+    {"name": "はてなブックマーク IT", "url": "https://b.hatena.ne.jp/hotentry/it.rss"},
+
+    {"name": "BBC World", "url": "https://feeds.bbci.co.uk/news/world/rss.xml", "lang": "en"},
+    {"name": "BBC Technology", "url": "https://feeds.bbci.co.uk/news/technology/rss.xml", "lang": "en"},
+    {"name": "BBC Business", "url": "https://feeds.bbci.co.uk/news/business/rss.xml", "lang": "en"},
+    {"name": "The Guardian World", "url": "https://www.theguardian.com/world/rss", "lang": "en"},
+    {"name": "Al Jazeera", "url": "https://www.aljazeera.com/xml/rss/all.xml", "lang": "en"},
+    {"name": "CNBC Top News", "url": "https://www.cnbc.com/id/100003114/device/rss/rss.html", "lang": "en"},
+    {"name": "CNBC Markets", "url": "https://www.cnbc.com/id/20910258/device/rss/rss.html", "lang": "en", "genre": "stocks"},
+    {"name": "MarketWatch", "url": "https://feeds.content.dowjones.io/public/rss/mw_topstories", "lang": "en", "genre": "stocks"},
+    {"name": "TechCrunch", "url": "https://techcrunch.com/feed/", "lang": "en"},
+    {"name": "The Verge AI", "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml", "lang": "en", "genre": "ai"},
+    {"name": "MIT Technology Review", "url": "https://www.technologyreview.com/feed/", "lang": "en"},
+    {"name": "Ars Technica", "url": "https://feeds.arstechnica.com/arstechnica/index", "lang": "en"}
   ]
 }

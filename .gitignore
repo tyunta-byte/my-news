@@ -1,1 +1,6 @@
 __pycache__/
+_site/
+prev.json
+docs/latest.json
+docs/archive.json
+docs/status.json
