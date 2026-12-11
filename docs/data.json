@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-11T07:38:11.780027+00:00",
+ "updated": "2026-12-11T07:39:30.512816+00:00",
  "genres": [
   {
    "id": "ai",
@@ -42,6 +42,13 @@
      "lang": "ja"
     },
     {
+     "title": "Sakana AI、モバイルアプリ「Sakana AIアプリ」リリース。調べものや壁打ちに対応",
+     "link": "https://news.google.com/rss/articles/CBMiYkFVX3lxTE5hdnlKSF92d2tjV0dKM2xpM2xqSlZXYlctdGFjcll0LUNRdG1JRFJmTVRrODlPNEJZZ0FJM0pnLWR5NDFMVnlZa2pWaDlJRUxvR1BIQUtNZW9vTzh0QjVpa1F3?oc=5",
+     "source": "AIsmiley",
+     "published": "2026-12-11T07:17:38+00:00",
+     "lang": "ja"
+    },
+    {
      "title": "東京株、２２４９円安＝ＡＩ懸念で売り広がる",
      "link": "https://news.google.com/rss/articles/CBMiVEFVX3lxTFBPX2Q3dE5mS0xta1EyTExuRlB3TmdmcjFJWndxQkpOdGhZMUtxZksyY3lVaXhBbXRFNUNybE9rTW1uT0F4SkhhcnduY0F5bFptdmRpXw?oc=5",
      "source": "時事通信ニュース",
@@ -70,10 +77,24 @@
      "lang": "en"
     },
     {
+     "title": "LINE WORKS「AiStudio」が料金刷新、月額9,800円から",
+     "link": "https://news.google.com/rss/articles/CBMiY0FVX3lxTFBaaFhVVzBZTDAybnVjY2hPMC0zS3RrRGFGbHMweV9LWGZIdTBXUjVKcmI0eEVXdG9XbmtJWXBPX1F1VEUwMGxRQ0tOOFJhRjdycjF1N2VGTGJtREd2ajA0ZEdRQQ?oc=5",
+     "source": "株式会社インプレス",
+     "published": "2026-12-11T07:04:56+00:00",
+     "lang": "ja"
+    },
+    {
      "title": "東京株式市場・大引け＝急反落、米株安受けＡＩ・半導体株中心に幅広い売り",
      "link": "https://news.google.com/rss/articles/CBMihgFBVV95cUxPUjd5ZW9ndjQtMkpXd2MwMHAtV0dxbS1rQzVPRGxScmtKbjVEYVVUN1k3cWJfWjhCUzltSWpmUW5JazJySkJMS0FCY191R2gtZVE1eHFON3MtbWJPdTl3ekhGLUtuWW9hM1hVeDVxbjdZU0pmSDl3cTBGMjgtSVJ3Y0FOck56dw?oc=5",
      "source": "Reuters",
      "published": "2026-12-11T07:03:43+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "SHARPブース出展！マスコット「NIAH」との記念撮影や生成AI体験",
+     "link": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE5FT2ExWFlkczlxYW5UUWhkcWl4N1BYX1JoOWNUWWhpWjVFMkQxTXJrRmlLb08yVHQ3bnp3d0hrNmJiTkFMLUprQ2VVTHNGd0V2SWRKNg?oc=5",
+     "source": "セレッソ大阪オフィシャルウェブサイト",
+     "published": "2026-12-11T07:03:31+00:00",
      "lang": "ja"
     },
     {
@@ -119,6 +140,13 @@
      "lang": "ja"
     },
     {
+     "title": "動画生成AI「Seedance 2.6」いよいよ登場か アリババ「HappyWan」との差に注目（アスキー）",
+     "link": "https://news.google.com/rss/articles/CBMif0FVX3lxTE53OVVPSkdLbWx1dGN3d0NuOVUyQUYxX1hoMlhhZzNXUEhGel9KUUNBdjIzUFllOXJTc1UwNWlzc2ZpLUtTOVhya2F5VE5GdHpwM2xTQnNoTXBLU0p0SGdkendZbXQwa25XSTYtcE5xaVBxVC1zeS03NFlzUzVKLTg?oc=5",
+     "source": "Yahoo!ニュース",
+     "published": "2026-12-11T06:50:00+00:00",
+     "lang": "ja"
+    },
+    {
      "title": "〔ブル＆ベア〕大幅反落＝AI企業の資金繰り悪化で売り(時事通信)",
      "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxNTGZfMUJVaHg4NGtIVnpmYjhpektESjl3MDhXZHZ0Y05IbnF5RHhGZ1laYUM5aWdDbVlxcmRNcmM3RndEaTk0bE9HQmNCa1duTE1FTlhRWG1yQmdONVdTXzAzUUM5Q3ZxSTUxWk5SbmQyZUFlN1lDN0FVbWlHcEI4NG9WRFBXbzg?oc=5",
      "source": "Yahoo!ファイナンス",
@@ -130,6 +158,20 @@
      "link": "https://news.google.com/rss/articles/CBMif0FVX3lxTFBPY0gtUlZmZW9nWlhCVmR2a0ZhLVUwWGV4NDVIeWdpWkFFa0MyRFpPTHAwcU5tTmVjWU5rd1Y0b2lKZ3JCZktMbGZIVFNpX0dZTlVQY3FhSHZhSFFLanFSNldHU2RrRjNTcU9sRS1SSDd0SnJudFhrQ2E5ZjhLVmc?oc=5",
      "source": "Yahoo!ニュース",
      "published": "2026-12-11T06:48:22+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "「サマリアMCPライセンスプログラム」を開始 知財担当者が特許侵害のリスクを抑えて生成AIを業務に取り入れられる環境へ",
+     "link": "https://news.google.com/rss/articles/CBMieEFVX3lxTFBqNFc3ZEFxSmZQcVUtZGt0eWJlOE8tMk51aVhybEoyUWVuYVhxbldDT1FmdDN5N0VSaGtCUmpHcWV0YkdLMXotTXJfMmFtdlJJbDZIUmhVUk1QWkdhbUhHOFpTVEQ2WENJZFdxbVlsUjdhR3lsSzg0ZQ?oc=5",
+     "source": "ニコニコニュース",
+     "published": "2026-12-11T06:45:29+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【日本私立大学連盟の加盟大学115校を調査】生成AIの利用の指針の公開ページを確認できたのは81校（70.4%）。課題",
+     "link": "https://news.google.com/rss/articles/CBMieEFVX3lxTE91X294LXpoTzN6NDZKOVhwZHBPVGlBZGppY3lndnZHVWtfS210V1VlRkZ0WFRZR2pFamsyVHk5SmtDVEItcG9OMlhYMUdKU05rY3Rzb2g3UF9qUkU0WFZ1NHJ4UkczNTdDYkpodnFDckVoU0tBUkdQVg?oc=5",
+     "source": "ニコニコニュース",
+     "published": "2026-12-11T06:45:17+00:00",
      "lang": "ja"
     },
     {
@@ -224,6 +266,13 @@
      "lang": "en"
     },
     {
+     "title": "ゲーム開発から公開までを一気通貫でお任せ！ 新世代AIモデル「Gemini 4」の実力は？（アスキー）",
+     "link": "https://news.google.com/rss/articles/CBMif0FVX3lxTE54N0NqaG1IRVpZTkRSRURacks0ZDdHbEJWN0NuNGdoRUMtMUVLOG9IUVUxMVR1QjVDYkRkbnQ1WEtYQ0NXWWk2VUNob3pOS3VfSnkwVmp2S184OVJINUdHOHpYRFdqYk1pRkhMbGJVNlFHRlRPSVlubzFPSzh3bEE?oc=5",
+     "source": "Yahoo!ニュース",
+     "published": "2026-12-11T06:00:00+00:00",
+     "lang": "ja"
+    },
+    {
      "title": "日立とSakana AIが提携、セキュリティ特化LLMで社会インフラの脆弱性発見から修復まで（ビジネス＋IT）",
      "link": "https://news.google.com/rss/articles/CBMif0FVX3lxTE40eUFvNzhybVhRQVc0amtaYjFXdHBqNVp0SElFSEIwS1dDV2VEeGVMUUhXSDJTS25ldFRSLTJfa0Q2cjZnNnJzdDBoX2xDMVN3aU9kY0NFNzdVd2lDcHhrbmxNaWtvem1NS0lHVnNYaHg0TFJhUDFzMHJKWlpua0k?oc=5",
      "source": "Yahoo!ニュース",
@@ -266,10 +315,31 @@
      "lang": "ja"
     },
     {
+     "title": "NTTデータ、信用金庫業界に「LITRON Generative Assistant on finposs」を提供",
+     "link": "https://news.google.com/rss/articles/CBMibEFVX3lxTE10c2ZIdVFqcTVENGYtVGJtY0F6NU94UnBzdG0wSHcxcGF6UzRMVHJHeTNxUUVsWmpYQ2VVcFRFSm5xU1NBcTBWTTkyRDQyVHZjY0tOTWRUNUVlZG8zY1JTMkhoLXRBS3pTVXpKbA?oc=5",
+     "source": "日本経済新聞",
+     "published": "2026-12-11T05:39:22+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "AIOps（IT運用向け人工知能）プラットフォーム市場は、2026年から2036年の予測期間において年平均成長率 19.5%で推移し、2036年には1114億2000万米ドルに達する見込みです。",
+     "link": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE1yalNsNEx1aXlSeTVVYmVjSTFFUldFYmJudHhEQlpvYVZQaW1NeFBzaFY2MmxXM2hwUmhSSHgyZHV2eWk4Z1ZWWF9Ycm1oYVRXdU1j?oc=5",
+     "source": "ドリームニュース",
+     "published": "2026-12-11T05:30:00+00:00",
+     "lang": "ja"
+    },
+    {
      "title": "Googleが次世代の音声認識AIモデル2種を発表。Gemini、Chrome、YouTubeなどで利用可能に",
      "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE9BMktjallmMGdNbGxyRHlzeTJmNFI0ZFZFRVJTRFp6bWxVNS1za2J1aUhodGQwR0pKRFNHemdzdzZRdHdHWEdzWXRPN3J5U0k5MEE?oc=5",
      "source": "Gadget Gate",
      "published": "2026-12-11T05:30:00+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "米国で前例のないAIへの賭け、点滅する危険信号 | The Wall Street Journal発",
+     "link": "https://news.google.com/rss/articles/CBMiTEFVX3lxTE0tbDhaV016YXU2eVRSVm1hVXYtNllkRmU2ZWJiU2pCcHhsVkx3azJndmtKMXdPV3BtWUdCRlk0YTBsc3hSSjUzT3BjaXQ?oc=5",
+     "source": "ダイヤモンド・オンライン",
+     "published": "2026-12-11T05:27:00+00:00",
      "lang": "ja"
     },
     {
@@ -298,6 +368,20 @@
      "link": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE8wU3VNdnhRNzZiSnNSZUVyRHV0b0pIVFFTZXQ4cE82QV9kbGE1RlYxYk1TWWtVT2pubnNmekZfVkJHbHZYWTUwdkNFWkxDcEtJNjVqT3Vn?oc=5",
      "source": "ニッキンONLINE",
      "published": "2026-12-11T05:12:00+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "「AI以外の情報」が9割。生成AIで病院を探した人が、他に見ている情報とは？",
+     "link": "https://news.google.com/rss/articles/CBMiaEFVX3lxTFB5c1lJd201QTJKVm9GeFlxUHZ1YVRCdzJfRVZtX3RNdXhFanpVNklCV1RPNzhRVVNyTmRGWGlCZlZaeUtTd3FReldGRE1zVlF0TDlUU0VaRzBkVTlRWldpemhWaUFiVlc3?oc=5",
+     "source": "ニコニコニュース",
+     "published": "2026-12-11T05:09:31+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "NTTデータ、信用金庫業界に向けて「共同利用型」の生成AIサービスを提供開始",
+     "link": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE9RYW1JeExjZUtObDlZM20tYWlldEVrX2FySk9NMkU4ZE5UeWVCd1g5UnVIRlJOSkFsblJGUS1YeDg0SzlEbS11VVpLQTh4RzR1VXVxal9B?oc=5",
+     "source": "EnterpriseZine",
+     "published": "2026-12-11T05:08:00+00:00",
      "lang": "ja"
     },
     {
@@ -341,90 +425,6 @@
      "source": "Reuters",
      "published": "2026-12-11T04:34:27+00:00",
      "lang": "ja"
-    },
-    {
-     "title": "U.S. Stocks Slide on Inflation, Nvidia, AI Funding Fears",
-     "link": "https://news.google.com/rss/articles/CBMiogFBVV95cUxOQVJUSE9rVWhfcGY5Ny1HMUNCYmZoNkhycVFlSHk2bDBEWFlqU0gzaUVoSmQ4dEpMbktwc203NF92bjNVUlY1cElZalRzeWpxczNnM0hRSHhFZDAwUWhTaDFOcVhCMFBJdjJnYmtMNkdyTm9taVVEcnA3ekN6dVJSQlRhcmpsbHV2dGtpZ244QnFhVDA4ZGQtSjFwdDI3cTBLQVE?oc=5",
-     "source": "WSJ",
-     "published": "2026-12-11T04:31:04+00:00",
-     "lang": "en"
-    },
-    {
-     "title": "Haverhill School Survey Finds Students Not Fans of Artificial Intelligence",
-     "link": "https://news.google.com/rss/articles/CBMipgFBVV95cUxNUzBkRUM3R29iemR0SVljbFNtLWxiUjEzTWhtNDVFdnFiU291VGdPRGlZX05ocldhU3MzbWpkbk9pTmFGVEZSSGs1ZUxLMVRRX1VTVHk4TUhDdHc1OC0yVng1bmpDcG45TmFqdDVvU09STUxxSVhHLVg4dElpLU9zb09sUW04cnRGZUQwSDg1VDVva0NZb05RTFd1ZXpJTFZ4MkpLYXN3?oc=5",
-     "source": "WHAV",
-     "published": "2026-12-11T04:30:58+00:00",
-     "lang": "en"
-    },
-    {
-     "title": "Googleのスマートグラス「Google Intelligent Eyewear」販売開始、実物はどんな感じか？",
-     "link": "https://news.google.com/rss/articles/CBMibkFVX3lxTE9SY0N1N2VIUFBrd3p1Y3hfZmFTODlMY0dqb2MxMm9pM0lpOW1RUmsxcTh5UGZJRkFFS0tDS3p0U2hCRTAzeXRlVGtDYUFDZDdfemdwc3JfOXlfWHozTG5TNEFaa01XLTBFM2xRb3d3?oc=5",
-     "source": "au Webポータル",
-     "published": "2026-12-11T04:25:00+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "GX、AI産業支援で連携＝北海道の2地銀と全20信金(時事通信)",
-     "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxQMVhZVW5xYjFEUnkxT1FPT0w3MUhKUk0ycjk1eW1fSHFfYUdqZjlNQTBkN01TR3Q4blgzQTBzN2huUzFaMEdqOGl0THkxdjdnSS1GTWd5TmNwWUZlbS1xS2YwNTg3OElyM2FVc09fRVo1R1YtdE9DR01kaHhHUEt0dVMzTURaODA?oc=5",
-     "source": "Yahoo!ファイナンス",
-     "published": "2026-12-11T04:23:20+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "Why did Manni L. Perez talk about AI in her Game Awards speech? What she said and the fight behind it",
-     "link": "https://news.google.com/rss/articles/CBMisAFBVV95cUxOeUJyQ25pZkdRX3FPeThFZFpLdk90eHRpSFlDMmpSZHJ1TmpncWhmY1hDTDZTbWpWY050Zjk0VlJ1VXgzX2RoTjZYWlQ4VFdMVjR2YXdXOEpJbG9OemNycDlqS0M2OVBTdExnX0pYNHZFSE9IdVQ0ZEZGeUVOb1NqTWIyRnZ2QS1oQ2NjSHdJUkw4SnItZkRiYi1HQ0FVZEFaVTJvTExtUzBwc2lLclBuNA?oc=5",
-     "source": "Nacionale",
-     "published": "2026-12-11T04:21:03+00:00",
-     "lang": "en"
-    },
-    {
-     "title": "タイム誌「今年の人」にアモディ氏 AI企業アンソロピックCEO「人類の未来左右」",
-     "link": "https://news.google.com/rss/articles/CBMitAFBVV95cUxNMFpxV1phQThUaGE1RDRodThncDl5WFVyZEVBRTFqdklwS3FVTXhZZUdSdktBUGQ0Z3BuM1RqZUhUT19od3pEblJMclhoYUw5MVFEaEZnTVIydWZ1LXhoUExhaC1COVY5UTBCLUxwd0M0LVE1Z2Y4U1ZtZ2dTMG5WZEw2WHUtQ3JUeWhDNVNPOFRjSVZuWTA2aHlDVGRodmNRZkktUTRlUFRQTHJBZG9TdXpPNDE?oc=5",
-     "source": "ABEMA",
-     "published": "2026-12-11T04:20:06+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "Elith、NeurIPS 2026のワークショップ「EvoRobust」にて論文採択",
-     "link": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE4yR0tDQXk3bU90UzJxMVpqaGR1MC1PeHJKWTJfTkRUWlNJanMwT255bkdHNXV6QjhOZjZHSmh0c24tUnNHRHRVRE81VWZnREo5anpYaEIxVms2ZE96cEN2Q1k3UFZVUHhq?oc=5",
-     "source": "ニコニコニュース",
-     "published": "2026-12-11T04:15:30+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "AI同士の対話、語彙は増えても意味の多様性は広がらず",
-     "link": "https://news.google.com/rss/articles/CBMiREFVX3lxTE1xTlo2YVE5T0U4TlpXM2lRb0dmZktubDFQenBOdktncWhMblQxRnV0enZSYXZaUzVQUlM5cFE4S2RRNkNH?oc=5",
-     "source": "NEWS SALT",
-     "published": "2026-12-11T04:14:42+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "サンシャインシティがAI警備を本格導入、LLMで映像解析 RSCとソフトバンクロボティクスが実証実験を経て全館へ拡大",
-     "link": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE05X3dFV09TUWRlRVF0X2VSMFVSS2NFcXdIQ3RNT3d4V0FvYUVFQ0ZWd24tYjJQdFZJdUstLWRicUl0M1o1dktSaWM1YUpkbU1jaFpJUVY2TWlGMTJVMHdNcE42MA?oc=5",
-     "source": "株式会社インプレス",
-     "published": "2026-12-11T04:08:10+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "Google「Gemini Robotics 2.5」ヒューマノイドがメルセデス工場で作業実証 リボンを結び、トングを使う器用さへ（2026年11月25日）【編集長のロボトピ！】",
-     "link": "https://news.google.com/rss/articles/CBMiZEFVX3lxTFB4RHU1UTNmdzYzLUFpVnowV1dXUDJIM1lCaTVDb3JVN3FTbU8tQnJSN2YwX2p4b0F5cS02VlpCX2dCd2txTjRjWTJBS3djVzYwcjJKX1V6WE44aTd0dmQ1VEoyTkQ?oc=5",
-     "source": "ロボスタ",
-     "published": "2026-12-11T04:00:03+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "技術資産をAIで検索／要約、3Dデータなしで類似品の推薦も：メカ設計ニュース",
-     "link": "https://news.google.com/rss/articles/CBMib0FVX3lxTFBvR1lFcFlIZldWdVVzX0dQSVQ2YlZoTmhyMk55LXcwM3JMcTBlZm12T3hwRmpmYVhsOWxTMk5uSEVvZklQT2dfSC1nVlZtcmRqWnhOZWVqdXdyMUJCTnd4X2FCS2k3TGJFZ29lMWJkNA?oc=5",
-     "source": "MONOist",
-     "published": "2026-12-11T04:00:00+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "【動画】東京株、一時２０００円超安 ＡＩ懸念強まる",
-     "link": "https://news.google.com/rss/articles/CBMiT0FVX3lxTE5rM2pDYVJneTA5QzdWSy1LUEVVN1ZBbG1kZEFtUjhlMnNVMDJ4SFNrZy1vZ0hOVUZEc0tSYkFXUGZFVV9tRjFWU2RTWEE0ZkU?oc=5",
-     "source": "時事通信ニュース",
-     "published": "2026-12-11T03:58:34+00:00",
-     "lang": "ja"
     }
    ]
   },
@@ -459,6 +459,13 @@
      "link": "https://news.google.com/rss/articles/CBMiZ0FVX3lxTFBrME44WlBCcXBhcFRhU2xLV28zN0NzRzM1ZjFnQzYtX3FOcEV5U0JjT3BzQnJzOXpuWWJxak9XM2Q2bGxBUDVFVzlxbHNHd29BdExOa3gzQ1FjRUFfbEMwZm9xZXlfZ2s?oc=5",
      "source": "朝日新聞",
      "published": "2026-12-11T07:05:19+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "「歴史に残る最悪な決断」 安保3文書巡り被爆者ら",
+     "link": "https://news.google.com/rss/articles/CBMiS0FVX3lxTE5CdW10MWY2b2JXaVdkcHQtV1QzUnhpYTV3bGw0elpJSElaOGUyX1psbjlDTlJIUFhwYUhQU195a3NYYk95d24xQnE3SQ?oc=5",
+     "source": "47NEWS",
+     "published": "2026-12-11T07:02:31+00:00",
      "lang": "ja"
     },
     {
@@ -623,17 +630,17 @@
      "lang": "en"
     },
     {
+     "title": "US House votes again to end war on Iran, with support of four Republicans",
+     "link": "https://news.google.com/rss/articles/CBMitAFBVV95cUxNLXRPSV9JcnFBaktuMFl1dWwxTjhQOXpaTEpBYnBCTGlxcUU2cE5fbDI0dEtPWU5JSlNIRk5zelFaMWpOYlhXYjVJbHB6eTFZazJLTXpXVzZqaEt0OWFLYk14TzlxWjl6SmtHTUNTZS0tdGZqd3RKdjRHNlFzdXF6WEthazBWcmJadnVoZE1LMWtpSEo5MjBLVy1ZVmtmRWVQd21keXVUc1NiNnYtTFJGajVLdS3SAboBQVVfeXFMTUdqSWZWenh0WnAtVktwa3I0RWhWLVJOd3VuOHJpUXlIZDVXdWl1ZThIaVJucE0zdWZwbnZfQUl2OVZhNUNmb1ptUjhEZEdWdDBxa3M5YjFnemp0UEQ4Ni1KN2Q1amRnRXNjaTUybV92Y2VJTHU0cFBmVE9WRDV0SWpUZlZFdEdVQzMtc0U0dzctOGViQjdXSmdMLVVKRlBwQkUzbUZoSXdYUlRlUEZtdXJJUTFOX3l0clhR?oc=5",
+     "source": "Al Jazeera",
+     "published": "2026-12-11T04:24:19+00:00",
+     "lang": "en"
+    },
+    {
      "title": "Oil prices slide as political shifts in the U.S. and Israel raise hopes of Iran war de-escalation",
      "link": "https://news.google.com/rss/articles/CBMib0FVX3lxTE5sZXdMb0w0QURnZmZHNUZtNkVULU02UGxJRXhGRVc3T25KVHBCbEdReF9WbVNBMHVKZ2lVZlVWd3JKRWZmU2d6ZjZ0b3FtWEgyTEthSjZkdFdYYkI5NnRyYzlRZ2dkWkpBZURPMURNd9IBdEFVX3lxTFBKeTBFc1F5ZTNtenB6dzRSNE1sTWR4dDlQcWtCMHJMQXcxbGFkOG1seUJIQ1lQMzNvcnNkeF81SWRSMnIzZkdXemVUSlMyT1VWY0FhdFJfZGxnT2p6RVZ2SFk5R3F4cEl4dXhOQnBzUm1FaUJf?oc=5",
      "source": "CNBC",
      "published": "2026-12-11T04:22:00+00:00",
-     "lang": "en"
-    },
-    {
-     "title": "US House votes again to end war on Iran, with support of four Republicans",
-     "link": "https://news.google.com/rss/articles/CBMitAFBVV95cUxNLXRPSV9JcnFBaktuMFl1dWwxTjhQOXpaTEpBYnBCTGlxcUU2cE5fbDI0dEtPWU5JSlNIRk5zelFaMWpOYlhXYjVJbHB6eTFZazJLTXpXVzZqaEt0OWFLYk14TzlxWjl6SmtHTUNTZS0tdGZqd3RKdjRHNlFzdXF6WEthazBWcmJadnVoZE1LMWtpSEo5MjBLVy1ZVmtmRWVQd21keXVUc1NiNnYtTFJGajVLdS3SAboBQVVfeXFMTUdqSWZWenh0WnAtVktwa3I0RWhWLVJOd3VuOHJpUXlIZDVXdWl1ZThIaVJucE0zdWZwbnZfQUl2OVZhNUNmb1ptUjhEZEdWdDBxa3M5YjFnemp0UEQ4Ni1KN2Q1amRnRXNjaTUybV92Y2VJTHU0cFBmVE9WRDV0SWpUZlZFdEdVQzMtc0U0dzctOGViQjdXSmdMLVVKRlBwQkUzbUZoSXdYUlRlUEZtdXJJUTFOX3l0clhR?oc=5",
-     "source": "Al Jazeera",
-     "published": "2026-12-11T04:18:45+00:00",
      "lang": "en"
     },
     {
@@ -845,13 +852,6 @@
      "source": "Reuters",
      "published": "2026-12-11T00:42:03+00:00",
      "lang": "ja"
-    },
-    {
-     "title": "3回目の公聴会に出席したジェンスン・フアン氏「不倫は安全保障上の重大な判断ミス」（中央日報日本語版）",
-     "link": "https://news.google.com/rss/articles/CBMif0FVX3lxTE4ybGxTbWdfcG8tSVpOLW42cTNNbjBJQl9nUlhmcjRydjNzOUpjM3NyeGJ6dGFHVVRMUG9hcHZoRk95UVlXbFRoMGwzTnM2cFNxSm85S3l0VzVTVVNwZ3hpRzNCUE90bHNrcWs2SkdFWkEtaG43Yk52Wno2b0h3WDQ?oc=5",
-     "source": "Yahoo!ニュース",
-     "published": "2026-12-11T00:34:58+00:00",
-     "lang": "ja"
     }
    ]
   },
@@ -882,11 +882,32 @@
      "lang": "ja"
     },
     {
+     "title": "東京株が下落 終値5万8000円割れ",
+     "link": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE9mWHFjOWExbWtXLW5jZXdLSVQxV0tKX252amhiV0xSUVpUMm45RU54RnZER0dmTm80YjB1bzdOcnk0bVN4dGRnVWpCSnFqanpT?oc=5",
+     "source": "Yahoo!ニュース",
+     "published": "2026-12-11T07:23:40+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "採れたて株価材料－パワーエックス 東証プライム市場へ市場区分変更申請(トレーダーズ・ウェブ)",
+     "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxPUEpSM2JFaTVCMk5paW1YREtyeHRiZXFEVHVZUmRfYl80YjBsN1c0eGZZb0RKZzVCWU9udnVhbXR2V3J4MEZBeGRFVk5PWlF6aFBzMFpuZmdmaHp6SnZ3eTFUeDBxSWpTLVIycnE3WkxLNk1ia2xzZ3RqR3J1emZaMEoyMmZRams?oc=5",
+     "source": "Yahoo!ファイナンス",
+     "published": "2026-12-11T07:22:02+00:00",
+     "lang": "ja"
+    },
+    {
      "title": "日経平均は大幅反落、米株急落とAI投資懸念で58000円割れ／相場概況(フィスコ)",
      "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxQX1VjWElWV2Y4MHV5UkxkSXVtWVI3ZldNQndLVGV2UW1nSXFKdFpSbWVaQllkUzVwM1c5UVZkTmVBY1JaYU15c3BIOGVzMDRFNUJtZWIzQWFUcDVfWFJKaXlMRl9qR2VLMERGdElsTnItV3VQWTZDcGo1am5NbXRobGN3YkZHMmM?oc=5",
      "source": "Yahoo!ファイナンス",
      "published": "2026-12-11T07:20:55+00:00",
      "lang": "ja"
+    },
+    {
+     "title": "US Equity Benchmarks Slide as Broad Sell-Off Hits Nasdaq 100, S&P 500, and Dow Jones",
+     "link": "https://news.google.com/rss/articles/CBMizAFBVV95cUxPQ2xObkFZN2x5blR0bGFNTWRSZmE4NGhBclFuaC1uQ3ExUHhxYV9XMDM3czFSTGIwd0YtS1lfX28xOUV1QVlsRmtETFYydGthdzdHRGtQVThzeThIMzVUZEQzMzJJWW05aC1BV0ZYblI5WUxlZ3VMbkVoLUd0RnBvUFpmajBhUDhZa1ozOXAyME5wNWN0WERQNHlrQjNwVXdybDR4ZFBLbjFxV3NmQ2pYMVQzNkRsMGxfNmxpWUcxUnFQUnU2RFY3Q2RYdXY?oc=5",
+     "source": "FXEmpire",
+     "published": "2026-12-11T07:18:38+00:00",
+     "lang": "en"
     },
     {
      "title": "日経平均は方向感欠くか、ＡＩ投資が不透明に 短観・日銀会合に関心＝来週の東京株式市場",
@@ -900,6 +921,13 @@
      "link": "https://news.google.com/rss/articles/CBMibEFVX3lxTFBZd1hyaXRwWUh5cy1pYXVNNnlfWUZTZ2hfUmJUNmJ6ZkNNMDhGWk5rZ1lkQ0YxS2dldUxjRm5YLUFmLU5zZVQwb25yU2xZb2tJY3pIOTB4M05vd0RzTnVLbzdjMEVnV2hDa2VBQQ?oc=5",
      "source": "日本経済新聞",
      "published": "2026-12-11T07:11:57+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【アナリスト評価】良品計画、レーティング強気を継続、目標株価5,700円に引上げ（欧州系大手証券）(アイフィス株予報)",
+     "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxPc2g0WVdMbUdrNXBrN0JBZUtUdUs3VElTWHp1RHpCVUxXZFJXVVNIQ1Y2MWtTVnowSGE0YmRFc2tYejJ5aEtOcmJiemt0OVdLXy02UUpLZnYybE1ZbHdwcG4wcWt6Ty1TcXk4TEh5b2tHdGF3UVBCR29mVGRwU2hGbkpIeUtHX1E?oc=5",
+     "source": "Yahoo!ファイナンス",
+     "published": "2026-12-11T07:11:28+00:00",
      "lang": "ja"
     },
     {
@@ -922,6 +950,20 @@
      "source": "LinkedIn",
      "published": "2026-12-11T07:09:10+00:00",
      "lang": "en"
+    },
+    {
+     "title": "【アナリスト評価】ハーモニックＤＳ、レーティング強気を継続、目標株価6,900円に引下げ（米系大手証券）(アイフィス株予報)",
+     "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxNc3hkUndpc3VIVHRPa0hmV2RmZVBXcFRPTklBV1h6Ymh1R0lpYllXSThMb2UyQlg4N3Z6TFJrWDJmaTJvZlpxbUJGLWR3a2JqcnJyRGtTTzZKM2JTa3Uya2MtYnZQWFlTVjJId3lBRGstdm40eUVWSlFWMGJOMmRTaHRreGNqUWs?oc=5",
+     "source": "Yahoo!ファイナンス",
+     "published": "2026-12-11T07:08:27+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "東京株式（大引け）＝２２４９円安、ＡＩ・半導体関連売られ５万７５００円台に下落",
+     "link": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE4xSklkbDlNV2RpTUpGOVI0YUV2d0t5UzFtakRfa2cxSGJ4MXBYLU1qVzJRM196NHdIYTFmR28xTzJ3c2pQMGF5S0RaLVdoVW9wVk5WQW9UNmRTOVh4eWl6Sg?oc=5",
+     "source": "株探",
+     "published": "2026-12-11T07:06:00+00:00",
+     "lang": "ja"
     },
     {
      "title": "東京株式市場・大引け＝急反落、米株安受けＡＩ・半導体株中心に幅広い売り",
@@ -966,6 +1008,13 @@
      "lang": "ja"
     },
     {
+     "title": "2249円安の5万7564円61銭＝11日の平均株価(時事通信)",
+     "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxPNC15M2xlVnNnZ2tlVVIwM3lWb0dJN1lWZkRlUXhIWHdRR2VpVWs5ZlJnVjhRbVdlZlNYQzVFemdEMlVKTW9TWVpybVJXYWpWMjNnLWJJTWpXRVJzdVRYc3JMMFhqU1lVeW0tTm8tWFlqaVBDNmpsaFNTQ254MnRKelFTaUZkQTg?oc=5",
+     "source": "Yahoo!ファイナンス",
+     "published": "2026-12-11T07:00:21+00:00",
+     "lang": "ja"
+    },
+    {
      "title": "日経平均が反落、終値2249円安の5万7564円 | スマートニュース",
      "link": "https://news.google.com/rss/articles/CBMiqwJBVV95cUxPaE5fd0xsSXJ1aU1hampYbTU0VlYyVTc3Zkt1ZFlNQlRreko4NXgyQnAxblhYOHBUSHJOdW5TbWVWaTRvTHc2SVB0Q1pibmpfMlh6b0ZlejN6YTBUZlZIaWRxYnBjNGZDeHpkVVpldGg2WE1BSDRVUFBYQXhuVUZ3dEhEVzkwRkpoTmVrVFZUdzk3WlIyRnZxdmREdlZxbkNWTmRObjRkalA4UW81dG9wanFRdjl1T0JBZWotZHpiYzVYcVpDaGt4eVV3REZ1RGEzZnhnd3BjVkllNW1qY3RmYmxHcUhSQ2huYm45TDI1UTc1d1FnVXU5MEQ5Z1hhLVdGNDJnOE1PakE2c25ianpNWGhnNFluZzAxcVZJTFYtOG5Wd24yQjNpXzI3TQ?oc=5",
      "source": "SmartNews",
@@ -994,6 +1043,20 @@
      "lang": "ja"
     },
     {
+     "title": "ドル／円は日米金融政策のスタンス見極め、株安がかく乱要因＝来週の外為市場",
+     "link": "https://news.google.com/rss/articles/CBMifkFVX3lxTFBxUmtGTng4N0gxWDJuSjVsSUV5dGotWGZadmo3MVFzX0xGX09xWmlhTkhoeGFQeFg3QjhtVjEzWVBTdjd4NktOV0F4OVFYei03WDhKaVh6NnJnOTJERmY0X2lxMnY0b0ZOOTVUd1YtajBQeGZkYUxLeXR6Ui02UQ?oc=5",
+     "source": "Reuters",
+     "published": "2026-12-11T06:49:34+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "韓国株11日 大幅反落、5%安 個人は買い越し",
+     "link": "https://news.google.com/rss/articles/CBMibEFVX3lxTFBmSU9ldDd2Rjd6LTEyMWs4clJxbFdQRS1qSG8wQ1VLYmY5ZmFIX1ZJZ1FpbHFIY1dyazA5REVCVlZoX3ZRbkM3YlZpZzJVbUpxVHJ3Qy1GemIyRVlUSk5iaGgtbVBaeUVLRXpKTw?oc=5",
+     "source": "日本経済新聞",
+     "published": "2026-12-11T06:48:53+00:00",
+     "lang": "ja"
+    },
+    {
      "title": "【速報】日経平均株価終値 前日比2249円安 終値5万7564円",
      "link": "https://news.google.com/rss/articles/CBMickFVX3lxTFBieWVweGMzU0lYQ3RwZVRaY3JsY2VXWm9YZEVhcF93dzFOMDN4cTRsNEx0VDRqMFJ0akdqdGpfQjFsSnFkRms0UGlXMmY1dEZZSWdCeFhycGtMU1lsVkZlUEdFb3A0RWRPTTJ6VHZiSjlFUQ?oc=5",
      "source": "テレ朝NEWS",
@@ -1012,6 +1075,20 @@
      "link": "https://news.google.com/rss/articles/CBMiZEFVX3lxTFAzVGlFa0RxZ3Y3UGNHTl9mT3lLcEhjaTlIV2ZPUEpIaFhZS2xMSTFwTkFqdzBsQ0ZvTXFfcTc1bnFyX2FDT0pyLXF5Yld2U0tLX2F1TWhlelYwZE1Ra0otX3lCRmk?oc=5",
      "source": "読売新聞",
      "published": "2026-12-11T06:42:00+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "本日のランキング【値下がり率】 (12月11日)",
+     "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE5iSk9RQmVQajd2VTZtc2NHUW55MFMyM0dlc2YxR0lXa2R6SF9ZQUU5TGpXY0psUFZxcnNBY0t4NUpCeExTU0hpX05pV204V0Vkd1E?oc=5",
+     "source": "株探",
+     "published": "2026-12-11T06:40:59+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "米S&P500種株価指数、最高値から7%下落 過去の暴落時も「毎月定額購入」なら指数より早く損益分岐点に回復",
+     "link": "https://news.google.com/rss/articles/CBMidEFVX3lxTE50VUg0djExb2NHWjkyLXc5OGs3emJmVGxQeTZ4UWVncWtNa2M3X1J1TE4wSk5WWkFrYm5qM0IxQkhQT1MyWGctd0xHSGE0MU5UV28tS0FDWUlZUnJfUHpnVXJNaTJHMTJUalRwVHdaUy1wLUtV?oc=5",
+     "source": "BigGo ファイナンス",
+     "published": "2026-12-11T06:35:00+00:00",
      "lang": "ja"
     },
     {
@@ -1071,6 +1148,20 @@
      "lang": "ja"
     },
     {
+     "title": "日経平均株価、終値2249円43銭安の5万7564円61銭 - TOKYO CLOSING BELL 大引け解説",
+     "link": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE9JNHZGc0FNaEhZcnJEZG5fUHhXRk1Nd1ZrWDI5Ym9BS0V6NXg1c0FkdGtLZXNvQVNRbnEwVEdDRVJxTmhxNEh2clV2Y3dwQjJselplcg?oc=5",
+     "source": "日経CNBC online",
+     "published": "2026-12-11T06:18:00+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "ラウンドワン－SMBC日興が目標株価引き上げ 日本事業を主因に業績予想上方修正〔DZH 個別株情報〕(時事通信)",
+     "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxQR2s5dEVCOHEzWmpMNkhMRV9NSWRtQ3FBemxneUxaRVNBR18wOUw3ZnVlS1M3cUs0bzlPUWJuUHlreUlPOHVGQ3ZkdHBUSTduOUtQS3VGemxzUnVlSjZ2YXUzUTl2NVg5d2F3VW5qc1hZYmNBNllmV0dIdVZabWtTSmRoR25YR0E?oc=5",
+     "source": "Yahoo!ファイナンス",
+     "published": "2026-12-11T06:15:50+00:00",
+     "lang": "ja"
+    },
+    {
      "title": "東京為替：ドル・円は小動き、ユーロ・ドルは底堅い",
      "link": "https://news.google.com/rss/articles/CBMi3AFBVV95cUxNVEQtOG9Ha2hCZmdvTUtJdy1fWll4a09RZWJFS29FMlhRUnpES1hSZ2N2bzQ4cnc3M29VLTJ1TTlQME16dVdYUmplZ1NfZTJ1MG5kUXVhXzBCOE8wM2VVcWRCRnBwT2V0N01MbG85VzVfOHN6a3FueEMxNXJwa0xKbmxyM1R3SmpfQVk2NmlrZEszb1d1UFV5bzBXemRjb0V0OTZIbWRMTzdPVU5fU3dPMHcyYUowdHdRT1kybzAtVlA3MUl1RXVhLTlyTjN1YXhhaDh6V1FaUFNBYzNW0gGMAUFVX3lxTFAtYlAwSW1iYWs1SUJKNWgtVEJhcmNTdWh5TWxFT3RQM2s0THFjMGF0V2h4Wk5iRFJ4aEtUY29jVmI5UFBFNG5qNlExTXFnOVR4SF9menB5QnpEMXcyeC1jcVNzQnFNX0dZUFdkM1VHZUU4eXJSR0lxVzVpWnlGZDRBWm1PX2d3Zkp5aVZL?oc=5",
      "source": "ｄメニューニュース",
@@ -1099,6 +1190,13 @@
      "lang": "en"
     },
     {
+     "title": "すかいらーく－SBIが目標株価引き上げ 独自の体験価値創出に注目〔DZH 個別株情報〕(時事通信)",
+     "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxOVHJRMm5IcURPOFBuMUsxUFZlLWZWZFc4cjU3RHdROVVrMGJCT0Z1a056aHRDTXZlZzk0SWNJUXhCLUkya3ZiN1M5cFFVMm96WjBlSkU2enlsUjd2NEY4eGtmNDUzSjVGTXdRRUFoUjJ0YjBrbkhNMll4MWMwYmhjeUxxaGJDTEk?oc=5",
+     "source": "Yahoo!ファイナンス",
+     "published": "2026-12-11T06:06:36+00:00",
+     "lang": "ja"
+    },
+    {
      "title": "If the Stock Market Crashes Again, History Shows How Fast Investors Who Kept Buying Got Back to Even",
      "link": "https://news.google.com/rss/articles/CBMioAFBVV95cUxPRGIyUWV0QmFxbjJMNkFSQ0tiR3REeENxRDNVZVdJM1QySjItUUxYZF9XREEydzRMODJRV204VXZPdFIxRHAwRGJXRi1iaTFOWTd6VFMwek9RWGp5U3IySk5GcDd6aXpMTzZtWnhSSW4wV1NBdDdPbHFDRTRVWUpocFBYbkhnQjlJRC01NEFJQ3ZIRndzM3NpbUNhc2U2d1J6?oc=5",
      "source": "Yahoo Finance",
@@ -1113,10 +1211,24 @@
      "lang": "en"
     },
     {
+     "title": "雪印メグ－みずほが目標株価引き下げ 中長計の変革継続見通しに注目〔DZH 個別株情報〕(時事通信)",
+     "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxQa1lhTHFRT2lLLWdrSVUya3FqWThySWFZa3g4M1NVZGo1T05rM0Q1djlsRlJHNWVMdnpCa2ZYS1ZBcS1WU3dhSXh1X2F6SktCOUk3ZTJHX2dXRE96SXlqUjU4V1B1OTVWZ3lXU3JKWDRhaVdSUzhrUW9aV0NqcVdiNUQ3bVc4c2s?oc=5",
+     "source": "Yahoo!ファイナンス",
+     "published": "2026-12-11T05:57:27+00:00",
+     "lang": "ja"
+    },
+    {
      "title": "東京為替：ドル・円はやや失速、ドル買い一服",
      "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxPRjlMU2RORGFiOEQwWktsV1Zwb1VUc0NUOG9CY2RlX0kwd1BqMmJYYW5YcF80bTdHVHRsLUg0WklqTExKWFZ2d1dmdXRoMVVsS2VFeURSV0Z5SUh5SVpkemhfeDJDcWN6OURJMGl2TXUtcjVXek5BLV9iTU9LQ2dwRzk0MTk0bDDSAYwBQVVfeXFMUDhPeVdqQVJiUXFFRERLTkx2bnhBQ3I4OFFWcm9zSWd2R0Q1QnBUZDUxRnZkUnlQNWZEem5vUE43d3pYY1I1MFRVaERHMjVEcWhrSHBpMThzZ0w0dWJ4SmxrRVJqc2VjazJyWDJoX05mdDJla25XbktRcTdqWVJsdHppZlJUM2EwRUViWW8?oc=5",
      "source": "ｄメニューニュース",
      "published": "2026-12-11T05:55:00+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "セガサミーHD－みずほが目標株価引き上げ 4Qのゲーム新作のパフォーマンスに注目〔DZH 個別株情報〕(時事通信)",
+     "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxONF9yUzZlMC1aRjdaYmZYV1BtMWtrUEZwemN6YlUxdDl2VXF0ZlpTYW5EYnhtTTNJbms1MVNaUE9zNHJyZVk2V084SkF3bXRtYmtvZXdlM2VGZDlHQTBZZVY4eVVhQTdmV3gweWl2Rzh3RUN2eTZQc2FiSkpUY20yYTQzbTlhQjg?oc=5",
+     "source": "Yahoo!ファイナンス",
+     "published": "2026-12-11T05:54:37+00:00",
      "lang": "ja"
     },
     {
@@ -1127,157 +1239,45 @@
      "lang": "ja"
     },
     {
+     "title": "ツルハHD株が一段高 JPモルガン証券は目標株価引き上げ",
+     "link": "https://news.google.com/rss/articles/CBMibEFVX3lxTE5mOTFFNTlZSGE4Rm5wbUZLUnRDb3BRNWdCWEdvd2NIazFncFJlNk1IdFM0dktIMXREcVJwMWw1UlFkTzNOSTRuY3hIRV9kWU1lYTJUV04tWjg1RkxOV292LWtSeFJOV1VWT21nMw?oc=5",
+     "source": "日本経済新聞",
+     "published": "2026-12-11T05:49:43+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【アナリスト評価】ＨＯＹＡ、レーティング強気、目標株価32,000円（欧州系大手証券）(アイフィス株予報)",
+     "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxObnZGRWIwTDNhcGRQSkNMY2o5blpRMEFhMnNfUDlYaHotaTNKaFAxUlJaN3VyWmJQMXRjV19aRnp6MlJKajJrcW5Od1drQmNjM2ZDRFRHSlYyTjNYZHlEZVhFVFlCQVVLV0V4VU5zdlhLOGlKT0swVjFlbWlvR19Ia012cjZBbWc?oc=5",
+     "source": "Yahoo!ファイナンス",
+     "published": "2026-12-11T05:39:21+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "米スカイダンス、ジェームズ・キャメロンと独占契約 株価は8%急騰後に反落",
+     "link": "https://news.google.com/rss/articles/CBMidEFVX3lxTE9vMjVPbllhWVVTTHBaRmVYRDlLX2k4OEZpa1FNOUFSMENpckR2NHlaRmlJOWpmTHJmekpfVHlWb3ZmeDk5Qy1kUVNJN3NPSzBTaXBMQTRCR3lIN3NTNGpQQm5Xc0xHSXowY2ZXa1Y0dndXR1JD?oc=5",
+     "source": "BigGo ファイナンス",
+     "published": "2026-12-11T05:35:00+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【アナリスト評価】住友金属鉱山、レーティング強気を継続、目標株価10,300円に引下げ（米系大手証券）(アイフィス株予報)",
+     "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxNQ1FCQVZwc0FMaTlwTEd2djY0ZTVreXREUnc5ZDFIWHlmLTRXbUdXWXpLTm9DQ0xoSTJ4THRkUDRPNldtNlNFWmZ6NlVCM0dhOE1MQU04VXV5emllb2ZQdWhxT3Z1VHlLdDl4bktNQTd6TkpCVHFhaUR6ZUdLbmdiUVBVVVpaOW8?oc=5",
+     "source": "Yahoo!ファイナンス",
+     "published": "2026-12-11T05:33:13+00:00",
+     "lang": "ja"
+    },
+    {
+     "title": "【アナリスト評価】住友ベークライト、レーティング強気を継続、目標株価12,130円に引上げ（米系大手証券）(アイフィス株予報)",
+     "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxNUG52NGNiQlplZEpBdVVuYWRFVTRyWHNwcHozeHBzejlqTzRyX1NDYzdaZVMtSDA5NTVlcFZJdDFJUV9SOGp1eVctTmJtTFNLTXZmMDhXNHdYOFpQUUkwb2lXa0oxUWNTSVRkcmVoZnh0bTJvNVZYdUdqMmEtS1hKQXNubkF4Q2c?oc=5",
+     "source": "Yahoo!ファイナンス",
+     "published": "2026-12-11T05:27:10+00:00",
+     "lang": "ja"
+    },
+    {
      "title": "日経平均VIは大幅に上昇、AI不安強まる(フィスコ)",
      "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxPbUlvZXNuN21UNy1CUDQ3WHRrZXYyYjF0anVIc2dCei1qeTQxaVU0a1NMeXVtUXk0Q0hkekxXRmRrU3JtOFBNT24xZl95ZXdqemY2VHFoQktaNk9hWWcwQk0yVmQzY05fXzFGRjZBa25qblZ0cGZqZ2E0NUdVbWRqd2JpUGgzWFE?oc=5",
      "source": "Yahoo!ファイナンス",
      "published": "2026-12-11T05:21:31+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "S&P 500 Returns To Oversold",
-     "link": "https://news.google.com/rss/articles/CBMidEFVX3lxTE5nN0JDc0Vzdkstb0l1TG1nR3NydFlyR0h0QkZQRWJHLUNJd2V0bElZOGtQYVZPRk4wb2hGbndiMGNENXNwdHgySFBPOGRibWNETWdTM1lmbTNkUjQ4dGF6bG8tMTkxOHJIdWpjUzktYTVDTXU2?oc=5",
-     "source": "Seeking Alpha",
-     "published": "2026-12-11T05:15:00+00:00",
-     "lang": "en"
-    },
-    {
-     "title": "東証14時 日経平均は安値圏 リクルートが一段安 銀行株も安い",
-     "link": "https://news.google.com/rss/articles/CBMibEFVX3lxTE9uSlp4S0FQY3F4THhERjVsREQyQlJ5czZUVF9oX29Ia3pUZnVwczJMVzVaOFJaQXVEQjl1bkJBb09JUW9KRllyX2xrNlB6aldaYVBpdHUzNU44YWFrV3VZX0lUaVpHZlB4aTl5Tw?oc=5",
-     "source": "日本経済新聞",
-     "published": "2026-12-11T05:14:51+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "Primer: SPDR S&P 500 (SPY US) - Dec 2026",
-     "link": "https://news.google.com/rss/articles/CBMipAFBVV95cUxQZ2lZdFd0NnlvZ3VuMXltZFVQWDV4cms4WHRqbXVodlNpTmNtM1JPM2JyMjhXU3BJNWJ6S09EQm1OOFNVdkEtM29uUGNmM1BLcS04Q3ZoNTJ0ZG0tdFdYNHVoZGd5dzNOaDdtUDhHbzRndk1naElnT29EeEN5Z0pKZjU2SlNad3RMeFpXVlhuMVVzYmozU2NncHZyTmIxZVlzMDNxYg?oc=5",
-     "source": "Smartkarma",
-     "published": "2026-12-11T05:07:32+00:00",
-     "lang": "en"
-    },
-    {
-     "title": "財務省の三村淳財務官、外国為替市場の円相場に「行きすぎた動きは当然是正される」とけん制（読売新聞オンライン）",
-     "link": "https://news.google.com/rss/articles/CBMif0FVX3lxTE5HdU9DckNaZFhvaDdFa0RkQk5VLVRlZ3BGX25PT0d2Sk9vMkJoUFVJUVU2amJDVjQ0SnBrTWNwcmFwd0ZWVGZ6U0pDcVVaRlo1ZGRvM0oxWDNJcGllaldXYlIzYnIxTFRnbFg1anJmckxUaVc3RUZRM3Q4OUVEU1E?oc=5",
-     "source": "Yahoo!ニュース",
-     "published": "2026-12-11T04:55:04+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "日経平均は1962円安、ダウ平均先物など軟調で東京市場の株価の重しに",
-     "link": "https://news.google.com/rss/articles/CBMiUkFVX3lxTFBMcWduWUo0QWN1SVdpUnF4dXhaVFJQT3VtZjBLMFplRVBqU2ZEbmhucFpyZWJlRUZIdmtaRGlSSTdsQ0xPR0NUN2xGbGR0YmVnbUE?oc=5",
-     "source": "株探",
-     "published": "2026-12-11T04:53:32+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "Hong Kong Stock Market Midday Review | Hang Seng Index fell 1.04% in morning trading; domestic large language models rose against the trend",
-     "link": "https://news.google.com/rss/articles/CBMiowFBVV95cUxPcEMyM09ESHFjakJ2eFBSTVNWYXBtNWhpTXQzRmtzM3JTMWVKZnQ3NHUtejdQU25DOXhnZUQyQnVnTkhZTmc4VGVmZXFZQmdMOHdwNVBvQWhPT0JZRXNLTHdESUNqSGtzSVh2d0tGYTNVTjNCa2xrNlhBUGMxTmY5M0I5aEk2c2x1ZjhBQmlTZVAySXV6anNPMlg0b01VYjVrbjRF?oc=5",
-     "source": "Moomoo",
-     "published": "2026-12-11T04:51:39+00:00",
-     "lang": "en"
-    },
-    {
-     "title": "Indian shares muted as lower crude offsets US rate woes; AI unwind drags Asia",
-     "link": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxNenJOMEd1SU1BVjdJTzAtVWV5RUV3RFhIeFRvQnNCd3JjSmlfcXVIUjZtcm8tTzNsLWR0bnUtbmRqWXpYVzRsUTFtOC1Ia3kxZ19TR203dXZyaTlZeEZYb0ZOaHFqM0lmTnBFRGl6OEpCTlZ3c0tWQmItNGpnMVV0Tm03TEYxcVpCYWtNbi1WWTVGV25peGxzTEhMV2NUdXV3U0VDQWpMMEJpRFpIR3YtQ3FIb1FPb0lQbUF3?oc=5",
-     "source": "Reuters",
-     "published": "2026-12-11T04:41:20+00:00",
-     "lang": "en"
-    },
-    {
-     "title": "U.S. Stocks Slide on Inflation, Nvidia, AI Funding Fears",
-     "link": "https://news.google.com/rss/articles/CBMiogFBVV95cUxOQVJUSE9rVWhfcGY5Ny1HMUNCYmZoNkhycVFlSHk2bDBEWFlqU0gzaUVoSmQ4dEpMbktwc203NF92bjNVUlY1cElZalRzeWpxczNnM0hRSHhFZDAwUWhTaDFOcVhCMFBJdjJnYmtMNkdyTm9taVVEcnA3ekN6dVJSQlRhcmpsbHV2dGtpZ244QnFhVDA4ZGQtSjFwdDI3cTBLQVE?oc=5",
-     "source": "WSJ",
-     "published": "2026-12-11T04:31:04+00:00",
-     "lang": "en"
-    },
-    {
-     "title": "Morgan Stanley’s Mike Wilson Says New ‘Cyclical Bull’ Began in November, Sees S&P 500 Hitting 8,700 as Early as June 2027",
-     "link": "https://news.google.com/rss/articles/CBMinAFBVV95cUxQMXVGYkRsUFVNLTd2WjJDZWU0NkppdEhHWHNrTkVROEd6M3dZU2J3VVQtVVR5TkFrMk9NVTNVZElHNVNqTnI0andfOFZJOWFQWGdzT2ZLazFSMmtNb2pmSTk1V3gxRWNOZ1RwTVluM2RQLWZnRzhLbXFVTExQaDBhZ1Qwek11MjRMOG13X1l4Z1pwMWtoeWMzZ2x2c2E?oc=5",
-     "source": "Yahoo Finance",
-     "published": "2026-12-11T04:30:00+00:00",
-     "lang": "en"
-    },
-    {
-     "title": "ナスダック総合の指数情報・推移",
-     "link": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE9jWHl5QS1xWVVoVkRPVE12M1Y3cE8zYlJpaG5RenlCQVV3ZXdGc1hJcnY1aXhBdE55UVRRYlYzRGM3NlV6cGpXUHlJdmlJdWhtTlpr?oc=5",
-     "source": "Yahoo!ファイナンス",
-     "published": "2026-12-11T04:25:20+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "東京為替：ドル・円は底堅い、高値圏を維持",
-     "link": "https://news.google.com/rss/articles/CBMi3AFBVV95cUxOTmFRZjllaWVzZ0lXTEMweXo2ZGxySnl6OEZyZkVHUmd3dDgtTkRObjFCMC1ILWFqNFpVczBxZ3FWQ3hjdXp6VzlHR1hvdmhMTVc1Zk5kRnlUVmFvc28yNTVDTElXRkY5Q2FXbUJwTC1NYTN2bU5ySkdfdWNZWDRkNUhuQ1ZvMkxady1kUDBHZ0wxVjZWSnpFdkdLMlpsNXdMLVlYYW55QWliakpnWFhla0RMbEZPdVFVcHFweTQ5YU1xNWtCVUgxQW9NUWhOZGdKbkxJZnh5Zi1XdTdn0gGMAUFVX3lxTE03OS11bVRHT0puRXNEWWxlNzBSbzAxNkNJN3EzVnNoczdpQi1uNXFCb0RWd1FWYU5SODFPQU5nSmpiZXRTdVhJMUl0UW9ZTE1pa3BWbGljS2RuYWxCRVEwcFptMWlIWEJjOThDakVkeVpENkFwazNjZHZVTkdUOTFsRV9Jd0EzbW5pY1Zs?oc=5",
-     "source": "ｄメニューニュース",
-     "published": "2026-12-11T04:15:00+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "東証後場寄り 日経平均は引き続き安い ファストリが一段安",
-     "link": "https://news.google.com/rss/articles/CBMibEFVX3lxTE5JQTN2UFFCQzBsRmhJSHg5bkFGMzA4RWVSVDRLbzhaUWRBUHFidnpoc0JxVHY3V0hQaHNpMk4zSndvVFFfclYyXzYwVlpROU05TGh6YVk2X2VQT0ZSa1pVd1pXcjBFeXlRd1huQg?oc=5",
-     "source": "日本経済新聞",
-     "published": "2026-12-11T04:07:11+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "Tech Futures Fall After Bearish Market Move; What To Do",
-     "link": "https://news.google.com/rss/articles/CBMitAFBVV95cUxPdlZiT0g4NUtJRE50RU5lcUpROWVnNGQ1c2xwMVV3b0ptU2JKNlVtZ1gyZ193ZkE1X25vbmhBeThOTFNTSjByeVhUTF9fVlNkdFNGS1dxN2xXLVVmQm9jWHVXVGppT1ZpQjFnU3ZkUTY2cXpaZ3pFcnNMT0VRSUZjcFVJZzZsalFFbTZzUDA4WnQyR3NLTU9LNlRoN0gwV292UENhRHFlclVZUGFwaUdnT0dkMVY?oc=5",
-     "source": "Investor's Business Daily",
-     "published": "2026-12-11T04:04:00+00:00",
-     "lang": "en"
-    },
-    {
-     "title": "13時の日経平均は1760円安の5万8053円、ファストリが257.28円押し下げ(株探ニュース)",
-     "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxNOHJPWV9RTVRqQVV1N2FSenBYeVRjVGNfR2FXWTNzTXM1cGtpNmJzNVowVVhRTk9oTnhhWlc5VWw2cXJScGJMb1Vzek1iTWVGbTNQeGVFcnR2WV9nNzBsSVlMYkRRNFJfUm9XVVhZdmVfajRMbFByRzZ3b3RGVXNDeHU4S0Y1cEE?oc=5",
-     "source": "Yahoo!ファイナンス",
-     "published": "2026-12-11T04:01:36+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "Stock Market Tanks On Hawkish Fed & AI Credit Crunch",
-     "link": "https://news.google.com/rss/articles/CBMijgFBVV95cUxQcTF5d2plenRzUlpIRGNqZ2tybzM3dXlpcmNsTTRzMnBudEF1NXVyOEk5QlhiSk91ZVlycUQ3T3ZqcDllaGdPSGtuU3NyR2pEUzdwOTVqcERvMEo5R1JVN0otR0hhUURhNjZVT254c2JVTDlhZm1iVGVXTEYwd196R3U1bjZZYkhCaVhha2Z3?oc=5",
-     "source": "Yardeni QuickTakes",
-     "published": "2026-12-11T04:01:28+00:00",
-     "lang": "en"
-    },
-    {
-     "title": "日経平均、1824円21銭安の5万7989円83銭で始まる＝東京株式後場（時事通信）",
-     "link": "https://news.google.com/rss/articles/CBMif0FVX3lxTE1aMXRmSEx5Ri02S25qZVRYYmRKM2dXVVNLOWF1LUdMZXVrelhHTl8zVXFkUG5XSGIxcFVCT0FnUUxBUnlLYVd0WnJ5Z3NtRWlBQ0V0WDl5amtRYWJqQUg4ZjYzdjl2NXgwamVDREwwMVg1ejdaaDEyX1BqeU1oWmM?oc=5",
-     "source": "Yahoo!ニュース",
-     "published": "2026-12-11T04:00:17+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "円相場、161円台半ばで方向感欠く 米利上げ観測と日経急落が綱引き",
-     "link": "https://news.google.com/rss/articles/CBMidEFVX3lxTFBxS1hyWEdsbzh1aGxzZHMwaGdQWkZyLXB1T20wTXh0MG4xQjdzUWJtVVl2UHlLMmwzU2FpNDV2dVJLcWd3RmRnNnlHdmNiUUpJUXIzOVJ5dHhiOU1fdWhYRDVleERQXzFUQkdlLTZkTXdZTUxi?oc=5",
-     "source": "BigGo ファイナンス",
-     "published": "2026-12-11T03:56:40+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "SOFI Stock On Track To Post 2nd Week Of Decline – Here’s Why This Analyst Softened Its Bearish Stance",
-     "link": "https://news.google.com/rss/articles/CBMilAFBVV95cUxPR1g1c2RIYUo2dEk2cFlNNkw4WHhkSXA5S05kMHZqNFZCdk03VUk5TWhXWExJSzNjbWtLVEkwTElrMDFlblhxOW1fZFNBbG8yaTZzNUNwaVBfVHh1dklQQ0tzMkJUdEQwZ2QyY01LaGV5OVE1ak90aFUtVlVJZDEtYm9uNzRqWnFOTFpsWndHZUVQcTQ4?oc=5",
-     "source": "Yahoo Finance",
-     "published": "2026-12-11T03:49:00+00:00",
-     "lang": "en"
-    },
-    {
-     "title": "東京株式（後場寄り付き）＝日経平均株価はやや下げ幅縮小",
-     "link": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE50Y2s0UWkwRGo1dWkyY01scW9NRDlacE1rR1NTUjRiRmtBVUlqVWFQeE9TVkxucER5emNvVndrVzBYVUZ5dTdSb1JSTGw3ekRfWGI4b2tLVkRwdkt0QkFWMA?oc=5",
-     "source": "株探",
-     "published": "2026-12-11T03:34:00+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "日経平均後場寄り付き：前日比1824.21円安の57989.83円(フィスコ)",
-     "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxPOUJZVHQ0WDN4b0hRczcwQk16WENtdk5ha3ZyQm9LcW1HWnBHb0UyLTRZV3V3YkQzY0d5MU9rS29ZZEpBYXBFeVV4am54aXoxZDk5QjZ3dWlUUXpyVGNLUHhKMF9QMmpZRlpIR0RTR3htVk9QdERZcDlqRFctV040QUhhRGNuOTg?oc=5",
-     "source": "Yahoo!ファイナンス",
-     "published": "2026-12-11T03:32:19+00:00",
-     "lang": "ja"
-    },
-    {
-     "title": "日経平均前引け 反落 1925円安 前場のポイントは",
-     "link": "https://news.google.com/rss/articles/CBMiVEFVX3lxTFBBd1p5czdobE1aN1BzMkd2cHpLdFNtRVFGQVFtNTM1NzdmeUhzbWFyRHUzdXBRdkpnaEEtVjhGcExqdDlmak8xdDl4c21QMDljMGtoLQ?oc=5",
-     "source": "日経CNBC online",
-     "published": "2026-12-11T03:25:00+00:00",
      "lang": "ja"
     }
    ]
