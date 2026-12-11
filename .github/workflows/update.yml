@@ -2,7 +2,7 @@ name: Update news
 
 on:
   schedule:
-    - cron: "7,37 * * * *"   # 30分ごと（毎時7分と37分）。1時間ごとなら "7 * * * *"
+    - cron: "15 * * * *"   # 予備（GitHub の予約実行は遅れや飛ばしが多い）。主な更新は cron-job.org から30分ごとに workflow_dispatch
   workflow_dispatch:       # Actions 画面から手動実行
   push:
     branches: [main]       # 設定やデザインを変えたらすぐ反映
@@ -21,11 +21,11 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -36,9 +36,19 @@ jobs:
           cp docs/index.html _site/
           python fetch_news.py --prev "https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}" --out _site
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      # GitHub 側の一時的な不具合で公開に失敗することがあるので、少し待って1回やり直す
+      - id: deploy1
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - name: Wait before retry
+        if: steps.deploy1.outcome == 'failure'
+        run: sleep 30
+
+      - id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        uses: actions/deploy-pages@v5
