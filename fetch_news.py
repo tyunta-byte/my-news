@@ -241,9 +241,20 @@ def cluster(items, hours=48):
 MAJOR = ("NHK", "共同通信", "時事通信", "読売", "朝日", "毎日", "日本経済新聞", "日経", "産経", "東京新聞", "TBS", "日テレ", "テレ朝", "フジ", "ロイター", "Reuters", "BBC", "Bloomberg", "ブルームバーグ")
 
 
+def is_rising(g, hours=3, min_new=3):
+    """直近 hours 時間に min_new 社以上が報じ、それが報道全体の半分以上＝急に報道が増えたニュース。"""
+    cut = iso(NOW - timedelta(hours=hours))
+    old, new = set(), set()
+    for i in g:
+        (new if i["d"] >= cut else old).update([i["s"], *i.get("ss", [])])
+    new -= old
+    return len(new) >= min_new and len(new) * 2 >= len(new | old)
+
+
 def score_clusters(groups):
     """まとめたニュースごとに人気度を計算し、代表記事（写真付き・説明が詳しい・主要媒体）を選ぶ。"""
     for g in groups:
+        up = is_rising(g)
         srcs = set()
         for i in g:
             srcs.add(i["s"])
@@ -264,6 +275,9 @@ def score_clusters(groups):
             i["pop"] = round(pop, 2)
             i.pop("c", None)
             i.pop("n", None)
+            i.pop("up", None)
+            if up:
+                i["up"] = 1
             if len(g) > 1:
                 i["c"] = cid
             if cov > 1:
@@ -427,9 +441,12 @@ def main():
                 i["hb"] = counts[i["l"]]
     print(f"はてなブックマーク数: {len(counts)} 件確認、{sum(1 for v in counts.values() if v)} 件にブックマークあり")
 
+    for i in items:  # 急上昇は毎回計算し直す（古い印は残さない）
+        i.pop("up", None)
     groups = cluster(items)
     score_clusters(groups)
     print(f"話題のまとめ: {sum(1 for g in groups if len(g) > 1)} 件のニュースを複数媒体の報道としてまとめました")
+    print(f"急上昇: {sum(1 for g in groups if g[0].get('up'))} 件（直近3時間に報じる媒体が急に増えたニュース）")
     for i in items:  # 空の項目は省いてサイズを節約
         for k in ("x", "g", "ss"):
             if not i.get(k):

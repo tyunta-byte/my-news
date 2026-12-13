@@ -14,6 +14,11 @@ const shots = process.argv[3];
       const t = p.locator(`#tabs [data-tab=${id}]`); if (await t.count()) { await t.click(); await p.waitForTimeout(150); }
     }
     await p.locator('#tabs [data-tab=all]').click();
+    // 急上昇：直近に報じる媒体が急に増えたニュースに印が出る
+    const ups = await p.locator('main .badge.up').count();
+    console.log(`[${name}] rising badges:`, ups);
+    if (!ups) { errors++; console.log(`[${name}] NG: no rising badge`); }
+    if (shots) await p.screenshot({ path: `${shots}/${name}-top.png` });
     await p.fill('#q', '雇用保険 高齢者'); await p.waitForTimeout(1200);
     const n = await p.locator('.sbox .small').first().textContent();
     console.log(`[${name}] search:`, n);

@@ -48,6 +48,8 @@ def fake_fetch(url):
         src = OUTLETS[(h + k) % len(OUTLETS)]
         img = f'<media:thumbnail url="https://img.example/{h % 50}.jpg"/>' if k == 0 else ""
         d = NOW - timedelta(hours=(h % 60) + k * 11)
+        if t == TITLES[12]:  # 速報：どの媒体も直近に報じた＝急上昇になるニュース
+            d = NOW - timedelta(minutes=10 + h % 100)
         items += (f"<item><title>{t} - {src}</title><link>https://news.example/{h % 99999}/{k}</link>"
                   f"<pubDate>{format_datetime(d)}</pubDate><source url='x'>{src}</source>"
                   f"<description>{t}。詳しい説明文がここに入ります。</description>{img}</item>")
