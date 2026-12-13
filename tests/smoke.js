@@ -44,6 +44,18 @@ const shots = process.argv[3];
     if (!(after > before)) { errors++; console.log(`[${name}] NG: font size did not grow`); }
     if (shots) await p.screenshot({ path: `${shots}/${name}-large.png` });
     await p.evaluate(() => localStorage.removeItem('fontSize'));
+    // 配色：ダークにすると背景が暗くなり、再読み込みしても保たれる。ライトに戻すと明るくなる
+    const bg = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const lum = c => c.match(/\d+/g).slice(0, 3).reduce((a, x) => a + +x, 0);
+    const setTheme = async k => { if (name === 'mobile') { while (await p.evaluate(() => JSON.parse(localStorage.getItem('theme')) ?? 'auto') !== k) await p.locator('#quick [data-thnext]').click(); }
+                                  else await p.locator(`#thm [data-thset=${k}]`).click(); };
+    await setTheme('dark'); await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
+    const dark = await bg();
+    if (shots) await p.screenshot({ path: `${shots}/${name}-dark.png` });
+    await setTheme('light'); const light = await bg();
+    console.log(`[${name}] theme bg: dark`, dark, '/ light', light);
+    if (!(lum(dark) < 100 && lum(light) > 600)) { errors++; console.log(`[${name}] NG: theme switch did not change colors`); }
+    await p.evaluate(() => localStorage.removeItem('theme'));
     await c.close();
   }
   await b.close();

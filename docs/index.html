@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>My News</title>
+<script>/* 画面がちらつかないよう、配色の設定を最初に反映 */
+try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}</script>
 <style>
   :root {
     --bg:#f3f3f1; --card:#fff; --text:#141414; --sub:#7a7a7a; --line:#e4e4e0;
@@ -12,8 +14,10 @@
   }
   :root[data-fs=s] { --fs:.9; }
   :root[data-fs=l] { --fs:1.18; }
+  /* 配色：自動（端末の設定に合わせる）／ライト／ダーク。data-theme で手動切り替え */
+  :root[data-theme=dark] { color-scheme:dark; --bg:#0d0d0d; --card:#171717; --text:#ededed; --sub:#9a9a9a; --line:#2a2a2a; --head:#000; --read:#666; --mark:#5c4f00; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#0d0d0d; --card:#171717; --text:#ededed; --sub:#9a9a9a; --line:#2a2a2a; --head:#000; --read:#666; --mark:#5c4f00; }
+    :root:not([data-theme=light]) { color-scheme:dark; --bg:#0d0d0d; --card:#171717; --text:#ededed; --sub:#9a9a9a; --line:#2a2a2a; --head:#000; --read:#666; --mark:#5c4f00; }
   }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text);
@@ -215,6 +219,7 @@
       <label><input type="checkbox" id="en"> 英語記事も表示</label>
       <label><input type="checkbox" id="hideRead"> 既読を隠す</label>
       <div class="fsz" id="fsz"></div>
+      <div class="fsz" id="thm"></div>
     </div>
     <div class="box">
       <p class="sec-title">このサイトについて</p>
@@ -253,6 +258,14 @@ const applyFs = () => { document.documentElement.dataset.fs = fontSize;
   $("#fsz").innerHTML = "文字サイズ" + Object.entries(FS).map(([k, l]) =>
     `<button class="btn ${k === fontSize ? "on" : ""}" data-fsset="${k}" aria-pressed="${k === fontSize}">${l}</button>`).join(""); };
 applyFs();
+const THEMES = { auto:"自動", light:"ライト", dark:"ダーク" };
+const THEME_ICON = { auto:"🌗", light:"☀️", dark:"🌙" };
+let theme = store.get("theme", "auto"); if (!THEMES[theme]) theme = "auto";
+const applyTheme = () => {
+  if (theme === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
+  $("#thm").innerHTML = "配色" + Object.entries(THEMES).map(([k, l]) =>
+    `<button class="btn ${k === theme ? "on" : ""}" data-thset="${k}" aria-pressed="${k === theme}">${l}</button>`).join(""); };
+applyTheme();
 $("#en").checked = store.get("en", true);
 $("#hideRead").checked = store.get("hideRead", false);
 
@@ -418,7 +431,8 @@ function renderQuick(browse) {
     `<button class="${en ? "on" : ""}" data-toggle="en" aria-pressed="${en}">英語も表示</button>` +
     `<button class="${hide ? "on" : ""}" data-toggle="hideRead" aria-pressed="${hide}">既読を隠す</button>` +
     `<button class="${muted.length ? "on" : ""}" data-gomute>🔇 ミュート${muted.length ? `（${muted.length}）` : ""}</button>` +
-    `<button data-fsnext aria-label="文字サイズを切り替え（いま${FS[fontSize]}）">Aa 文字${FS[fontSize]}</button>`;
+    `<button data-fsnext aria-label="文字サイズを切り替え（いま${FS[fontSize]}）">Aa 文字${FS[fontSize]}</button>` +
+    `<button data-thnext aria-label="配色を切り替え（いま${THEMES[theme]}）">${THEME_ICON[theme]} ${THEMES[theme]}</button>`;
 }
 
 function renderTabs() {
@@ -649,6 +663,10 @@ document.addEventListener("click", e => {
   if (fz || e.target.closest("[data-fsnext]")) { const ks = Object.keys(FS);
     fontSize = fz ? fz.dataset.fsset : ks[(ks.indexOf(fontSize) + 1) % ks.length];
     store.set("fontSize", fontSize); applyFs(); render(); return; }
+  const th = e.target.closest("[data-thset]");
+  if (th || e.target.closest("[data-thnext]")) { const ks = Object.keys(THEMES);
+    theme = th ? th.dataset.thset : ks[(ks.indexOf(theme) + 1) % ks.length];
+    store.set("theme", theme); applyTheme(); render(); return; }
   const tg = e.target.closest("[data-toggle]");
   if (tg) { const box = $("#" + tg.dataset.toggle); box.checked = !box.checked; store.set(box.id, box.checked); shown = 30; render(); return; }
   const cl = e.target.closest("[data-cluster]");
