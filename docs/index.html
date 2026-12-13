@@ -163,6 +163,10 @@
   .rank a { color:inherit; text-decoration:none; } .rank a:hover { color:var(--accent); }
   .opts label { display:flex; align-items:center; gap:8px; font-size:13px; padding:4px 0; cursor:pointer; }
   .small { font-size:12px; color:var(--sub); line-height:1.7; }
+  .mute form { display:flex; gap:6px; margin-bottom:8px; }
+  .mute input { flex:1; min-width:0; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font-size:13px; }
+  .mute .chips button { display:inline-flex; align-items:center; gap:4px; }
+  .mute .chips button b { color:var(--sub); font-weight:400; }
   details summary { cursor:pointer; }
   details ul { margin:6px 0 0; padding-left:18px; max-height:240px; overflow:auto; }
 </style>
@@ -193,6 +197,13 @@
     <div class="box">
       <p class="sec-title"><span>マイピック</span><span id="pickCount"></span></p>
       <ol class="rank" id="picks"></ol>
+    </div>
+    <div class="box mute" id="muteBox">
+      <p class="sec-title"><span>🔇 ミュートワード</span><span id="muteCount"></span></p>
+      <form id="muteForm"><input type="text" id="muteIn" placeholder="見たくない語（例: 芸能 不倫）" enterkeyhint="done" autocomplete="off">
+        <button class="btn" type="submit">追加</button></form>
+      <div class="chips" id="muteList"></div>
+      <p class="small" id="muteNote"></p>
     </div>
     <div class="box opts">
       <p class="sec-title">表示設定</p>
@@ -229,6 +240,7 @@ let browseSort = store.get("browseSort", "pop");
 const read = new Set(store.get("read", []));
 let picks = store.get("picks", []);
 let saved = store.get("savedSearches", []);
+let muted = store.get("muteWords", []);   // 見たくない語（含む記事を隠す）
 $("#en").checked = store.get("en", true);
 $("#hideRead").checked = store.get("hideRead", false);
 
@@ -307,6 +319,7 @@ const partsOf = w => partCache[w] ||= (w.match(/[一-龠々〆ヶ]+|[ァ-ヴー]
 const has = (h, w) => has1(h, w) || (partsOf(w).length > 1 && partsOf(w).every(x => has1(h, x)));
 const groupHits = (i, pq) => pq.groups.filter(g => g.some(w => has(i._h, w))).length;
 const excluded = (i, pq) => pq.exc.some(w => has(i._h, w));
+const isMuted = i => muted.some(w => has(i._h, nz(w)));
 const matches = (i, pq) => !excluded(i, pq) && groupHits(i, pq) === pq.groups.length;
 function hl(text, words) {
   if (!words.length) return esc(text);
@@ -374,6 +387,7 @@ function baseFilter(items) {
   return items.filter(i => inTab(i) &&
     ($("#en").checked || !i.en) &&
     (!$("#hideRead").checked || !read.has(i.l)) &&
+    !isMuted(i) &&
     (kind === "all" || (kind === "paper") === !!i.p) &&
     (!hotOnly || i.hot));
 }
@@ -390,7 +404,8 @@ function renderQuick(browse) {
     `<button class="sort ${browseSort === "new" ? "on" : ""}" data-bsort="new">🕒 新着</button><span class="sep"></span>` : "";
   $("#quick").innerHTML = sorts +
     `<button class="${en ? "on" : ""}" data-toggle="en" aria-pressed="${en}">英語も表示</button>` +
-    `<button class="${hide ? "on" : ""}" data-toggle="hideRead" aria-pressed="${hide}">既読を隠す</button>`;
+    `<button class="${hide ? "on" : ""}" data-toggle="hideRead" aria-pressed="${hide}">既読を隠す</button>` +
+    `<button class="${muted.length ? "on" : ""}" data-gomute>🔇 ミュート${muted.length ? `（${muted.length}）` : ""}</button>`;
 }
 
 function renderTabs() {
@@ -478,6 +493,7 @@ async function renderSearch(q) {
   const loadingNote = pending.length ? `<div class="progress"><i style="width:${Math.round(loaded / days.length * 100)}%"></i></div>
     <p class="hint">過去の記事を読み込み中…（${loaded}/${days.length}日分）結果は随時増えます</p>` : "";
   const totalSearched = pool.length;
+  const mutedN = muted.length ? pool.filter(i => isMuted(i) && (noQuery || matches(i, pq))).length : 0;
 
   $("#main").innerHTML = `
     <div class="sbox">
@@ -502,6 +518,7 @@ async function renderSearch(q) {
         </select>
       </div>
       ${loadingNote}
+      ${mutedN ? `<p class="hint">🔇 ミュートワードを含む${mutedN.toLocaleString()}件を隠しています（<a href="#" data-gomute>ミュートを見直す</a>）</p>` : ""}
       ${aliasUsed.length ? `<p class="hint">言い換えも検索中：${esc(aliasUsed.join("、"))}</p>` : ""}
       <p class="hint">スペース区切りで AND 検索／<code>A OR B</code> でどちらか／<code>-ワード</code> で除外。
         ${q ? `<a href="${gnews}" target="_blank" rel="noopener">Googleニュースでも探す ↗</a>` : ""}</p>
@@ -548,10 +565,16 @@ function renderSide() {
   for (const i of latest) {
     if (i.en || i.p) continue;
     for (const w of new Set(i.t.match(/[ァ-ヴー]{3,}|[一-龠々]{2,}|[A-Za-z][A-Za-z0-9]+/g) || []))
-      if (!stop.has(w) && !stop.has(w.toLowerCase())) count[w] = (count[w] || 0) + 1;
+      if (!stop.has(w) && !stop.has(w.toLowerCase()) && !muted.some(m => has(nz(w), nz(m)))) count[w] = (count[w] || 0) + 1;
   }
   $("#kw").innerHTML = Object.entries(count).filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).slice(0, 24)
     .map(([w, n]) => `<button data-q="${esc(w)}">#${esc(w)}<small>${n}</small></button>`).join("");
+
+  $("#muteCount").textContent = muted.length ? `${muted.length}語` : "";
+  $("#muteList").innerHTML = muted.map(w => `<button data-unmute="${esc(w)}" aria-label="${esc(w)} のミュートを解除">${esc(w)} <b>×</b></button>`).join("");
+  const hidden = latest.filter(isMuted).length;
+  $("#muteNote").textContent = muted.length ? `直近の記事のうち ${hidden.toLocaleString()}件を非表示中（マイピックには表示されます）`
+    : "登録した語を含む記事は、一覧や検索結果に表示しません";
 
   $("#pickCount").textContent = picks.length ? `${picks.length}件` : "";
   $("#picks").innerHTML = picks.length
@@ -574,6 +597,14 @@ $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout
 $("#clr").addEventListener("click", () => { $("#q").value = ""; period = "all"; resetFilters(); render(); });
 $("#home").addEventListener("click", () => { $("#q").value = ""; period = "all"; resetFilters(); tab = "all"; kind = "all"; hotOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); });
 for (const id of ["en", "hideRead"]) $("#" + id).addEventListener("change", e => { store.set(id, e.target.checked); render(); });
+
+$("#muteForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const add = $("#muteIn").value.normalize("NFKC").split(/[\s,、]+/).map(w => w.trim()).filter(w => w && !muted.some(m => nz(m) === nz(w)));
+  $("#muteIn").value = "";
+  if (!add.length) return;
+  muted = [...muted, ...new Set(add)].slice(0, 100); store.set("muteWords", muted); shown = 30; render(); renderSide();
+});
 
 document.addEventListener("change", e => {
   if (e.target.id === "period") { period = e.target.value; shown = 30; render(); }
@@ -598,6 +629,9 @@ document.addEventListener("click", e => {
     else { const i = searchPool(archiveIndex || []).find(x => x.l === l);
            if (i) picks.unshift({ t:i.t, l:i.l, s:i.s, d:i.d, en:i.en, g:i.g, p:i.p, hot:i.hot }); }
     store.set("picks", picks); render(); renderSide(); return; }
+  const um = e.target.closest("[data-unmute]");
+  if (um) { muted = muted.filter(w => w !== um.dataset.unmute); store.set("muteWords", muted); shown = 30; render(); renderSide(); return; }
+  if (e.target.closest("[data-gomute]")) { e.preventDefault(); $("#muteBox").scrollIntoView({ behavior:"smooth", block:"center" }); $("#muteIn").focus({ preventScroll:true }); return; }
   const tg = e.target.closest("[data-toggle]");
   if (tg) { const box = $("#" + tg.dataset.toggle); box.checked = !box.checked; store.set(box.id, box.checked); shown = 30; render(); return; }
   const cl = e.target.closest("[data-cluster]");
