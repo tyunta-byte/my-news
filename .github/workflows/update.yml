@@ -33,7 +33,7 @@ jobs:
       - name: Fetch news
         run: |
           mkdir -p _site
-          cp docs/index.html _site/
+          cp docs/index.html docs/sw.js docs/manifest.webmanifest docs/*.png _site/
           python fetch_news.py --prev "https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}" --out _site
 
       - uses: actions/upload-pages-artifact@v5

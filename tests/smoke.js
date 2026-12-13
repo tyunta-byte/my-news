@@ -66,6 +66,18 @@ const shots = process.argv[3];
     console.log(`[${name}] theme bg: dark`, dark, '/ light', light);
     if (!(lum(dark) < 100 && lum(light) > 600)) { errors++; console.log(`[${name}] NG: theme switch did not change colors`); }
     await p.evaluate(() => localStorage.removeItem('theme'));
+    // ホーム画面に追加・オフライン：manifest があり、ネットが切れても前回の記事とお知らせが出る
+    const mf = await p.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
+    if (!mf.icons?.length || !mf.start_url) { errors++; console.log(`[${name}] NG: manifest broken`); }
+    await p.evaluate(() => navigator.serviceWorker.ready);
+    await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 }); await p.waitForTimeout(500);  // 控えを作る
+    await c.setOffline(true);
+    await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
+    const off = await p.locator('#offline').isVisible();
+    console.log(`[${name}] offline: rows`, await p.locator('main .row').count(), '| banner', off);
+    if (!off) { errors++; console.log(`[${name}] NG: offline banner not shown`); }
+    if (shots) await p.screenshot({ path: `${shots}/${name}-offline.png` });
+    await c.setOffline(false);
     await c.close();
   }
   await b.close();
