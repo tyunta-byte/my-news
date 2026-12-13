@@ -19,6 +19,16 @@ const shots = process.argv[3];
     console.log(`[${name}] search:`, n);
     if (shots) await p.screenshot({ path: `${shots}/${name}.png` });
     await p.fill('#q', ''); await p.waitForTimeout(300);
+    // 共有：共有シートがあれば呼ばれ、なければリンクをコピーしてお知らせが出る
+    await p.evaluate(() => { window.__shared = null;
+      if (navigator.share) navigator.share = async d => { window.__shared = d; };
+      else Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.__shared = { text: t }; } } }); });
+    await p.locator('main .row [data-share]').first().click(); await p.waitForTimeout(300);
+    const shared = await p.evaluate(() => window.__shared);
+    const toastTxt = await p.evaluate(() => document.querySelector('#toast')?.textContent || '');
+    console.log(`[${name}] share:`, JSON.stringify(shared).slice(0, 80), '|', toastTxt);
+    if (!shared || !/http/.test(shared.url || shared.text)) { errors++; console.log(`[${name}] NG: share did nothing`); }
+    if (shots && toastTxt) await p.screenshot({ path: `${shots}/${name}-share.png` });
     // ミュートワード：登録するとその語の記事が検索結果から消え、解除すると戻る
     if (name === 'mobile') await p.locator('#quick [data-gomute]').click();  // スマホはタブ下のボタンから入力欄へ
     await p.fill('#muteIn', '雇用保険'); await p.press('#muteIn', 'Enter'); await p.waitForTimeout(200);
