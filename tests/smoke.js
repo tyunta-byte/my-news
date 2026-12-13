@@ -33,6 +33,17 @@ const shots = process.argv[3];
     console.log(`[${name}] unmuted search rows:`, back);
     if (!back) { errors++; console.log(`[${name}] NG: unmute did not restore articles`); }
     await p.fill('#q', ''); await p.waitForTimeout(300);
+    // 文字サイズ：大にすると見出しが大きくなり、再読み込みしても保たれる
+    const h3size = () => p.locator('.row h3').first().evaluate(e => parseFloat(getComputedStyle(e).fontSize));
+    const before = await h3size();
+    if (name === 'mobile') await p.locator('#quick [data-fsnext]').click();  // 中→大
+    else await p.locator('#fsz [data-fsset=l]').click();
+    await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
+    const after = await h3size();
+    console.log(`[${name}] font size:`, before, '->', after);
+    if (!(after > before)) { errors++; console.log(`[${name}] NG: font size did not grow`); }
+    if (shots) await p.screenshot({ path: `${shots}/${name}-large.png` });
+    await p.evaluate(() => localStorage.removeItem('fontSize'));
     await c.close();
   }
   await b.close();

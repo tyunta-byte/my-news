@@ -8,7 +8,10 @@
   :root {
     --bg:#f3f3f1; --card:#fff; --text:#141414; --sub:#7a7a7a; --line:#e4e4e0;
     --head:#111; --accent:#0a7cff; --pick:#00a29a; --read:#a3a3a3; --mark:#fff3a3;
+    --fs:1;  /* 記事の文字サイズ倍率（小・中・大） */
   }
+  :root[data-fs=s] { --fs:.9; }
+  :root[data-fs=l] { --fs:1.18; }
   @media (prefers-color-scheme: dark) {
     :root { --bg:#0d0d0d; --card:#171717; --text:#ededed; --sub:#9a9a9a; --line:#2a2a2a; --head:#000; --read:#666; --mark:#5c4f00; }
   }
@@ -74,22 +77,22 @@
   .hero .thumb .em { font-size:60px; }
   .hero .thumb .src { font-size:13px; left:14px; bottom:12px; }
   .hero .body { padding:14px 16px 16px; }
-  .hero h2 { margin:0 0 6px; font-size:21px; line-height:1.45; }
+  .hero h2 { margin:0 0 6px; font-size:calc(21px * var(--fs)); line-height:1.45; }
 
   .feed { background:var(--card); border-radius:8px; border:1px solid var(--line); }
   .row { display:flex; gap:14px; padding:14px 16px; border-bottom:1px solid var(--line); }
   .row:last-of-type { border-bottom:0; }
   .row .txt { flex:1; min-width:0; display:flex; flex-direction:column; }
-  .row h3 { margin:0; font-size:15px; line-height:1.55; font-weight:700;
+  .row h3 { margin:0; font-size:calc(15px * var(--fs)); line-height:1.55; font-weight:700;
             display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
   .row .thumb { width:104px; height:78px; }
-  .sum { font-size:13px; color:var(--sub); line-height:1.5; margin:4px 0 0;
+  .sum { font-size:calc(13px * var(--fs)); color:var(--sub); line-height:1.5; margin:4px 0 0;
          display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   a.t { color:inherit; text-decoration:none; }
   a.t:hover h2, a.t:hover h3 { color:var(--accent); }
   .read h2, .read h3 { color:var(--read); font-weight:500; }
 
-  .meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; font-size:12px; color:var(--sub); margin-top:auto; padding-top:8px; }
+  .meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; font-size:calc(12px * var(--fs)); color:var(--sub); margin-top:auto; padding-top:8px; }
   .meta > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .label { font-weight:700; font-size:11px; padding:1px 6px; border-radius:3px; color:#fff; flex:none; }
   .label.ai { background:#5c4dd6; } .label.war { background:#b02a2a; } .label.stocks { background:#0b7a5a; } .label.bio { background:#0b7285; }
@@ -122,11 +125,11 @@
     .row { gap:10px; padding:12px; }
     .row .thumb { width:84px; height:64px; }
     .row .thumb .em { font-size:22px; }
-    .row h3 { font-size:14px; }
+    .row h3 { font-size:calc(14px * var(--fs)); }
     .row .sum { display:none; }
     .row .meta .srcname { display:none; }
     .hero .thumb { height:160px; }
-    .hero h2 { font-size:18px; }
+    .hero h2 { font-size:calc(18px * var(--fs)); }
   }
 
   /* スマホ用：表示設定をタブの下に出す */
@@ -162,6 +165,8 @@
   .rank li.small::before { content:none; }
   .rank a { color:inherit; text-decoration:none; } .rank a:hover { color:var(--accent); }
   .opts label { display:flex; align-items:center; gap:8px; font-size:13px; padding:4px 0; cursor:pointer; }
+  .fsz { display:flex; align-items:center; gap:6px; font-size:13px; padding:4px 0; }
+  .fsz .btn.on { background:var(--text); border-color:var(--text); color:var(--card); }
   .small { font-size:12px; color:var(--sub); line-height:1.7; }
   .mute form { display:flex; gap:6px; margin-bottom:8px; }
   .mute input { flex:1; min-width:0; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font-size:13px; }
@@ -209,6 +214,7 @@
       <p class="sec-title">表示設定</p>
       <label><input type="checkbox" id="en"> 英語記事も表示</label>
       <label><input type="checkbox" id="hideRead"> 既読を隠す</label>
+      <div class="fsz" id="fsz"></div>
     </div>
     <div class="box">
       <p class="sec-title">このサイトについて</p>
@@ -241,6 +247,12 @@ const read = new Set(store.get("read", []));
 let picks = store.get("picks", []);
 let saved = store.get("savedSearches", []);
 let muted = store.get("muteWords", []);   // 見たくない語（含む記事を隠す）
+const FS = { s:"小", m:"中", l:"大" };
+let fontSize = store.get("fontSize", "m"); if (!FS[fontSize]) fontSize = "m";
+const applyFs = () => { document.documentElement.dataset.fs = fontSize;
+  $("#fsz").innerHTML = "文字サイズ" + Object.entries(FS).map(([k, l]) =>
+    `<button class="btn ${k === fontSize ? "on" : ""}" data-fsset="${k}" aria-pressed="${k === fontSize}">${l}</button>`).join(""); };
+applyFs();
 $("#en").checked = store.get("en", true);
 $("#hideRead").checked = store.get("hideRead", false);
 
@@ -405,7 +417,8 @@ function renderQuick(browse) {
   $("#quick").innerHTML = sorts +
     `<button class="${en ? "on" : ""}" data-toggle="en" aria-pressed="${en}">英語も表示</button>` +
     `<button class="${hide ? "on" : ""}" data-toggle="hideRead" aria-pressed="${hide}">既読を隠す</button>` +
-    `<button class="${muted.length ? "on" : ""}" data-gomute>🔇 ミュート${muted.length ? `（${muted.length}）` : ""}</button>`;
+    `<button class="${muted.length ? "on" : ""}" data-gomute>🔇 ミュート${muted.length ? `（${muted.length}）` : ""}</button>` +
+    `<button data-fsnext aria-label="文字サイズを切り替え（いま${FS[fontSize]}）">Aa 文字${FS[fontSize]}</button>`;
 }
 
 function renderTabs() {
@@ -632,6 +645,10 @@ document.addEventListener("click", e => {
   const um = e.target.closest("[data-unmute]");
   if (um) { muted = muted.filter(w => w !== um.dataset.unmute); store.set("muteWords", muted); shown = 30; render(); renderSide(); return; }
   if (e.target.closest("[data-gomute]")) { e.preventDefault(); $("#muteBox").scrollIntoView({ behavior:"smooth", block:"center" }); $("#muteIn").focus({ preventScroll:true }); return; }
+  const fz = e.target.closest("[data-fsset]");
+  if (fz || e.target.closest("[data-fsnext]")) { const ks = Object.keys(FS);
+    fontSize = fz ? fz.dataset.fsset : ks[(ks.indexOf(fontSize) + 1) % ks.length];
+    store.set("fontSize", fontSize); applyFs(); render(); return; }
   const tg = e.target.closest("[data-toggle]");
   if (tg) { const box = $("#" + tg.dataset.toggle); box.checked = !box.checked; store.set(box.id, box.checked); shown = 30; render(); return; }
   const cl = e.target.closest("[data-cluster]");
