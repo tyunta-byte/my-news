@@ -42,6 +42,12 @@ const shots = process.argv[3];
     const n = await p.locator('.sbox .small').first().textContent();
     console.log(`[${name}] search:`, n);
     if (shots) await p.screenshot({ path: `${shots}/${name}.png` });
+    // 日別件数ミニグラフ：何日にもまたがる語で検索すると棒グラフが出る
+    await p.fill('#q', 'enzyme'); await p.waitForTimeout(1200);
+    const bars = await p.locator('#spark .bars i').count();
+    console.log(`[${name}] spark bars:`, bars, '|', bars ? await p.locator('#spark .ax').textContent() : '');
+    if (bars < 2) { errors++; console.log(`[${name}] NG: no daily chart`); }
+    if (shots) await p.screenshot({ path: `${shots}/${name}-spark.png` });
     await p.fill('#q', ''); await p.waitForTimeout(300);
     // 共有：共有シートがあれば呼ばれ、なければリンクをコピーしてお知らせが出る
     await p.evaluate(() => { window.__shared = null;

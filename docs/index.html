@@ -113,6 +113,13 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .label.politics { background:#1c3d6e; } .label.life { background:#d9480f; } .label.ent { background:#c2255c; } .label.sports { background:#2b8a3e; }
   .progress { height:3px; background:var(--line); border-radius:2px; overflow:hidden; margin-top:10px; }
   .progress i { display:block; height:100%; background:var(--pick); transition:width .3s; }
+  /* 検索結果の日別件数ミニグラフ */
+  .spark { margin-top:10px; }
+  .spark .bars { display:flex; align-items:flex-end; gap:2px; height:44px; border-bottom:1px solid var(--line); }
+  .spark .bars i { flex:1; min-width:0; background:var(--pick); opacity:.55; border-radius:2px 2px 0 0; }
+  .spark .bars i.z { background:var(--line); opacity:1; height:2px !important; }
+  .spark .bars i.top { opacity:1; }
+  .spark .ax { display:flex; justify-content:space-between; font-size:11px; color:var(--sub); margin-top:3px; }
   .partial { margin:16px 0 8px; }
   .score { font-size:11px; color:var(--sub); border:1px dashed var(--line); border-radius:3px; padding:0 4px; flex:none; }
   .nohit { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:12px; font-size:14px; line-height:1.8; }
@@ -569,6 +576,28 @@ function renderBrowse() {
       ${rest.length > shown ? `<button class="more" data-more>もっと見る（残り${(rest.length - shown).toLocaleString()}件）</button>` : ""}</div>`;
 }
 
+// 検索結果の「日別件数」ミニグラフ（日本時間の日付ごと。最初にヒットした日〜今日、最大30日）
+const jstDay = d => new Date(new Date(d).getTime() + 9 * 36e5).toISOString().slice(0, 10);
+function sparkHtml(items) {
+  if (items.length < 3) return "";
+  const cnt = {};
+  for (const i of items) { const k = jstDay(i.d); cnt[k] = (cnt[k] || 0) + 1; }
+  const today = jstDay(Date.now()), first = Object.keys(cnt).sort()[0];
+  const days = [];
+  for (let t = Date.parse(today); days.length < 30; t -= 864e5) {
+    const k = new Date(t).toISOString().slice(0, 10); days.unshift(k); if (k <= first) break;
+  }
+  if (days.length < 2) return "";
+  const max = Math.max(...days.map(k => cnt[k] || 0));
+  const peak = days.find(k => cnt[k] === max);
+  const md = k => `${+k.slice(5, 7)}/${+k.slice(8)}`;
+  return `<div class="spark" id="spark">
+    <div class="bars" role="img" aria-label="日別の件数（最も多い日 ${md(peak)}：${max}件）">${days.map(k => { const n = cnt[k] || 0;
+      return `<i class="${n ? (n === max ? "top" : "") : "z"}" style="height:${Math.max(6, Math.round(n / max * 100))}%" title="${md(k)}：${n}件"></i>`; }).join("")}</div>
+    <div class="ax"><span>${md(days[0])}</span><span>📊 最も多い日 ${md(peak)}（${max}件）</span><span>今日</span></div>
+  </div>`;
+}
+
 let searchSeq = 0, rerenderTimer = null;
 async function renderSearch(q) {
   const seq = ++searchSeq;
@@ -604,6 +633,7 @@ async function renderSearch(q) {
   const srcCounts = {};
   for (const i of items) srcCounts[i.s] = (srcCounts[i.s] || 0) + 1;
   if (srcFilter) items = items.filter(i => i.s === srcFilter);
+  const spark = q ? sparkHtml(items) : "";  // 並べ替え（まとめ）前の件数で数える
   if (sortBy === "old") items = [...items].reverse();
   if (sortBy === "pop") items = collapse([...items].sort(byRank));
 
@@ -639,6 +669,7 @@ async function renderSearch(q) {
           <option value="old" ${sortBy === "old" ? "selected" : ""}>古い順</option>
         </select>
       </div>
+      ${spark}
       ${loadingNote}
       ${mutedN ? `<p class="hint">🔇 ミュート中の語・媒体の${mutedN.toLocaleString()}件を隠しています（<a href="#" data-gomute>ミュートを見直す</a>）</p>` : ""}
       ${aliasUsed.length ? `<p class="hint">言い換えも検索中：${esc(aliasUsed.join("、"))}</p>` : ""}
