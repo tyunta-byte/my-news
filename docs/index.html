@@ -908,6 +908,23 @@ document.addEventListener("click", e => {
   if (a) { read.add(a.dataset.link); store.set("read", [...read].slice(-3000)); (a.closest("article") || a.closest("li"))?.classList.add("read"); }
 });
 
+// ---------- 無限スクロール ----------
+// 「もっと見る」が画面の下に近づいたら自動で続きを読み込む。サイドバーがスマホでは一覧の下にあるので、
+// 自動は AUTO_MAX 件まで（それ以降はボタンを押す）
+const AUTO_MAX = 150;
+if ("IntersectionObserver" in window) {
+  const io = new IntersectionObserver(es => {
+    for (const e of es) if (e.isIntersecting && e.target.isConnected && shown < AUTO_MAX) {
+      io.unobserve(e.target); e.target.textContent = "読み込み中…"; shown += 30; render();
+    }
+  }, { rootMargin: "0px 0px 600px 0px" });
+  new MutationObserver(() => {
+    io.disconnect();
+    const b = $("#main [data-more]");
+    if (b && shown < AUTO_MAX) io.observe(b);
+  }).observe($("#main"), { childList: true });
+}
+
 // ---------- 起動 ----------
 (async () => {
   try { await loadLatest(); }

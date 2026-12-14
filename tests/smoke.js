@@ -137,6 +137,17 @@ const shots = process.argv[3];
     if (!(lum(dark) < 100 && lum(light) > 600)) { errors++; console.log(`[${name}] NG: theme switch did not change colors`); }
     await p.evaluate(() => localStorage.removeItem('theme'));
     // ホーム画面に追加・オフライン：manifest があり、ネットが切れても前回の記事とお知らせが出る
+    // 無限スクロール：一覧の下まで行くと「もっと見る」を押さなくても続きが出る（150件まで）
+    await p.locator('#tabs [data-tab=all]').click(); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(200);
+    const r0 = await p.locator('main .feed .row').count();
+    if (await p.locator('main [data-more]').count()) {
+      for (let k = 0; k < 8; k++) { await p.locator('main [data-more]').last().scrollIntoViewIfNeeded().catch(() => {}); await p.waitForTimeout(300); }
+      const r1 = await p.locator('main .feed .row').count();
+      console.log(`[${name}] infinite scroll: rows`, r0, '->', r1);
+      if (r1 <= r0 || r1 > 150) { errors++; console.log(`[${name}] NG: infinite scroll did not load (${r0} -> ${r1})`); }
+      if (shots) await p.screenshot({ path: `${shots}/${name}-more.png` });
+      await p.evaluate(() => scrollTo(0, 0));
+    } else console.log(`[${name}] infinite scroll: skipped (${r0} rows only)`);
     const mf = await p.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
     if (!mf.icons?.length || !mf.start_url) { errors++; console.log(`[${name}] NG: manifest broken`); }
     await p.evaluate(() => navigator.serviceWorker.ready);
