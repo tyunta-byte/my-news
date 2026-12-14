@@ -115,6 +115,10 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   a.t { color:inherit; text-decoration:none; }
   a.t:hover h2, a.t:hover h3 { color:var(--accent); }
   .read h2, .read h3 { color:var(--read); font-weight:500; }
+  #main article.kb { box-shadow:inset 3px 0 0 var(--pick); background:color-mix(in srgb, var(--pick) 7%, transparent); }
+  .kbhelp { display:none; }
+  @media (hover:hover) and (pointer:fine) { .kbhelp { display:block; } }
+  .kbhelp kbd { font:11px ui-monospace,monospace; border:1px solid var(--line); border-bottom-width:2px; border-radius:3px; padding:0 4px; }
 
   .meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; font-size:calc(12px * var(--fs)); color:var(--sub); margin-top:auto; padding-top:8px; }
   .meta > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -287,6 +291,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     <div class="box">
       <p class="sec-title">このサイトについて</p>
       <p class="small" id="stats"></p>
+      <p class="small kbhelp">⌨ キーボード：<kbd>j</kbd>/<kbd>k</kbd> 次・前の記事、<kbd>o</kbd> 開く、<kbd>p</kbd> ピック、<kbd>/</kbd> 検索、<kbd>Esc</kbd> 検索を抜ける</p>
       <details class="small"><summary>取得元一覧</summary><ul id="srcList"></ul></details>
       <details class="small st" id="stDet" hidden><summary id="stSum">取得元の状態</summary><div id="stBody"></div></details>
     </div>
@@ -906,6 +911,38 @@ document.addEventListener("click", e => {
   if (e.target.closest("[data-more]")) { shown += 30; render(); return; }
   const a = e.target.closest("a[data-link]");
   if (a) { read.add(a.dataset.link); store.set("read", [...read].slice(-3000)); (a.closest("article") || a.closest("li"))?.classList.add("read"); }
+});
+
+// ---------- キーボード操作 ----------
+// j/k で記事を選んで移動、o か Enter で開く、p でピック、/ で検索欄へ、Esc で検索欄を抜ける（入力中は無効）
+let kbLink = null;
+const kbList = () => [...document.querySelectorAll("#main article")].filter(a => a.querySelector("a[data-link]"));
+function kbMark() {
+  for (const a of document.querySelectorAll("#main article.kb")) a.classList.remove("kb");
+  const el = kbLink && kbList().find(a => a.querySelector("a[data-link]").dataset.link === kbLink);
+  if (el) el.classList.add("kb");
+  return el;
+}
+new MutationObserver(kbMark).observe($("#main"), { childList: true });
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  const tg = e.target;
+  if (tg.closest && tg.closest("input, textarea, select, [contenteditable]")) {
+    if (e.key === "Escape" && tg.id === "q") tg.blur();
+    return;
+  }
+  if (e.key === "/") { e.preventDefault(); $("#q").focus(); $("#q").select(); return; }
+  if (e.key === "j" || e.key === "k") {
+    const list = kbList(); if (!list.length) return;
+    let at = list.findIndex(a => a.querySelector("a[data-link]").dataset.link === kbLink);
+    at = at < 0 ? (e.key === "j" ? 0 : list.length - 1) : Math.max(0, Math.min(list.length - 1, at + (e.key === "j" ? 1 : -1)));
+    kbLink = list[at].querySelector("a[data-link]").dataset.link;
+    kbMark()?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    return;
+  }
+  const el = kbMark(); if (!el) return;
+  if (e.key === "o" || e.key === "Enter") { e.preventDefault(); el.querySelector("a[data-link]").click(); }
+  else if (e.key === "p") el.querySelector("[data-pick]")?.click();
 });
 
 // ---------- 無限スクロール ----------

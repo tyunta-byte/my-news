@@ -137,6 +137,20 @@ const shots = process.argv[3];
     if (!(lum(dark) < 100 && lum(light) > 600)) { errors++; console.log(`[${name}] NG: theme switch did not change colors`); }
     await p.evaluate(() => localStorage.removeItem('theme'));
     // ホーム画面に追加・オフライン：manifest があり、ネットが切れても前回の記事とお知らせが出る
+    // キーボード操作（パソコン）：j で記事を選び、k で戻り、p でピック、/ で検索欄へ
+    if (name === 'desktop') {
+      await p.locator('#tabs [data-tab=all]').click(); await p.evaluate(() => scrollTo(0, 0)); await p.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => {});
+      for (const k of ['j', 'j', 'j', 'k']) await p.keyboard.press(k);
+      const kbi = await p.evaluate(() => [...document.querySelectorAll('#main article')].indexOf(document.querySelector('#main article.kb')));
+      await p.keyboard.press('p'); await p.waitForTimeout(100);
+      const kbPicked = await p.locator('#main article.kb [data-pick].on').count();
+      await p.keyboard.press('p'); await p.waitForTimeout(100);
+      await p.keyboard.press('/'); const kbFocus = await p.evaluate(() => document.activeElement.id);
+      await p.keyboard.press('Escape');
+      console.log(`[${name}] keyboard: selected #${kbi}, pick ${kbPicked}, focus ${kbFocus}`);
+      if (kbi !== 1 || kbPicked !== 1 || kbFocus !== 'q') { errors++; console.log(`[${name}] NG: keyboard shortcuts`); }
+      if (shots) { await p.keyboard.press('j'); await p.waitForTimeout(400); await p.screenshot({ path: `${shots}/${name}-keyboard.png` }); }
+    }
     // 無限スクロール：一覧の下まで行くと「もっと見る」を押さなくても続きが出る（150件まで）
     await p.locator('#tabs [data-tab=all]').click(); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(200);
     const r0 = await p.locator('main .feed .row').count();
