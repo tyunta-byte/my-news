@@ -104,6 +104,15 @@ const shots = process.argv[3];
     await p.locator('[data-unmutesrc]').first().click(); await p.waitForTimeout(300);
     if (!(await srcRows())) { errors++; console.log(`[${name}] NG: source unmute did not restore articles`); }
     await p.evaluate(() => scrollTo(0, 0));
+    // 取得元の状態：成功数と失敗した取得元（テストでは1つ失敗させている）が一番上に出る
+    await p.locator('#stDet').scrollIntoViewIfNeeded(); await p.locator('#stSum').click(); await p.waitForTimeout(150);
+    const stSum = await p.locator('#stSum').textContent(), stFirst = await p.locator('#stBody li').first().textContent();
+    console.log(`[${name}] status:`, stSum, '|', stFirst.slice(0, 40), '|', await p.locator('#stBody li').count(), 'rows');
+    if (!/失敗/.test(stSum) || !/失敗.*Biotechnology Advances/.test(stFirst)) { errors++; console.log(`[${name}] NG: source status not shown`); }
+    if (shots) { await p.evaluate(() => document.querySelector('#toast')?.classList.remove('show')); await p.waitForTimeout(250);
+      await p.locator('#stDet').locator('..').screenshot({ path: `${shots}/${name}-status.png` }); }
+    if (await p.evaluate(() => document.documentElement.scrollWidth - innerWidth) > 1) { errors++; console.log(`[${name}] NG: status list overflows`); }
+    await p.evaluate(() => scrollTo(0, 0));
     // 文字サイズ：大にすると見出しが大きくなり、再読み込みしても保たれる
     const h3size = () => p.locator('.row h3').first().evaluate(e => parseFloat(getComputedStyle(e).fontSize));
     const before = await h3size();
