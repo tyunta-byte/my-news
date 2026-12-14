@@ -44,6 +44,16 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .search input::placeholder { color:#8a8a8a; }
   .search .ic { position:absolute; left:11px; top:50%; transform:translateY(-50%); color:#8a8a8a; font-size:15px; pointer-events:none; }
   .search .clr { position:absolute; right:6px; top:50%; transform:translateY(-50%); background:none; border:0; color:#aaa; font-size:18px; cursor:pointer; display:none; }
+  /* 検索ワードの候補 */
+  .sugg { position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:20; list-style:none; margin:0; padding:4px 0; background:var(--card); color:var(--text);
+          border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.18); max-height:min(60vh,380px); overflow-y:auto; }
+  .sugg[hidden] { display:none; }
+  .sugg .gh { font-size:11px; color:var(--sub); font-weight:700; padding:6px 12px 2px; }
+  .sugg button { display:flex; align-items:center; gap:8px; width:100%; background:none; border:0; color:inherit; text-align:left; padding:8px 12px; font-size:14px; cursor:pointer; }
+  .sugg button span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .sugg button small { color:var(--sub); font-size:11px; flex:none; }
+  .sugg button mark { background:none; color:var(--accent); font-weight:700; }
+  .sugg button:hover, .sugg button.on { background:var(--bg); }
 
   .tabs { background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
   .tabs .in { max-width:1080px; margin:0 auto; padding:0 8px; display:flex; overflow-x:auto; }
@@ -221,6 +231,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     <span class="ic">🔍</span>
     <input type="text" enterkeyhint="search" id="q" placeholder="ワードで記事を検索（例: 雇用保険 高齢者）" autocomplete="off">
     <button class="clr" id="clr" aria-label="クリア">×</button>
+    <ul class="sugg" id="sugg" role="listbox" aria-label="検索ワードの候補" hidden></ul>
   </div>
 </div></div>
 <div class="tabs"><div class="in" id="tabs"></div></div>
@@ -296,6 +307,7 @@ let muted = store.get("muteWords", []);   // 見たくない語（含む記事�
 let mutedSrc = store.get("muteSources", []);  // 見たくない媒体（その媒体の記事を隠す）
 const muteN = () => muted.length + mutedSrc.length;
 let tabSeen = store.get("tabSeen", {});   // タブごとに最後に開いた時刻（未読件数バッジ用）
+let trendWords = [];                      // 話題のキーワード [語, 件数]（検索候補にも使う）
 const FS = { s:"小", m:"中", l:"大" };
 let fontSize = store.get("fontSize", "m"); if (!FS[fontSize]) fontSize = "m";
 const applyFs = () => { document.documentElement.dataset.fs = fontSize;
@@ -720,7 +732,8 @@ function renderSide() {
     for (const w of new Set(i.t.match(/[ァ-ヴー]{3,}|[一-龠々]{2,}|[A-Za-z][A-Za-z0-9]+/g) || []))
       if (!stop.has(w) && !stop.has(w.toLowerCase()) && !muted.some(m => has(nz(w), nz(m)))) count[w] = (count[w] || 0) + 1;
   }
-  $("#kw").innerHTML = Object.entries(count).filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).slice(0, 24)
+  trendWords = Object.entries(count).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 200);
+  $("#kw").innerHTML = trendWords.filter(([, n]) => n >= 3).slice(0, 24)
     .map(([w, n]) => `<button data-q="${esc(w)}">#${esc(w)}<small>${n}</small></button>`).join("");
 
   $("#muteCount").textContent = [muted.length ? `${muted.length}語` : "", mutedSrc.length ? `${mutedSrc.length}媒体` : ""].filter(Boolean).join("・");
@@ -744,6 +757,46 @@ function renderSide() {
     (total ? `／検索できる記事 ${total.toLocaleString()}件（${archiveIndex.length}日分）` : "");
   $("#srcList").innerHTML = srcs.map(s => `<li>${esc(s)}</li>`).join("");
 }
+
+// ---------- 検索ワードの候補（保存した検索・話題のキーワードから） ----------
+let suggAt = -1;
+const hideSugg = () => { $("#sugg").hidden = true; suggAt = -1; $("#q").setAttribute("aria-expanded", "false"); };
+function showSugg() {
+  const raw = $("#q").value.normalize("NFKC"), words = raw.trim().split(/\s+/).filter(Boolean);
+  const last = raw.endsWith(" ") ? "" : nz(words[words.length - 1] || "");
+  const head = raw.endsWith(" ") ? words : words.slice(0, -1);
+  const hl = w => { const k = last ? nz(w).indexOf(last) : -1;
+    return k < 0 ? esc(w) : esc(w.slice(0, k)) + "<mark>" + esc(w.slice(k, k + last.length)) + "</mark>" + esc(w.slice(k + last.length)); };
+  const cur = nz(raw.trim());
+  // 入力が空なら保存した検索と話題の上位、入力中なら最後の語を含む候補（前の語はそのまま残す）
+  const sv = saved.map(s => s.q).filter(q => !cur || (nz(q).includes(cur) && nz(q) !== cur)).slice(0, 5);
+  const tw = trendWords.filter(([w]) => !head.some(h => nz(h) === nz(w)) && (!last || (nz(w).includes(last) && nz(w) !== last)))
+    .sort((a, b) => !last ? 0 : (nz(b[0]).startsWith(last) - nz(a[0]).startsWith(last)) || b[1] - a[1])
+    .slice(0, cur ? 6 : 8).map(([w, n]) => [[...head, w].join(" "), w, n]).filter(([q]) => !sv.includes(q));
+  if (!sv.length && !tw.length) return hideSugg();
+  $("#sugg").innerHTML =
+    (sv.length ? '<li class="gh">保存した検索</li>' + sv.map(q => `<li><button type="button" role="option" data-q="${esc(q)}">☆ <span>${esc(q)}</span></button></li>`).join("") : "") +
+    (tw.length ? '<li class="gh">話題のキーワード</li>' + tw.map(([q, w, n]) =>
+      `<li><button type="button" role="option" data-q="${esc(q)}"># <span>${head.length ? esc(head.join(" ")) + " " : ""}${hl(w)}</span><small>${n}件</small></button></li>`).join("") : "");
+  suggAt = -1; $("#sugg").hidden = false; $("#q").setAttribute("aria-expanded", "true");
+}
+function moveSugg(d) {
+  const bs = [...document.querySelectorAll("#sugg button")]; if (!bs.length) return;
+  suggAt = (suggAt + 1 + d + bs.length + 1) % (bs.length + 1) - 1;  // -1 は入力欄に戻る
+  bs.forEach((b, i) => b.classList.toggle("on", i === suggAt));
+  if (suggAt >= 0) bs[suggAt].scrollIntoView({ block:"nearest" });
+}
+$("#q").setAttribute("aria-autocomplete", "list"); $("#q").setAttribute("aria-controls", "sugg");
+$("#q").addEventListener("focus", showSugg);
+$("#q").addEventListener("input", showSugg);
+$("#q").addEventListener("blur", () => setTimeout(hideSugg, 120));
+$("#sugg").addEventListener("pointerdown", e => e.preventDefault());  // 押した瞬間に入力欄から外れて候補が消えないように
+$("#q").addEventListener("keydown", e => {
+  if ($("#sugg").hidden) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); moveSugg(e.key === "ArrowDown" ? 1 : -1); }
+  else if (e.key === "Escape") hideSugg();
+  else if (e.key === "Enter" && suggAt >= 0) { e.preventDefault(); e.stopImmediatePropagation(); document.querySelectorAll("#sugg button")[suggAt].click(); }
+});
 
 // ---------- 操作 ----------
 let timer;
@@ -780,7 +833,8 @@ document.addEventListener("click", e => {
   const t = e.target.closest("[data-tab]");
   if (t) { clusterView = null; markSeen(tab); tab = t.dataset.tab; markSeen(tab); shown = 30; kind = "all"; hotOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); return; }
   const q = e.target.closest("[data-q]");
-  if (q) { $("#q").value = q.dataset.q; period = "all"; resetFilters(); if (tab === "picks") tab = "all"; render(); window.scrollTo(0, 0); return; }
+  if (q) { if (q.closest("#sugg")) { hideSugg(); $("#q").blur(); }
+    $("#q").value = q.dataset.q; period = "all"; resetFilters(); if (tab === "picks") tab = "all"; render(); window.scrollTo(0, 0); return; }
   const sv = e.target.closest("[data-save]");
   if (sv) { const w = sv.dataset.save;
     saved = saved.some(s => s.q === w) ? saved.filter(s => s.q !== w) : [{ q:w }, ...saved];

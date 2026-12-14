@@ -38,6 +38,23 @@ const shots = process.argv[3];
       const top = await p.locator('#digestBox').evaluate(e => e.getBoundingClientRect().top);
       if (top < 0 || top > 300) { errors++; console.log(`[${name}] NG: digest button did not scroll (${top})`); } }
     if (shots) { await p.locator('#digestBox').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${name}-digest.png` }); await p.evaluate(() => scrollTo(0, 0)); }
+    // 検索ワードの候補：入力欄に触れると候補が出て、文字を打つと絞られ、選ぶとその語で検索する
+    await p.evaluate(() => localStorage.setItem('savedSearches', JSON.stringify([{ q: '雇用保険 高齢者' }, { q: 'enzyme' }])));
+    await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
+    await p.locator('#q').click(); await p.waitForTimeout(100);
+    const sg0 = await p.locator('#sugg button').count();
+    await p.locator('#q').pressSequentially('enz'); await p.waitForTimeout(100);
+    const sgTxt = await p.locator('#sugg button span').allTextContents();
+    console.log(`[${name}] suggest: focus`, sg0, '| typed enz ->', sgTxt.slice(0, 4).join(','));
+    if (sg0 < 2 || !sgTxt.length || !sgTxt.every(t => /enz/i.test(t))) { errors++; console.log(`[${name}] NG: suggestions not shown/filtered`); }
+    if (shots) await p.screenshot({ path: `${shots}/${name}-suggest.png` });
+    const pickQ = await p.locator('#sugg button').first().getAttribute('data-q');
+    if (name === 'desktop') { await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); }
+    else await p.locator('#sugg button').first().tap();
+    await p.waitForTimeout(800);
+    const hidden = await p.locator('#sugg').isHidden(), qv = await p.inputValue('#q');
+    if (!hidden || qv !== pickQ || !(await p.locator('.sbox').count())) { errors++; console.log(`[${name}] NG: choosing suggestion did not search (${qv})`); }
+    await p.fill('#q', ''); await p.waitForTimeout(300);
     await p.fill('#q', '雇用保険 高齢者'); await p.waitForTimeout(1200);
     const n = await p.locator('.sbox .small').first().textContent();
     console.log(`[${name}] search:`, n);
