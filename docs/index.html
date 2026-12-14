@@ -50,6 +50,8 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .tabs button { flex:none; background:none; border:0; padding:13px 14px 11px; font-size:14px; font-weight:600;
                  color:var(--sub); border-bottom:3px solid transparent; cursor:pointer; }
   .tabs button.on { color:var(--text); border-color:var(--text); }
+  .tabs .nb { display:inline-block; min-width:18px; margin-left:4px; padding:0 5px; border-radius:999px; background:var(--pick);
+              color:#fff; font-size:10px; line-height:16px; font-weight:700; text-align:center; vertical-align:2px; }
 
   /* レイアウト */
   .layout { max-width:1080px; margin:0 auto; padding:16px; display:grid; gap:20px; }
@@ -279,6 +281,7 @@ const read = new Set(store.get("read", []));
 let picks = store.get("picks", []);
 let saved = store.get("savedSearches", []);
 let muted = store.get("muteWords", []);   // 見たくない語（含む記事を隠す）
+let tabSeen = store.get("tabSeen", {});   // タブごとに最後に開いた時刻（未読件数バッジ用）
 const FS = { s:"小", m:"中", l:"大" };
 let fontSize = store.get("fontSize", "m"); if (!FS[fontSize]) fontSize = "m";
 const applyFs = () => { document.documentElement.dataset.fs = fontSize;
@@ -507,10 +510,23 @@ function renderQuick(browse) {
     `<button data-thnext aria-label="配色を切り替え（いま${THEMES[theme]}）">${THEME_ICON[theme]} ${THEMES[theme]}</button>`;
 }
 
+// タブごとの未読件数：そのタブを最後に開いた後に出た、まだ読んでいない記事（同じニュースは1件、ミュート・英語の設定に従う）
+function markSeen(id) {
+  if (id === "picks") return;
+  tabSeen[id] = new Date().toISOString(); store.set("tabSeen", tabSeen);
+}
+function unreadCount(id) {
+  const since = tabSeen[id];
+  if (!since || id === tab || id === "picks") return 0;
+  const en = $("#en").checked;
+  return collapse(latest.filter(i => i.d > since && !read.has(i.l) && (en || !i.en) && !isMuted(i) &&
+    (id === "all" || (id === "other" ? !i.g.length : i.g.includes(id))))).length;
+}
 function renderTabs() {
   const tabs = [{ id:"all", name:"総合" }, ...meta.genres, { id:"other", name:"その他", emoji:"📰" }, { id:"picks", name:"マイピック", emoji:"⭐" }];
-  $("#tabs").innerHTML = tabs.map(g =>
-    `<button data-tab="${g.id}" class="${g.id === tab ? "on" : ""}">${g.emoji ? g.emoji + " " : ""}${esc(g.name)}</button>`).join("");
+  $("#tabs").innerHTML = tabs.map(g => { const n = unreadCount(g.id);
+    return `<button data-tab="${g.id}" class="${g.id === tab ? "on" : ""}">${g.emoji ? g.emoji + " " : ""}${esc(g.name)}` +
+      (n ? `<span class="nb" title="前に開いてから新しく出た未読記事" aria-label="未読${n}件">${n > 99 ? "99+" : n}</span>` : "") + `</button>`; }).join("");
   $("#tabs .on")?.scrollIntoView({ block:"nearest", inline:"nearest" });
 }
 
@@ -694,7 +710,7 @@ const resetFilters = () => { srcFilter = ""; shown = 30; clusterView = null; };
 $("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { resetFilters(); if (tab === "picks") tab = "all"; render(); }, 250); });
 $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(timer); resetFilters(); render(); $("#q").blur(); } });
 $("#clr").addEventListener("click", () => { $("#q").value = ""; period = "all"; resetFilters(); render(); });
-$("#home").addEventListener("click", () => { $("#q").value = ""; period = "all"; resetFilters(); tab = "all"; kind = "all"; hotOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); });
+$("#home").addEventListener("click", () => { $("#q").value = ""; period = "all"; resetFilters(); markSeen(tab); tab = "all"; markSeen(tab); kind = "all"; hotOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); });
 for (const id of ["en", "hideRead"]) $("#" + id).addEventListener("change", e => { store.set(id, e.target.checked); render(); });
 
 $("#muteForm").addEventListener("submit", e => {
@@ -713,7 +729,7 @@ document.addEventListener("change", e => {
 
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-tab]");
-  if (t) { clusterView = null; tab = t.dataset.tab; shown = 30; kind = "all"; hotOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); return; }
+  if (t) { clusterView = null; markSeen(tab); tab = t.dataset.tab; markSeen(tab); shown = 30; kind = "all"; hotOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); return; }
   const q = e.target.closest("[data-q]");
   if (q) { $("#q").value = q.dataset.q; period = "all"; resetFilters(); if (tab === "picks") tab = "all"; render(); window.scrollTo(0, 0); return; }
   const sv = e.target.closest("[data-save]");
@@ -762,6 +778,9 @@ document.addEventListener("click", e => {
   try { await loadLatest(); }
   catch { $("#main").innerHTML = '<div class="feed"><div class="empty">データを読み込めませんでした</div></div>'; return; }
   if (!["all", "other", "picks", ...meta.genres.map(g => g.id)].includes(tab)) tab = "all";
+  // 初めて見るタブは「いま」から数える（初回にいきなり大量の未読が出ないように）。開いているタブは既読扱い
+  for (const id of ["all", "other", ...meta.genres.map(g => g.id)]) if (!tabSeen[id]) tabSeen[id] = meta.updated || new Date().toISOString();
+  markSeen(tab);
   const m = location.hash.match(/^#q=(.*)$/);
   if (m) $("#q").value = decodeURIComponent(m[1]);
   render(); renderSide();

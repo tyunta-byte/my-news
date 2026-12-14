@@ -10,6 +10,17 @@ const shots = process.argv[3];
     const c = await b.newContext(ctxOpt); const p = await c.newPage();
     p.on('pageerror', e => { errors++; console.log(`[${name}] PAGE ERROR:`, e.message); });
     await p.goto(url); await p.waitForSelector('.hero', { timeout: 10000 });
+    // タブの未読件数バッジ：前に開いた時刻より新しい記事の件数が出て、開くと消える
+    await p.evaluate(() => localStorage.setItem('tabSeen', JSON.stringify({ all: '2000-01-01', ai: '2000-01-01', life: '2000-01-01', other: '2000-01-01' })));
+    await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
+    const nbs = await p.locator('#tabs .nb').allTextContents();
+    console.log(`[${name}] tab badges:`, nbs.join(','));
+    if (!nbs.length) { errors++; console.log(`[${name}] NG: no tab badge`); }
+    if (await p.locator('#tabs [data-tab=all] .nb').count()) { errors++; console.log(`[${name}] NG: current tab has badge`); }
+    if (shots) await p.screenshot({ path: `${shots}/${name}-tabs.png` });
+    const bt = p.locator('#tabs button:has(.nb)').first(); const bid = await bt.getAttribute('data-tab');
+    await bt.click(); await p.waitForTimeout(150);
+    if (await p.locator(`#tabs [data-tab=${bid}] .nb`).count()) { errors++; console.log(`[${name}] NG: badge remains after opening ${bid}`); }
     for (const id of ['all', 'ai', 'bio', 'life', 'ent', 'picks']) {
       const t = p.locator(`#tabs [data-tab=${id}]`); if (await t.count()) { await t.click(); await p.waitForTimeout(150); }
     }
