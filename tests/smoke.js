@@ -19,6 +19,14 @@ const shots = process.argv[3];
     console.log(`[${name}] rising badges:`, ups);
     if (!ups) { errors++; console.log(`[${name}] NG: no rising badge`); }
     if (shots) await p.screenshot({ path: `${shots}/${name}-top.png` });
+    // 朝・昼・夜のダイジェスト：時間帯の注目ニュースが最大10件並ぶ（スマホはタブ下のボタンで移動）
+    const dn = await p.locator('#digest li a').count();
+    console.log(`[${name}] digest:`, await p.locator('#digestTitle').textContent(), dn, '件');
+    if (!dn || dn > 10) { errors++; console.log(`[${name}] NG: digest has ${dn} items`); }
+    if (name === 'mobile') { await p.locator('#quick [data-godigest]').click(); await p.waitForTimeout(600);
+      const top = await p.locator('#digestBox').evaluate(e => e.getBoundingClientRect().top);
+      if (top < 0 || top > 300) { errors++; console.log(`[${name}] NG: digest button did not scroll (${top})`); } }
+    if (shots) { await p.locator('#digestBox').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${name}-digest.png` }); await p.evaluate(() => scrollTo(0, 0)); }
     await p.fill('#q', '雇用保険 高齢者'); await p.waitForTimeout(1200);
     const n = await p.locator('.sbox .small').first().textContent();
     console.log(`[${name}] search:`, n);
