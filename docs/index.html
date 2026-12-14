@@ -197,6 +197,8 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .fsz .btn.on { background:var(--text); border-color:var(--text); color:var(--card); }
   .small { font-size:12px; color:var(--sub); line-height:1.7; }
   .mute form { display:flex; gap:6px; margin-bottom:8px; }
+  .mute #muteSrcForm { margin-top:4px; }
+  .mute select { flex:1; min-width:0; width:0; background:var(--bg); color:inherit; border:1px solid var(--line); border-radius:6px; padding:5px 6px; font-size:13px; }
   .mute input { flex:1; min-width:0; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font-size:13px; }
   .mute .chips button { display:inline-flex; align-items:center; gap:4px; }
   .mute .chips button b { color:var(--sub); font-weight:400; }
@@ -237,10 +239,13 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
       <ol class="rank" id="picks"></ol>
     </div>
     <div class="box mute" id="muteBox">
-      <p class="sec-title"><span>🔇 ミュートワード</span><span id="muteCount"></span></p>
+      <p class="sec-title"><span>🔇 ミュート（語・媒体）</span><span id="muteCount"></span></p>
       <form id="muteForm"><input type="text" id="muteIn" placeholder="見たくない語（例: 芸能 不倫）" enterkeyhint="done" autocomplete="off">
         <button class="btn" type="submit">追加</button></form>
       <div class="chips" id="muteList"></div>
+      <form id="muteSrcForm"><select id="muteSrcIn" aria-label="ミュートする媒体"></select>
+        <button class="btn" type="submit">媒体を追加</button></form>
+      <div class="chips" id="muteSrcList"></div>
       <p class="small" id="muteNote"></p>
     </div>
     <div class="box opts">
@@ -281,6 +286,8 @@ const read = new Set(store.get("read", []));
 let picks = store.get("picks", []);
 let saved = store.get("savedSearches", []);
 let muted = store.get("muteWords", []);   // 見たくない語（含む記事を隠す）
+let mutedSrc = store.get("muteSources", []);  // 見たくない媒体（その媒体の記事を隠す）
+const muteN = () => muted.length + mutedSrc.length;
 let tabSeen = store.get("tabSeen", {});   // タブごとに最後に開いた時刻（未読件数バッジ用）
 const FS = { s:"小", m:"中", l:"大" };
 let fontSize = store.get("fontSize", "m"); if (!FS[fontSize]) fontSize = "m";
@@ -374,7 +381,7 @@ const partsOf = w => partCache[w] ||= (w.match(/[一-龠々〆ヶ]+|[ァ-ヴー]
 const has = (h, w) => has1(h, w) || (partsOf(w).length > 1 && partsOf(w).every(x => has1(h, x)));
 const groupHits = (i, pq) => pq.groups.filter(g => g.some(w => has(i._h, w))).length;
 const excluded = (i, pq) => pq.exc.some(w => has(i._h, w));
-const isMuted = i => muted.some(w => has(i._h, nz(w)));
+const isMuted = i => mutedSrc.includes(i.s) || muted.some(w => has(i._h, nz(w)));
 const matches = (i, pq) => !excluded(i, pq) && groupHits(i, pq) === pq.groups.length;
 function hl(text, words) {
   if (!words.length) return esc(text);
@@ -505,7 +512,7 @@ function renderQuick(browse) {
     `<button data-godigest>${ds.icon} ${ds.name}のまとめ</button>` +
     `<button class="${en ? "on" : ""}" data-toggle="en" aria-pressed="${en}">英語も表示</button>` +
     `<button class="${hide ? "on" : ""}" data-toggle="hideRead" aria-pressed="${hide}">既読を隠す</button>` +
-    `<button class="${muted.length ? "on" : ""}" data-gomute>🔇 ミュート${muted.length ? `（${muted.length}）` : ""}</button>` +
+    `<button class="${muteN() ? "on" : ""}" data-gomute>🔇 ミュート${muteN() ? `（${muteN()}）` : ""}</button>` +
     `<button data-fsnext aria-label="文字サイズを切り替え（いま${FS[fontSize]}）">Aa 文字${FS[fontSize]}</button>` +
     `<button data-thnext aria-label="配色を切り替え（いま${THEMES[theme]}）">${THEME_ICON[theme]} ${THEMES[theme]}</button>`;
 }
@@ -608,7 +615,7 @@ async function renderSearch(q) {
   const loadingNote = pending.length ? `<div class="progress"><i style="width:${Math.round(loaded / days.length * 100)}%"></i></div>
     <p class="hint">過去の記事を読み込み中…（${loaded}/${days.length}日分）結果は随時増えます</p>` : "";
   const totalSearched = pool.length;
-  const mutedN = muted.length ? pool.filter(i => isMuted(i) && (noQuery || matches(i, pq))).length : 0;
+  const mutedN = muteN() ? pool.filter(i => isMuted(i) && (noQuery || matches(i, pq))).length : 0;
 
   $("#main").innerHTML = `
     <div class="sbox">
@@ -633,7 +640,7 @@ async function renderSearch(q) {
         </select>
       </div>
       ${loadingNote}
-      ${mutedN ? `<p class="hint">🔇 ミュートワードを含む${mutedN.toLocaleString()}件を隠しています（<a href="#" data-gomute>ミュートを見直す</a>）</p>` : ""}
+      ${mutedN ? `<p class="hint">🔇 ミュート中の語・媒体の${mutedN.toLocaleString()}件を隠しています（<a href="#" data-gomute>ミュートを見直す</a>）</p>` : ""}
       ${aliasUsed.length ? `<p class="hint">言い換えも検索中：${esc(aliasUsed.join("、"))}</p>` : ""}
       <p class="hint">スペース区切りで AND 検索／<code>A OR B</code> でどちらか／<code>-ワード</code> で除外。
         ${q ? `<a href="${gnews}" target="_blank" rel="noopener">Googleニュースでも探す ↗</a>` : ""}</p>
@@ -685,11 +692,14 @@ function renderSide() {
   $("#kw").innerHTML = Object.entries(count).filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).slice(0, 24)
     .map(([w, n]) => `<button data-q="${esc(w)}">#${esc(w)}<small>${n}</small></button>`).join("");
 
-  $("#muteCount").textContent = muted.length ? `${muted.length}語` : "";
+  $("#muteCount").textContent = [muted.length ? `${muted.length}語` : "", mutedSrc.length ? `${mutedSrc.length}媒体` : ""].filter(Boolean).join("・");
   $("#muteList").innerHTML = muted.map(w => `<button data-unmute="${esc(w)}" aria-label="${esc(w)} のミュートを解除">${esc(w)} <b>×</b></button>`).join("");
+  const msrc = [...new Set(latest.map(i => i.s))].filter(s => !mutedSrc.includes(s)).sort((a, b) => a.localeCompare(b, "ja"));
+  $("#muteSrcIn").innerHTML = '<option value="">媒体を選んでミュート…</option>' + msrc.map(s => `<option>${esc(s)}</option>`).join("");
+  $("#muteSrcList").innerHTML = mutedSrc.map(s => `<button data-unmutesrc="${esc(s)}" aria-label="${esc(s)} のミュートを解除">📰 ${esc(s)} <b>×</b></button>`).join("");
   const hidden = latest.filter(isMuted).length;
-  $("#muteNote").textContent = muted.length ? `直近の記事のうち ${hidden.toLocaleString()}件を非表示中（マイピックには表示されます）`
-    : "登録した語を含む記事は、一覧や検索結果に表示しません";
+  $("#muteNote").textContent = muteN() ? `直近の記事のうち ${hidden.toLocaleString()}件を非表示中（マイピックには表示されます）`
+    : "登録した語を含む記事や、選んだ媒体の記事は、一覧や検索結果に表示しません";
 
   $("#pickCount").textContent = picks.length ? `${picks.length}件` : "";
   $("#picks").innerHTML = picks.length
@@ -721,6 +731,14 @@ $("#muteForm").addEventListener("submit", e => {
   muted = [...muted, ...new Set(add)].slice(0, 100); store.set("muteWords", muted); shown = 30; render(); renderSide();
 });
 
+$("#muteSrcForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const s = $("#muteSrcIn").value;
+  if (!s || mutedSrc.includes(s)) return;
+  mutedSrc = [...mutedSrc, s].slice(0, 100); store.set("muteSources", mutedSrc); shown = 30; render(); renderSide();
+  toast(`${s} をミュートしました`);
+});
+
 document.addEventListener("change", e => {
   if (e.target.id === "period") { period = e.target.value; shown = 30; render(); }
   if (e.target.id === "src") { srcFilter = e.target.value; shown = 30; render(); }
@@ -748,6 +766,8 @@ document.addEventListener("click", e => {
     store.set("picks", picks); render(); renderSide(); return; }
   const um = e.target.closest("[data-unmute]");
   if (um) { muted = muted.filter(w => w !== um.dataset.unmute); store.set("muteWords", muted); shown = 30; render(); renderSide(); return; }
+  const us2 = e.target.closest("[data-unmutesrc]");
+  if (us2) { mutedSrc = mutedSrc.filter(s => s !== us2.dataset.unmutesrc); store.set("muteSources", mutedSrc); shown = 30; render(); renderSide(); return; }
   if (e.target.closest("[data-godigest]")) { $("#digestBox").scrollIntoView({ behavior:"smooth", block:"start" }); return; }
   if (e.target.closest("[data-gomute]")) { e.preventDefault(); $("#muteBox").scrollIntoView({ behavior:"smooth", block:"center" }); $("#muteIn").focus({ preventScroll:true }); return; }
   const fz = e.target.closest("[data-fsset]");

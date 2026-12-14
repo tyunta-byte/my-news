@@ -67,6 +67,20 @@ const shots = process.argv[3];
     console.log(`[${name}] unmuted search rows:`, back);
     if (!back) { errors++; console.log(`[${name}] NG: unmute did not restore articles`); }
     await p.fill('#q', ''); await p.waitForTimeout(300);
+    // 媒体のミュート：選んだ媒体の記事が一覧から消え、解除すると戻る
+    const firstSrc = (await p.locator('main .row .srcname').first().textContent()).trim();
+    const srcRows = () => p.locator('main .row .srcname', { hasText: firstSrc }).evaluateAll((els, s) => els.filter(e => e.textContent.trim() === s).length, firstSrc);
+    const srcBefore = await srcRows();
+    await p.selectOption('#muteSrcIn', firstSrc); await p.locator('#muteSrcForm button').click(); await p.waitForTimeout(300);
+    const srcAfter = await srcRows();
+    console.log(`[${name}] source mute "${firstSrc}":`, srcBefore, '->', srcAfter, '|', await p.locator('#muteCount').textContent());
+    if (!srcBefore || srcAfter) { errors++; console.log(`[${name}] NG: source mute did not hide articles`); }
+    if (shots) { await p.locator('#muteBox').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${name}-mutesrc.png` }); }
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    if (wide > 1) { errors++; console.log(`[${name}] NG: page is ${wide}px wider than the screen`); }
+    await p.locator('[data-unmutesrc]').first().click(); await p.waitForTimeout(300);
+    if (!(await srcRows())) { errors++; console.log(`[${name}] NG: source unmute did not restore articles`); }
+    await p.evaluate(() => scrollTo(0, 0));
     // 文字サイズ：大にすると見出しが大きくなり、再読み込みしても保たれる
     const h3size = () => p.locator('.row h3').first().evaluate(e => parseFloat(getComputedStyle(e).fontSize));
     const before = await h3size();
