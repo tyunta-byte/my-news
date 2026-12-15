@@ -151,6 +151,23 @@ const shots = process.argv[3];
       if (kbi !== 1 || kbPicked !== 1 || kbFocus !== 'q') { errors++; console.log(`[${name}] NG: keyboard shortcuts`); }
       if (shots) { await p.keyboard.press('j'); await p.waitForTimeout(400); await p.screenshot({ path: `${shots}/${name}-keyboard.png` }); }
     }
+    // 関連する記事：記事を開くと、その下に同じ語を含む直近の記事が最大3件出る（×で閉じる）
+    await p.locator('#tabs [data-tab=all]').click(); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(200);
+    const rel = await p.evaluate(() => {
+      document.addEventListener('click', e => { if (e.target.closest('a[data-link]')) e.preventDefault(); });
+      for (const a of [...document.querySelectorAll('#main .feed .row a.t h3')].slice(0, 40)) {
+        a.closest('a').click();
+        const box = document.querySelector('#main .related');
+        if (box) { box.scrollIntoView({ block: 'center' }); return box.querySelectorAll('li a').length; }
+      }
+      return 0;
+    });
+    console.log(`[${name}] related:`, rel, '件');
+    if (!rel || rel > 3) { errors++; console.log(`[${name}] NG: related articles not shown (${rel})`); }
+    if (shots) { await p.waitForTimeout(200); await p.screenshot({ path: `${shots}/${name}-related.png` }); }
+    await p.locator('#main [data-closerel]').click().catch(() => {});
+    if (await p.locator('#main .related').count()) { errors++; console.log(`[${name}] NG: related box did not close`); }
+    await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
     // 無限スクロール：一覧の下まで行くと「もっと見る」を押さなくても続きが出る（150件まで）
     await p.locator('#tabs [data-tab=all]').click(); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(200);
     const r0 = await p.locator('main .feed .row').count();

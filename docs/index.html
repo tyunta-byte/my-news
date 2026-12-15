@@ -116,6 +116,16 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   a.t:hover h2, a.t:hover h3 { color:var(--accent); }
   .read h2, .read h3 { color:var(--read); font-weight:500; }
   #main article.kb { box-shadow:inset 3px 0 0 var(--pick); background:color-mix(in srgb, var(--pick) 7%, transparent); }
+  .related { margin:0 16px 12px; padding:8px 12px 6px; border-left:3px solid var(--accent); background:color-mix(in srgb, var(--accent) 6%, transparent); border-radius:0 6px 6px 0; }
+  .related .rh { display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:700; color:var(--sub); }
+  .related .rh button { border:0; background:none; color:var(--sub); font-size:16px; cursor:pointer; padding:0 4px; }
+  .related ul { list-style:none; margin:4px 0 0; padding:0; }
+  .related li { padding:5px 0; border-top:1px dashed var(--line); font-size:calc(13px * var(--fs)); line-height:1.5; }
+  .related li:first-child { border-top:0; }
+  .related li a { color:inherit; text-decoration:none; font-weight:600; }
+  .related li a:hover { color:var(--accent); }
+  .related li.read a { color:var(--read); font-weight:500; }
+  .related .ds { display:block; font-size:11px; color:var(--sub); }
   .kbhelp { display:none; }
   @media (hover:hover) and (pointer:fine) { .kbhelp { display:block; } }
   .kbhelp kbd { font:11px ui-monospace,monospace; border:1px solid var(--line); border-bottom-width:2px; border-radius:3px; padding:0 4px; }
@@ -734,19 +744,55 @@ function renderPicksTab() {
       : `<div class="empty">気になる記事の「＋ ピック」を押すとここに保存されます</div>`}</div>`;
 }
 
+// 見出しから語を取り出す（話題のキーワード・関連する記事で使う）
+const titleWords = t => new Set(t.match(/[ァ-ヴー]{3,}|[一-龠々]{2,}|[A-Za-z][A-Za-z0-9]+/g) || []);
+function stopWords() {
+  const stop = new Set(("ニュース 時事通信 共同通信 発表 開始 日本 可能性 について 速報 記事 方針 検討 記者 会見 関係 理由 結果 公開 予定 対応 影響 動画 写真 解説 独自 全文 " +
+    "the and for with from that this has have are was were will into over after amid says said new on in of to as at by is it its be").split(" "));
+  for (const i of latest) stop.add(i.s);
+  return stop;
+}
+
+// ---------- 関連する記事 ----------
+// 記事を開いたら、その記事の下に「同じ語を含む直近の記事」を最大3件出す（同じニュースのまとめ・ミュート・英語の設定に従う）
+function relatedOf(l) {
+  const base = searchPool(archiveIndex || []).find(i => i.l === l);
+  if (!base) return [];
+  const stop = stopWords(), ws = [...titleWords(base.t)].filter(w => !stop.has(w) && !stop.has(w.toLowerCase()));
+  if (!ws.length) return [];
+  const en = $("#en").checked, out = [];
+  for (const i of latest) {
+    if (i.l === l || (base.c && i.c === base.c) || i.p !== base.p || (!en && i.en) || isMuted(i)) continue;
+    const tw = titleWords(i.t);
+    let sc = 0, n = 0;
+    for (const w of ws) if (tw.has(w)) { n++; sc += Math.min(w.length, 5); }
+    if (n >= 2 || sc >= 4) out.push([sc + rankOf(i) / 10, i]);
+  }
+  return collapse(out.sort((a, b) => b[0] - a[0]).map(x => x[1])).slice(0, 3);
+}
+function showRelated(art, l) {
+  document.querySelectorAll("#main .related").forEach(e => e.remove());
+  const items = relatedOf(l);
+  if (!items.length) return;
+  const box = document.createElement("div");
+  box.className = "related";
+  box.innerHTML = `<div class="rh"><span>🔗 関連する記事</span><button data-closerel aria-label="関連する記事を閉じる">×</button></div><ul>` +
+    items.map(i => `<li class="${read.has(i.l) ? "read" : ""}"><a href="${esc(i.l)}" target="_blank" rel="noopener" data-link="${esc(i.l)}">${esc(i.t)}</a>` +
+      `<span class="ds">${esc(i.s)}${i.n > 1 ? `・${i.n}社が報道` : ""}・${ago(i.d)}</span></li>`).join("") + "</ul>";
+  art.after(box);
+}
+
 function renderSide() {
   $("#saved").innerHTML = saved.length ? saved.map(s => {
     const n = latest.filter(i => matches(i, parseQuery(s.q))).length;
     return `<li><button class="go" data-q="${esc(s.q)}">🔍 ${esc(s.q)}</button>${n ? `<span class="n" title="直近の件数">${n}</span>` : ""}<button class="x" data-unsave="${esc(s.q)}" aria-label="削除">×</button></li>`;
   }).join("") : '<li class="small">検索後に「☆ ワードを保存」を押すと、ここからワンタップで検索できます</li>';
 
-  const stop = new Set(("ニュース 時事通信 共同通信 発表 開始 日本 可能性 について 速報 記事 方針 検討 記者 会見 関係 理由 結果 公開 予定 対応 影響 動画 写真 解説 独自 全文 " +
-    "the and for with from that this has have are was were will into over after amid says said new on in of to as at by is it its be").split(" "));
-  for (const i of latest) stop.add(i.s);
+  const stop = stopWords();
   const count = {};
   for (const i of latest) {
     if (i.en || i.p) continue;
-    for (const w of new Set(i.t.match(/[ァ-ヴー]{3,}|[一-龠々]{2,}|[A-Za-z][A-Za-z0-9]+/g) || []))
+    for (const w of titleWords(i.t))
       if (!stop.has(w) && !stop.has(w.toLowerCase()) && !muted.some(m => has(nz(w), nz(m)))) count[w] = (count[w] || 0) + 1;
   }
   trendWords = Object.entries(count).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 200);
@@ -910,7 +956,9 @@ document.addEventListener("click", e => {
   if (e.target.closest("[data-hot]")) { hotOnly = !hotOnly; shown = 30; render(); return; }
   if (e.target.closest("[data-more]")) { shown += 30; render(); return; }
   const a = e.target.closest("a[data-link]");
-  if (a) { read.add(a.dataset.link); store.set("read", [...read].slice(-3000)); (a.closest("article") || a.closest("li"))?.classList.add("read"); }
+  if (e.target.closest("[data-closerel]")) { e.target.closest(".related").remove(); return; }
+  if (a) { read.add(a.dataset.link); store.set("read", [...read].slice(-3000)); (a.closest("article") || a.closest("li"))?.classList.add("read");
+    const art = a.closest("#main article"); if (art) showRelated(art, a.dataset.link); }
 });
 
 // ---------- キーボード操作 ----------
