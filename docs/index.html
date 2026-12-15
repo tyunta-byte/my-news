@@ -35,6 +35,13 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
 
   /* ヘッダー */
   .bar { background:var(--head); color:#fff; }
+  /* 今日の帯（日付・天気） */
+  .today { background:var(--head); color:#b8b8b8; font-size:12px; border-bottom:1px solid #262626; }
+  .today .in { max-width:1080px; margin:0 auto; padding:5px 16px; display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center; }
+  .today b { color:#fff; font-weight:700; }
+  .today .wx { white-space:nowrap; }
+  .today .hi { color:#ff8a7a; } .today .lo { color:#7ab8ff; }
+  @media (max-width:640px) { .today .in { padding:5px 12px; gap:2px 10px; } .today .tmr { display:none; } }
   .bar .in { max-width:1080px; margin:0 auto; padding:0 16px; height:56px; display:flex; align-items:center; gap:16px; }
   .logo { font-weight:800; font-size:20px; letter-spacing:.02em; cursor:pointer; flex:none; }
   .logo b { color:var(--pick); }
@@ -252,6 +259,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
 </head>
 <body>
 <div class="offline" id="offline" role="status">📴 オフライン：前回読み込んだニュースを表示中</div>
+<div class="today" id="today" hidden><div class="in" id="todayIn"></div></div>
 <div class="bar"><div class="in">
   <div class="logo" id="home">My<b>News</b></div>
   <div class="search">
@@ -1026,6 +1034,27 @@ if ("IntersectionObserver" in window) {
   }).observe($("#main"), { childList: true });
 }
 
+// ---------- 今日の帯（日付・天気） ----------
+const WX = [[0,"☀️","晴れ"],[1,"🌤","晴れ"],[2,"⛅","晴れ時々曇り"],[3,"☁️","曇り"],[48,"🌫","霧"],[57,"🌦","霧雨"],
+  [67,"🌧","雨"],[77,"🌨","雪"],[82,"🌧","にわか雨"],[86,"🌨","にわか雪"],[99,"⛈","雷雨"]];
+const wxOf = c => WX.find(([max]) => c <= max) || WX[WX.length - 1];
+function renderToday() {
+  const now = new Date(), jst = new Date(now.getTime() + (now.getTimezoneOffset() + 540) * 60000);
+  const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const tmr = new Date(jst); tmr.setDate(jst.getDate() + 1);
+  const wd = "日月火水木金土"[jst.getDay()];
+  const w = meta && meta.weather, days = (w && w.days) || [];
+  const day = (key, label, cls) => {
+    const x = days.find(d => d.date === key); if (!x) return "";
+    const [, ic, name] = wxOf(x.code);
+    return `<span class="wx ${cls}" title="${esc(w.place)}の${label}の天気">${label === "今日" ? `${esc(w.place)} ` : "明日 "}${ic} ${name}` +
+      ` <span class="hi">${x.hi}℃</span>/<span class="lo">${x.lo}℃</span>${x.pop != null ? ` ☂${x.pop}%` : ""}</span>`;
+  };
+  $("#todayIn").innerHTML = `<b>${jst.getMonth() + 1}月${jst.getDate()}日（${wd}）</b>` + day(ymd(jst), "今日", "") + day(ymd(tmr), "明日", "tmr");
+  $("#today").hidden = false;
+}
+setInterval(renderToday, 60000);
+
 // ---------- 起動 ----------
 (async () => {
   try { await loadLatest(); }
@@ -1036,7 +1065,7 @@ if ("IntersectionObserver" in window) {
   markSeen(tab);
   const m = location.hash.match(/^#q=(.*)$/);
   if (m) $("#q").value = decodeURIComponent(m[1]);
-  render(); renderSide();
+  render(); renderSide(); renderToday();
   loadIndex().then(renderSide);
 })();
 

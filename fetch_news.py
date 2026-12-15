@@ -141,6 +141,25 @@ def google_news(query, lang):
     return f"https://news.google.com/rss/search?q={q}+when:2d&hl=en-US&gl=US&ceid=US:en"
 
 
+def weather(cfg):
+    """今日・明日の天気（Open-Meteo。APIキー不要・1回の取得で1リクエスト）。失敗したら None"""
+    w = cfg.get("weather") or {"name": "東京", "lat": 35.69, "lon": 139.69}
+    url = ("https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode({
+        "latitude": w["lat"], "longitude": w["lon"], "timezone": "Asia/Tokyo", "forecast_days": 2,
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"}))
+    try:
+        d = json.loads(fetch(url))["daily"]
+        days = [{"date": d["time"][k], "code": d["weather_code"][k],
+                 "hi": round(d["temperature_2m_max"][k]), "lo": round(d["temperature_2m_min"][k]),
+                 **({"pop": d["precipitation_probability_max"][k]} if d["precipitation_probability_max"][k] is not None else {})}
+                for k in range(len(d["time"]))]
+        print(f"天気: {w['name']} {len(days)} 日分")
+        return {"place": w["name"], "days": days}
+    except Exception as e:  # 天気が取れなくてもニュースは公開する
+        print(f"天気: 取得できませんでした（{e}）")
+        return None
+
+
 def pubmed(query, days=14, retmax=60):
     """PubMed（NCBI E-utilities）で直近 days 日に登録された論文を取得。"""
     base = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
@@ -478,6 +497,9 @@ def main():
         "source_count": ok_sources,
         "latest_hours": cfg.get("latest_hours", 48),
     }
+    wx = weather(cfg)
+    if wx:
+        meta["weather"] = wx
     out = Path(args.out)
     (out / "archive").mkdir(parents=True, exist_ok=True)
     for old_file in (out / "archive").glob("*.json"):

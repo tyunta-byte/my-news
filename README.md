@@ -21,6 +21,7 @@
 
 ## その他の設定
 - `genres` … ジャンル。`keywords` に当たった記事がそのジャンルに入る。`queries` は Google ニュース検索語
+- `weather` … ヘッダーの帯に出す天気の地点（表示名・緯度・経度。Open-Meteo を使用、APIキー不要）
 - `retention_days` … 検索できる期間（日）
 - `google_rotation` … Google 検索語を何回に分けて取るか（制限対策）
 - 更新頻度は `.github/workflows/update.yml` の `cron`（UTC）

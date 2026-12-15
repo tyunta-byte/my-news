@@ -1,6 +1,8 @@
 {
   "_説明": "ジャンル・情報源を変えるときはこのファイルだけ編集。feeds に RSS を足せば取得元が増えます。keywords に当たった記事がそのジャンルに分類されます（英字は単語単位で判定）。watch_queries に語を足すと、その話題を Google ニュースから毎回集めます（「出ない」と言われた話題はここへ）。aliases は検索の言い換え辞書（例: スタエン で検索すると STARTO も探す）。",
   "_説明_highlight": "highlight_journals: 論文に「注目誌」マークを付ける雑誌名。末尾 * は前方一致。",
+  "_説明_weather": "weather: ヘッダーの帯に出す天気の地点（Open-Meteo、APIキー不要）。name は表示名、lat/lon は緯度・経度。",
+  "weather": {"name": "東京", "lat": 35.69, "lon": 139.69},
   "retention_days": 30,
   "latest_hours": 48,
   "max_items_per_day": 12000,

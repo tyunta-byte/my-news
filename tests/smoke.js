@@ -25,6 +25,10 @@ const shots = process.argv[3];
       const t = p.locator(`#tabs [data-tab=${id}]`); if (await t.count()) { await t.click(); await p.waitForTimeout(150); }
     }
     await p.locator('#tabs [data-tab=all]').click();
+    // 今日の帯：日付と天気（今日の分）が出る
+    const td = await p.locator('#today').innerText();
+    console.log(`[${name}] today band:`, td.replace(/\s+/g, ' '));
+    if (!/\d+月\d+日（.）/.test(td) || !/℃/.test(td)) { errors++; console.log(`[${name}] NG: today band missing date/weather`); }
     // 急上昇：直近に報じる媒体が急に増えたニュースに印が出る
     const ups = await p.locator('main .badge.up').count();
     console.log(`[${name}] rising badges:`, ups);

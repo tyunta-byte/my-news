@@ -30,6 +30,11 @@ PAPER_HOSTS = ("nature.com", "sciencedirect", "pubs.acs", "biomedcentral", "bior
 def fake_fetch(url):
     if "07349750" in url:  # 取得元の状態の確認用：1つだけ失敗させる
         raise OSError("HTTP Error 503: テスト用の失敗")
+    if "open-meteo" in url:
+        t = NOW.astimezone(f.JST).date()
+        return json.dumps({"daily": {"time": [str(t), str(t + timedelta(days=1))], "weather_code": [1, 61],
+                                     "temperature_2m_max": [12.4, 9.8], "temperature_2m_min": [4.1, 5.2],
+                                     "precipitation_probability_max": [10, 80]}}).encode()
     if "hatenaapis" in url:
         urls = [urllib.parse.unquote(x[4:]) for x in url.split("?", 1)[1].split("&")]
         return json.dumps({u: (len(u) % 7) * 20 for u in urls}).encode()
