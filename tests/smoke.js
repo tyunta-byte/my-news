@@ -63,10 +63,16 @@ const shots = process.argv[3];
       localStorage.setItem('read', JSON.stringify([ls[0]])); localStorage.removeItem('pickView'); });
     await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
     await p.locator('#tabs [data-tab=picks]').click(); await p.waitForTimeout(150);
-    const pv = await p.locator('.pickview button').allTextContents(), dn1 = await p.locator('main .badge.done').count();
+    const pv = await p.locator('.pickview [data-pickview]').allTextContents(), dn1 = await p.locator('main .badge.done').count();
     await p.locator('[data-pickview=unread]').click(); await p.waitForTimeout(100);
     const un = await p.locator('main article').count(), und = await p.locator('main .badge.done').count();
     await p.locator('[data-pickview=all]').click(); await p.waitForTimeout(100);
+    // マイピックの書き出し：表示中のピックの見出しとリンクがコピーされる
+    await p.evaluate(() => { window.__copied = null; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied = t; } } }); } catch (e) {} });
+    await p.locator('[data-exportpicks]').click(); await p.waitForTimeout(150);
+    const cp = await p.evaluate(() => window.__copied || ''), ct = await p.locator('#toast').textContent();
+    console.log(`[${name}] export picks:`, JSON.stringify(cp.split('\n').slice(0, 3)), '|', ct);
+    if (!cp.startsWith('マイピック（2件') || (cp.match(/\n  http/g) || []).length !== 2 || !ct.includes('2件')) { errors++; console.log(`[${name}] NG: export picks`); }
     if (shots) await p.screenshot({ path: `${shots}/${name}-picks.png` });
     console.log(`[${name}] picks:`, pv.join(','), '| done badges', dn1, '| unread rows', un);
     if (pv.length !== 3 || dn1 !== 1 || un !== 1 || und !== 0) { errors++; console.log(`[${name}] NG: pick read filter`); }

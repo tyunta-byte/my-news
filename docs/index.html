@@ -169,6 +169,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .badge.tp { color:#c92a2a; border:1px solid #c92a2a; }
   .badge.done { color:var(--pick); border:1px solid var(--pick); }
   .pickview { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 10px; }
+  .pickview .exp { margin-left:auto; }
   .sortbar { display:flex; gap:6px; margin:0 0 10px; }
   .subf { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
   .en { border:1px solid var(--line); border-radius:3px; padding:0 4px; font-size:10px; }
@@ -558,13 +559,24 @@ async function shareLink(title, url) {
     try { await navigator.share({ title, url }); return; }
     catch (e) { if (e && e.name === "AbortError") return; }
   }
-  const text = `${title}\n${url}`;
-  try { await navigator.clipboard.writeText(text); toast("リンクをコピーしました"); return; } catch (e) {}
+  copyText(`${title}\n${url}`, "リンクをコピーしました");
+}
+// クリップボードにコピー（使えない環境では隠したテキスト欄経由）
+async function copyText(text, okMsg) {
+  try { await navigator.clipboard.writeText(text); toast(okMsg); return; } catch (e) {}
   try {
     const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
     document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove();
-    toast(ok ? "リンクをコピーしました" : "コピーできませんでした");
+    toast(ok ? okMsg : "コピーできませんでした");
   } catch (e) { toast("コピーできませんでした"); }
+}
+// マイピックの書き出し：表示中のピック（すべて／未読／読了の絞り込みに従う）を「・見出し（媒体）＋リンク」の形でコピー
+function exportPicks() {
+  const items = picks.filter(i => pickView === "all" || (pickView === "done") === read.has(i.l));
+  if (!items.length) return;
+  const head = `マイピック（${items.length}件・${new Date().toLocaleDateString("ja-JP")}）`;
+  copyText([head, "", ...items.map(i => `・${i.t}${i.s ? `（${i.s}）` : ""}\n  ${i.l}`)].join("\n"),
+    `${items.length}件の見出しとリンクをコピーしました`);
 }
 function rowHtml(i, words, extra) {
   return `<article class="row ${read.has(i.l) ? "read" : ""}">
@@ -812,7 +824,7 @@ function renderPicksTab() {
   const empty = !all.length ? "気になる記事の「＋ ピック」を押すとここに保存されます"
     : pickView === "unread" ? "未読のピックはありません 🎉" : "まだ読み終えたピックはありません";
   $("#main").innerHTML = `<p class="sec-title"><span>保存した記事</span><span>${all.length}件</span></p>
-    ${all.length ? `<div class="filters pickview">${b("all", "すべて", all.length)}${b("unread", "未読", nNew)}${b("done", "読了", nDone)}</div>` : ""}
+    ${all.length ? `<div class="filters pickview">${b("all", "すべて", all.length)}${b("unread", "未読", nNew)}${b("done", "読了", nDone)}${items.length ? `<button class="btn exp" data-exportpicks title="表示中のピックの見出しとリンクをまとめてコピー（メモやメールに貼れます）">📋 書き出し</button>` : ""}</div>` : ""}
     <div class="feed">${items.length ? items.map(i => rowHtml(i, [], read.has(i.l) ? done : "")).join("")
       : `<div class="empty">${empty}</div>`}</div>`;
 }
@@ -1027,6 +1039,7 @@ document.addEventListener("click", e => {
   const kd = e.target.closest("[data-kind]");
   const pv = e.target.closest("[data-pickview]");
   if (pv) { pickView = pv.dataset.pickview; store.set("pickView", pickView); render(); return; }
+  if (e.target.closest("[data-exportpicks]")) { exportPicks(); return; }
   if (kd) { kind = kd.dataset.kind; shown = 30; render(); return; }
   if (e.target.closest("[data-hot]")) { hotOnly = !hotOnly; shown = 30; render(); return; }
   const sv2 = e.target.closest("[data-sview]");
