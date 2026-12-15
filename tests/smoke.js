@@ -99,6 +99,25 @@ const shots = process.argv[3];
     console.log(`[${name}] spark bars:`, bars, '|', bars ? await p.locator('#spark .ax').textContent() : '');
     if (bars < 2) { errors++; console.log(`[${name}] NG: no daily chart`); }
     if (shots) await p.screenshot({ path: `${shots}/${name}-spark.png` });
+    // 媒体ごとに見る：切り替えると媒体の見出しごとにまとまり、媒体名（や「すべて見る」）でその媒体に絞り込む。一覧に戻す
+    await p.fill('#q', '発表 OR 雇用保険 OR 日経平均 OR 台風 OR 大谷翔平 OR 札幌'); await p.waitForTimeout(1200);
+    await p.selectOption('#sort', 'new'); await p.waitForTimeout(300);
+    await p.locator('[data-sview="src"]').click(); await p.waitForTimeout(300);
+    const grps = await p.locator('main .sgrp').count(), grpRows = await p.locator('main .sgrp .row').count();
+    console.log(`[${name}] by source: groups`, grps, 'rows', grpRows);
+    if (!grps || !grpRows) { errors++; console.log(`[${name}] NG: grouping by source showed nothing`); }
+    if (shots) await p.screenshot({ path: `${shots}/${name}-bysrc.png` });
+    const all = p.locator('main .sgrp [data-allsrc]').last();
+    if (await all.count()) { const s = await all.getAttribute('data-allsrc'); await all.click(); await p.waitForTimeout(300);
+      const v = await p.inputValue('#src'), srcs = await p.locator('main .row .srcname').allTextContents();
+      console.log(`[${name}] all of source:`, s, srcs.length);
+      if (shots) await p.screenshot({ path: `${shots}/${name}-allsrc.png` });
+      if (v !== s || srcs.some(t => t.trim() !== s)) { errors++; console.log(`[${name}] NG: "see all" did not filter by source`); }
+      await p.selectOption('#src', ''); await p.waitForTimeout(300); }
+    else { errors++; console.log(`[${name}] NG: no "see all" button`); }
+    await p.locator('[data-sview="list"]').click(); await p.waitForTimeout(300);
+    if (await p.locator('main .sgrp').count()) { errors++; console.log(`[${name}] NG: list view still grouped`); }
+    await p.selectOption('#sort', 'pop'); await p.waitForTimeout(300);
     await p.fill('#q', ''); await p.waitForTimeout(300);
     // 共有：共有シートがあれば呼ばれ、なければリンクをコピーしてお知らせが出る
     await p.evaluate(() => { window.__shared = null;

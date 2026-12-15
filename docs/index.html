@@ -80,6 +80,11 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .sbox .head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .sbox .head strong { font-size:16px; }
   .sbox .filters { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .sbox .vsw { display:inline-flex; gap:0; }
+  .sbox .vsw .btn { border-radius:0; } .sbox .vsw .btn:first-child { border-radius:6px 0 0 6px; } .sbox .vsw .btn:last-child { border-radius:0 6px 6px 0; margin-left:-1px; }
+  .sgrp { margin-bottom:12px; }
+  .sgrp .sec-title { margin-bottom:6px; } .sgrp .sname { background:none; border:0; padding:0; color:var(--text); font:inherit; font-size:14px; font-weight:700; cursor:pointer; text-align:left; }
+  .sgrp .allsrc { display:block; width:100%; padding:9px; border:0; border-top:1px solid var(--line); background:none; color:var(--accent); font-size:13px; cursor:pointer; }
   .sbox select { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font-size:13px; max-width:200px; }
   .btn { background:var(--bg); border:1px solid var(--line); border-radius:999px; padding:4px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
   .btn.on { background:var(--pick); border-color:var(--pick); color:#fff; }
@@ -342,6 +347,7 @@ const dayLoading = {};            // date -> Promise
 let tab = store.get("tab", "all"), shown = 30;
 let period = "all", srcFilter = "", sortBy = "pop", kind = "all", hotOnly = false, clusterView = null;
 let browseSort = store.get("browseSort", "pop");
+let searchView = store.get("searchView", "list");  // 検索結果の見せ方：list（一覧）／src（媒体ごと）
 const read = new Set(store.get("read", []));
 let picks = store.get("picks", []);
 let saved = store.get("savedSearches", []);
@@ -725,6 +731,9 @@ async function renderSearch(q) {
           <option value="new" ${sortBy === "new" ? "selected" : ""}>新しい順</option>
           <option value="old" ${sortBy === "old" ? "selected" : ""}>古い順</option>
         </select>
+        ${!srcFilter && items.length ? `<span class="vsw" role="group" aria-label="結果の見せ方">
+          <button class="btn ${searchView === "list" ? "on" : ""}" data-sview="list" aria-pressed="${searchView === "list"}">📋 一覧</button>
+          <button class="btn ${searchView === "src" ? "on" : ""}" data-sview="src" aria-pressed="${searchView === "src"}">🗞 媒体ごと</button></span>` : ""}
       </div>
       ${spark}
       ${loadingNote}
@@ -738,12 +747,27 @@ async function renderSearch(q) {
       ${items.length ? "ぴったり一致する記事は少なめです。" : "このサイトに集めた記事の中には、すべての語を含む記事がありませんでした。"}<br>
       ・ワードを減らす／言い換える（例：「週10時間」→「雇用保険」だけ）<br>
       ・最新の記事を直接探す → <a href="${gnews}" target="_blank" rel="noopener">Googleニュースで「${esc(q)}」を検索 ↗</a></div>` : ""}
-    ${items.length ? `<div class="feed">
+    ${items.length && !srcFilter && searchView === "src" ? srcGroupsHtml(items, pq.words) : items.length ? `<div class="feed">
       ${items.slice(0, shown).map(i => rowHtml(i, pq.words)).join("")}
       ${items.length > shown ? `<button class="more" data-more>もっと見る（残り${(items.length - shown).toLocaleString()}件）</button>` : ""}
     </div>` : ""}
     ${partial.length ? `<p class="sec-title partial"><span>一部のワードに一致した記事</span><span>${partial.length}件</span></p>
       <div class="feed">${partial.slice(0, 30).map(([i, n]) => rowHtml(i, pq.words, `<span class="score">${n}/${pq.groups.length}語一致</span>`)).join("")}</div>` : ""}`;
+}
+
+// 検索結果を媒体ごとにまとめる：件数の多い媒体から、各3件まで。「すべて見る」でその媒体に絞り込む
+function srcGroupsHtml(items, words) {
+  const by = new Map();
+  for (const i of items) { if (!by.has(i.s)) by.set(i.s, []); by.get(i.s).push(i); }
+  const groups = [...by].sort((a, b) => b[1].length - a[1].length);
+  const nG = Math.ceil(shown / 3);
+  return `<p class="hint" style="margin:0 0 8px">${groups.length}媒体が報じています（件数の多い順・各3件まで）</p>` +
+    groups.slice(0, nG).map(([s, list]) => `<section class="sgrp">
+      <p class="sec-title"><button class="sname" data-allsrc="${esc(s)}" title="${esc(s)}の記事だけを見る">🗞 ${esc(s)} ›</button><span>${list.length.toLocaleString()}件</span></p>
+      <div class="feed">${list.slice(0, 3).map(i => rowHtml(i, words)).join("")}
+        ${list.length > 3 ? `<button class="allsrc" data-allsrc="${esc(s)}">${esc(s)}の記事をすべて見る（${list.length.toLocaleString()}件）→</button>` : ""}</div>
+    </section>`).join("") +
+    (groups.length > nG ? `<div class="feed"><button class="more" data-more>もっと見る（残り${(groups.length - nG).toLocaleString()}媒体）</button></div>` : "");
 }
 
 function renderCluster() {
@@ -984,6 +1008,10 @@ document.addEventListener("click", e => {
   if (pv) { pickView = pv.dataset.pickview; store.set("pickView", pickView); render(); return; }
   if (kd) { kind = kd.dataset.kind; shown = 30; render(); return; }
   if (e.target.closest("[data-hot]")) { hotOnly = !hotOnly; shown = 30; render(); return; }
+  const sv2 = e.target.closest("[data-sview]");
+  if (sv2) { searchView = sv2.dataset.sview; store.set("searchView", searchView); shown = 30; render(); return; }
+  const as = e.target.closest("[data-allsrc]");
+  if (as) { srcFilter = as.dataset.allsrc; shown = 30; render(); $("#main").scrollIntoView({ block:"start" }); return; }
   if (e.target.closest("[data-more]")) { shown += 30; render(); return; }
   const a = e.target.closest("a[data-link]");
   if (e.target.closest("[data-closerel]")) { e.target.closest(".related").remove(); return; }
