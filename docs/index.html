@@ -188,6 +188,12 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#222; color:#fff; padding:10px 18px;
            border-radius:999px; font-size:14px; font-weight:700; z-index:100; opacity:0; pointer-events:none; transition:opacity .2s; }
   .toast.show { opacity:.95; }
+  .toast.act { pointer-events:auto; white-space:nowrap; display:flex; align-items:center; gap:12px; }
+  .toast button { background:none; border:0; color:#7fd4ff; font:inherit; font-weight:700; cursor:pointer; padding:0; white-space:nowrap; }
+  .allread { border:1px solid var(--line); background:var(--card); color:var(--sub); border-radius:999px; padding:3px 10px;
+             font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .allread:hover { color:var(--pick); border-color:var(--pick); }
+  .sec-title .cnt { display:flex; align-items:center; gap:8px; white-space:nowrap; }
   .more { display:block; width:100%; padding:12px; background:none; border:0; border-top:1px solid var(--line);
           color:var(--accent); font-weight:700; cursor:pointer; }
   .empty { padding:40px 20px; text-align:center; color:var(--sub); line-height:1.8; }
@@ -332,7 +338,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
 const $ = s => document.querySelector(s);
 const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const nz = s => String(s ?? "").normalize("NFKC").toLowerCase();
@@ -349,6 +355,8 @@ let period = "all", srcFilter = "", sortBy = "pop", kind = "all", hotOnly = fals
 let browseSort = store.get("browseSort", "pop");
 let searchView = store.get("searchView", "list");  // 検索結果の見せ方：list（一覧）／src（媒体ごと）
 const read = new Set(store.get("read", []));
+// 既読は新しい順に最大1万件まで覚える（「すべて既読」で一度に数千件増えても、前の既読が押し出されにくいように）
+const saveRead = () => store.set("read", [...read].slice(-10000));
 let picks = store.get("picks", []);
 let saved = store.get("savedSearches", []);
 let muted = store.get("muteWords", []);   // 見たくない語（含む記事を隠す）
@@ -526,11 +534,23 @@ function metaHtml(i, extra = "") {
     <span class="acts"><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
   </div>`;
 }
-function toast(msg) {
+function toast(msg, action) {
   let t = $("#toast");
   if (!t) { t = document.createElement("div"); t.id = "toast"; t.className = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
-  t.textContent = msg; t.classList.add("show");
-  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show"), 1800);
+  t.textContent = msg; t.classList.toggle("act", !!action);
+  if (action) { const b = document.createElement("button"); b.textContent = action.label;
+    b.onclick = () => { t.classList.remove("show", "act"); action.fn(); }; t.appendChild(b); }
+  t.classList.add("show");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show", "act"), action ? 6000 : 1800);
+}
+// このタブで表示中の記事（同じニュースのまとめに含まれる記事も）をまとめて既読にする。トーストから元に戻せる
+function markAllRead() {
+  const add = baseFilter(latest).map(i => i.l).filter(l => !read.has(l));
+  if (!add.length) return;
+  for (const l of add) read.add(l);
+  saveRead(); render();
+  toast(`${add.length.toLocaleString()}件を既読にしました`, { label:"元に戻す", fn: () => {
+    for (const l of add) read.delete(l); saveRead(); render(); } });
 }
 // 共有：スマホなどは共有シート、使えなければリンクをコピー
 async function shareLink(title, url) {
@@ -634,7 +654,8 @@ function renderBrowse() {
       <a class="t" href="${esc(top.l)}" target="_blank" rel="noopener" data-link="${esc(top.l)}">${thumb(top)}<div class="body" style="padding-bottom:0"><h2>${esc(top.t)}</h2></div></a>
       <div class="body" style="padding-top:0">${metaHtml(top)}</div>
     </article>
-    <p class="sec-title"><span>${browseSort === "pop" ? "注目のニュース" : "新着"}（${span}）</span><span>${items.length.toLocaleString()}件</span></p>
+    <p class="sec-title"><span>${browseSort === "pop" ? "注目のニュース" : "新着"}（${span}）</span><span class="cnt">${items.length.toLocaleString()}件${items.some(i => !read.has(i.l))
+      ? `<button class="allread" data-allread title="このタブで表示中の記事をまとめて既読にする">✓ すべて既読</button>` : ""}</span></p>
     <div class="feed">${rest.slice(0, shown).map(i => rowHtml(i, [])).join("")}
       ${rest.length > shown ? `<button class="more" data-more>もっと見る（残り${(rest.length - shown).toLocaleString()}件）</button>` : ""}</div>`;
 }
@@ -1013,9 +1034,10 @@ document.addEventListener("click", e => {
   const as = e.target.closest("[data-allsrc]");
   if (as) { srcFilter = as.dataset.allsrc; shown = 30; render(); $("#main").scrollIntoView({ block:"start" }); return; }
   if (e.target.closest("[data-more]")) { shown += 30; render(); return; }
+  if (e.target.closest("[data-allread]")) { markAllRead(); return; }
   const a = e.target.closest("a[data-link]");
   if (e.target.closest("[data-closerel]")) { e.target.closest(".related").remove(); return; }
-  if (a) { read.add(a.dataset.link); store.set("read", [...read].slice(-3000)); (a.closest("article") || a.closest("li"))?.classList.add("read");
+  if (a) { read.add(a.dataset.link); saveRead(); (a.closest("article") || a.closest("li"))?.classList.add("read");
     const art = a.closest("#main article");
     if (tab === "picks") { if (pickView !== "unread") setTimeout(render, 0); }
     else if (art) showRelated(art, a.dataset.link); }

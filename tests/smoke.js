@@ -72,6 +72,17 @@ const shots = process.argv[3];
     if (pv.length !== 3 || dn1 !== 1 || un !== 1 || und !== 0) { errors++; console.log(`[${name}] NG: pick read filter`); }
     await p.evaluate(() => { localStorage.removeItem('picks'); localStorage.removeItem('read'); });
     await p.locator('#tabs [data-tab=all]').click();
+    // すべて既読：タブの表示中の記事がまとめて既読になり、トーストの「元に戻す」で戻る
+    const ar0 = await p.locator('main article.read').count();
+    await p.locator('main [data-allread]').click(); await p.waitForTimeout(150);
+    const ar1 = await p.locator('main article').count(), ar2 = await p.locator('main article.read').count();
+    const tt = await p.locator('#toast').textContent();
+    if (shots) await p.screenshot({ path: `${shots}/${name}-allread.png` });
+    console.log(`[${name}] all read:`, `${ar2}/${ar1}`, '|', tt, '| button left', await p.locator('main [data-allread]').count());
+    if (!ar1 || ar1 !== ar2 || !/件を既読にしました/.test(tt) || await p.locator('main [data-allread]').count()) { errors++; console.log(`[${name}] NG: mark all read`); }
+    await p.locator('#toast button').click(); await p.waitForTimeout(150);
+    if (await p.locator('main article.read').count() !== ar0 || !await p.locator('main [data-allread]').count()) { errors++; console.log(`[${name}] NG: undo mark all read`); }
+    await p.evaluate(() => localStorage.removeItem('read'));
     // 検索ワードの候補：入力欄に触れると候補が出て、文字を打つと絞られ、選ぶとその語で検索する
     await p.evaluate(() => localStorage.setItem('savedSearches', JSON.stringify([{ q: '雇用保険 高齢者' }, { q: 'enzyme' }])));
     await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
