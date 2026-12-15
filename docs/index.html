@@ -162,6 +162,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .nohit a { color:var(--accent); font-weight:700; }
   .badge { font-size:11px; font-weight:700; border-radius:3px; padding:0 5px; flex:none; }
   .badge.paper { color:#0b7285; border:1px solid #0b7285; }
+  .badge.rt { color:var(--sub); border:1px solid currentColor; font-weight:600; }
   .badge.hot { color:#fff; background:#e8590c; }
   .badge.up { color:#fff; background:#e03131; }
   .badge.cov { color:#fff; background:#364fc7; border:0; cursor:pointer; font:inherit; font-size:11px; font-weight:700; }
@@ -527,7 +528,7 @@ function metaHtml(i, extra = "") {
   return `<div class="meta">
     ${g.name ? `<span class="label ${gcls(g.id)}">${esc(g.name.split("・")[0])}</span>` : ""}
     ${i.up ? '<span class="badge up" title="ここ数時間で報じる媒体が急に増えています">📈 急上昇</span>' : ""}
-    ${i.p ? '<span class="badge paper">📄 論文</span>' : ""}${i.hot ? '<span class="badge hot">★ 注目誌</span>' : ""}
+    ${i.p ? '<span class="badge paper">📄 論文</span>' : ""}${i.rt ? `<span class="badge rt" title="要旨を読む時間の目安">⏱ 要旨 約${i.rt}分</span>` : ""}${i.hot ? '<span class="badge hot">★ 注目誌</span>' : ""}
     ${i.n > 1 ? `<button class="badge cov" data-cluster="${esc(i.c)}" title="同じニュースを報じた記事を見る">📰 ${i.n}社が報道</button>` : ""}
     ${i.tp ? '<span class="badge tp">主要ニュース</span>' : ""}${i.hb >= 3 ? `<span class="badge hb">🔖 はてブ ${i.hb}</span>` : ""}${extra}
     <span class="srcname">${esc(i.s)}</span><span>${ago(i.d)}</span>

@@ -68,6 +68,15 @@ def iso(d):
     return d.astimezone(timezone.utc).isoformat(timespec="seconds")
 
 
+def read_minutes(text):
+    """要旨を読む時間の目安（分）。英語は1分200語、日本語は1分500字。短すぎる説明（要旨でないもの）は 0。"""
+    words = len(re.findall(r"[A-Za-z]+(?:[-'][A-Za-z]+)*", text))
+    cjk = len(re.findall(r"[\u3040-\u30ff\u3400-\u9fff]", text))
+    if words < 60 and cjk < 150:
+        return 0
+    return max(1, round(words / 200 + cjk / 500))
+
+
 def clean(s, n=None):
     s = re.sub(r"<[^>]+>", " ", html.unescape(s or ""))
     s = re.sub(r"\s+", " ", s).strip()
@@ -120,6 +129,9 @@ def parse_feed(raw, feed_name, lang, paper=False):
               "en": lang == "en", "x": summary, "g": []}
         if paper:
             it["p"] = True
+            rt = read_minutes(clean(raw_desc))
+            if rt:
+                it["rt"] = rt
         img = "" if google else find_image(el, raw_desc)
         if img:
             it["i"] = img

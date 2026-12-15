@@ -48,7 +48,9 @@ def fake_fetch(url):
     if any(x in url for x in PAPER_HOSTS):
         return (f"<rss><channel><item><title>Paper {h % 997}: enzyme cascade in E. coli</title>"
                 f"<link>https://doi.example/{h % 997}</link><pubDate>{format_datetime(NOW - timedelta(days=h % 10))}</pubDate>"
-                "<description>Abstract: metabolic engineering of a biosynthetic pathway.</description></item></channel></rss>").encode()
+                "<description>Abstract: metabolic engineering of a biosynthetic pathway."
+                + (" We report a tunable enzyme cascade that improves titer." * (h % 3 * 15)) +  # 長い要旨（読了時間の目安の確認用）
+                "</description></item></channel></rss>").encode()
     items = ""
     for k in range(5):
         t = TITLES[(h + k * 3) % len(TITLES)]

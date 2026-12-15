@@ -23,6 +23,7 @@ const shots = process.argv[3];
     if (await p.locator(`#tabs [data-tab=${bid}] .nb`).count()) { errors++; console.log(`[${name}] NG: badge remains after opening ${bid}`); }
     for (const id of ['all', 'ai', 'bio', 'life', 'ent', 'picks']) {
       const t = p.locator(`#tabs [data-tab=${id}]`); if (await t.count()) { await t.click(); await p.waitForTimeout(150); }
+      if (id === 'bio' && !(await p.locator('main .badge.rt').count())) { errors++; console.log(`[${name}] NG: no reading-time badge on papers`); }
     }
     await p.locator('#tabs [data-tab=all]').click();
     // 今日の帯：日付と天気（今日の分）が出る
