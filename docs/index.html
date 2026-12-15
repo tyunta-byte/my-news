@@ -176,6 +176,10 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .acts .sharebtn, .acts .pickbtn { margin-left:0; }
   .offline { display:none; background:#5c4f00; color:#fff; font-size:13px; text-align:center; padding:6px 12px; }
   .offline.show { display:block; }
+  .newpill { position:fixed; left:50%; top:56px; transform:translateX(-50%); z-index:20; background:var(--accent); color:#fff;
+             border:0; border-radius:999px; padding:9px 18px; font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap;
+             box-shadow:0 4px 14px rgba(0,0,0,.25); max-width:calc(100vw - 32px); overflow:hidden; text-overflow:ellipsis; }
+  .newpill[hidden] { display:none; }
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#222; color:#fff; padding:10px 18px;
            border-radius:999px; font-size:14px; font-weight:700; z-index:100; opacity:0; pointer-events:none; transition:opacity .2s; }
   .toast.show { opacity:.95; }
@@ -259,6 +263,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
 </head>
 <body>
 <div class="offline" id="offline" role="status">📴 オフライン：前回読み込んだニュースを表示中</div>
+<button class="newpill" id="newpill" type="button" hidden></button>
 <div class="today" id="today" hidden><div class="in" id="todayIn"></div></div>
 <div class="bar"><div class="in">
   <div class="logo" id="home">My<b>News</b></div>
@@ -367,10 +372,15 @@ function prep(items) {
   for (const i of items) { i._h = nz(i.t + " " + i.s + " " + (i.x || "")); i.g = i.g || []; }
   return items;
 }
+function useLatest(d) {
+  meta = d; latest = prep(d.items);
+  aliases = {};
+  for (const [k, v] of Object.entries(meta.aliases || {})) { aliases[nz(k)] = v.map(nz); aliasRaw[nz(k)] = v; }
+}
 async function loadLatest() {
   try {
-    const d = await (await fetch("latest.json?t=" + Date.now())).json();
-    meta = d; latest = prep(d.items);
+    useLatest(await (await fetch("latest.json?t=" + Date.now())).json());
+    return;
   } catch {  // 旧形式（data.json）
     const d = await (await fetch("data.json?t=" + Date.now())).json();
     const map = new Map();
@@ -381,8 +391,6 @@ async function loadLatest() {
     meta = { updated:d.updated, genres:d.genres.map(({ id, name, emoji }) => ({ id, name, emoji })) };
     latest = prep([...map.values()].sort((a, b) => b.d.localeCompare(a.d)));
   }
-  aliases = {};
-  for (const [k, v] of Object.entries(meta.aliases || {})) { aliases[nz(k)] = v.map(nz); aliasRaw[nz(k)] = v; }
 }
 async function loadIndex() {
   if (archiveIndex) return archiveIndex;
@@ -1054,6 +1062,48 @@ function renderToday() {
   $("#today").hidden = false;
 }
 setInterval(renderToday, 60000);
+
+// ---------- 新着のお知らせ ----------
+// ページを開いたままのとき、5分ごと（と画面に戻ったとき）に小さな archive/index.json だけで更新の有無を確かめ、
+// 更新があれば latest.json を取って新しい記事を数え、「🆕 新しいニュース N件」を出す。押すと読み込み直して先頭へ
+let pendingNew = null, lastCheck = Date.now();
+async function checkNew() {
+  if (!meta || document.hidden || !navigator.onLine) return;
+  lastCheck = Date.now();
+  try {
+    const ix = await (await fetch("archive/index.json?t=" + Date.now())).json();
+    const known = pendingNew ? pendingNew.updated : meta.updated;
+    if (!ix.updated || !known || ix.updated <= known) return;
+    const d = await (await fetch("latest.json?t=" + Date.now())).json();
+    if (!d.items || !d.updated || d.updated <= meta.updated) return;
+    pendingNew = d; showNewPill();
+  } catch {}
+}
+function newCount() {
+  if (!pendingNew) return 0;
+  const have = new Set(latest.map(i => i.l)), en = $("#en").checked;
+  return collapse(prep(pendingNew.items.filter(i => !have.has(i.l))).filter(i => (en || !i.en) && !isMuted(i) && !read.has(i.l))).length;
+}
+function showNewPill() {
+  const n = newCount(), b = $("#newpill");
+  if (!n) { b.hidden = true; return; }
+  b.textContent = `🆕 新しいニュース ${n > 99 ? "99+" : n}件 ・ 押して表示`;
+  b.setAttribute("aria-label", `新しいニュースが${n}件あります。押すと読み込みます`);
+  b.hidden = false; placePill();
+}
+// タブ（画面上に貼りつく）のすぐ下に出す。ページ先頭では見出しや検索欄に重ならない
+const placePill = () => { const b = $("#newpill"); if (!b.hidden) b.style.top = Math.max(8, $(".tabs").getBoundingClientRect().bottom + 8) + "px"; };
+addEventListener("scroll", placePill, { passive: true }); addEventListener("resize", placePill);
+$("#newpill").addEventListener("click", () => {
+  if (!pendingNew) return;
+  useLatest(pendingNew); pendingNew = null; $("#newpill").hidden = true;
+  archiveIndex = null; for (const k of Object.keys(dayCache)) delete dayCache[k];
+  for (const k of Object.keys(dayLoading)) delete dayLoading[k];
+  shown = 30; render(); renderSide(); renderToday(); loadIndex().then(renderSide);
+  scrollTo({ top: 0, behavior: "smooth" });
+});
+setInterval(checkNew, 5 * 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastCheck > 2 * 60000) checkNew(); });
 
 // ---------- 起動 ----------
 (async () => {

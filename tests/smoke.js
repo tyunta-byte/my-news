@@ -29,6 +29,21 @@ const shots = process.argv[3];
     const td = await p.locator('#today').innerText();
     console.log(`[${name}] today band:`, td.replace(/\s+/g, ' '));
     if (!/\d+月\d+日（.）/.test(td) || !/℃/.test(td)) { errors++; console.log(`[${name}] NG: today band missing date/weather`); }
+    // 新着のお知らせ：開いたまま公開データが更新されたら「🆕 新しいニュース N件」が出て、押すと読み込み直す
+    const fresh = '2099-01-01T00:00:00+00:00', nt = '新着テスト：開いたままでも新しい記事が届く';
+    await c.route('**/archive/index.json*', async r => { const res = await r.fetch(); const j = await res.json(); j.updated = fresh; await r.fulfill({ response: res, json: j }); });
+    await c.route('**/latest.json*', async r => { const res = await r.fetch(); const j = await res.json(); j.updated = fresh;
+      j.items.unshift({ t: nt, l: 'https://example.com/fresh-test', s: 'テスト新聞', d: new Date().toISOString(), g: ['ai'] }); await r.fulfill({ response: res, json: j }); });
+    await p.evaluate(() => checkNew()); await p.waitForTimeout(300);
+    const pill = await p.locator('#newpill').isVisible() ? await p.locator('#newpill').textContent() : '';
+    console.log(`[${name}] new pill:`, pill);
+    if (!/新しいニュース 1件/.test(pill)) { errors++; console.log(`[${name}] NG: new pill not shown`); }
+    if (shots) await p.screenshot({ path: `${shots}/${name}-newpill.png` });
+    if (pill) { await p.locator('#newpill').click(); await p.waitForTimeout(300);
+      const got = await p.locator('main').innerText();
+      if (!got.includes(nt) || await p.locator('#newpill').isVisible()) { errors++; console.log(`[${name}] NG: new items not loaded after pill click`); } }
+    await c.unroute('**/archive/index.json*'); await c.unroute('**/latest.json*');
+    await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
     // 急上昇：直近に報じる媒体が急に増えたニュースに印が出る
     const ups = await p.locator('main .badge.up').count();
     console.log(`[${name}] rising badges:`, ups);
