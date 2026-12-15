@@ -155,6 +155,8 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .badge.cov { color:#fff; background:#364fc7; border:0; cursor:pointer; font:inherit; font-size:11px; font-weight:700; }
   .badge.hb { color:#00a4de; border:1px solid #00a4de; }
   .badge.tp { color:#c92a2a; border:1px solid #c92a2a; }
+  .badge.done { color:var(--pick); border:1px solid var(--pick); }
+  .pickview { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 10px; }
   .sortbar { display:flex; gap:6px; margin:0 0 10px; }
   .subf { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
   .en { border:1px solid var(--line); border-radius:3px; padding:0 4px; font-size:10px; }
@@ -737,11 +739,21 @@ function renderCluster() {
     <div class="feed">${pool.map(i => rowHtml(i, [])).join("") || '<div class="empty">記事が見つかりませんでした</div>'}</div>`;
 }
 
+// マイピック：開いた（読了）ピックに印をつけ、「すべて／未読／読了」で絞り込む（ブラウザに保存）
+let pickView = store.get("pickView", "all");
 function renderPicksTab() {
-  const items = picks.map(p => ({ ...p, g:p.g || [], _h:"" }));
-  $("#main").innerHTML = `<p class="sec-title"><span>保存した記事</span><span>${items.length}件</span></p>
-    <div class="feed">${items.length ? items.map(i => rowHtml(i, [])).join("")
-      : `<div class="empty">気になる記事の「＋ ピック」を押すとここに保存されます</div>`}</div>`;
+  const all = picks.map(p => ({ ...p, g:p.g || [], _h:"" }));
+  const nDone = all.filter(i => read.has(i.l)).length, nNew = all.length - nDone;
+  if (!["all", "unread", "done"].includes(pickView)) pickView = "all";
+  const items = all.filter(i => pickView === "all" || (pickView === "done") === read.has(i.l));
+  const b = (k, l, n) => `<button class="btn ${pickView === k ? "on" : ""}" data-pickview="${k}" aria-pressed="${pickView === k}">${l} ${n}</button>`;
+  const done = '<span class="badge done" title="開いたことのある記事">✓ 読了</span>';
+  const empty = !all.length ? "気になる記事の「＋ ピック」を押すとここに保存されます"
+    : pickView === "unread" ? "未読のピックはありません 🎉" : "まだ読み終えたピックはありません";
+  $("#main").innerHTML = `<p class="sec-title"><span>保存した記事</span><span>${all.length}件</span></p>
+    ${all.length ? `<div class="filters pickview">${b("all", "すべて", all.length)}${b("unread", "未読", nNew)}${b("done", "読了", nDone)}</div>` : ""}
+    <div class="feed">${items.length ? items.map(i => rowHtml(i, [], read.has(i.l) ? done : "")).join("")
+      : `<div class="empty">${empty}</div>`}</div>`;
 }
 
 // 見出しから語を取り出す（話題のキーワード・関連する記事で使う）
@@ -810,7 +822,7 @@ function renderSide() {
 
   $("#pickCount").textContent = picks.length ? `${picks.length}件` : "";
   $("#picks").innerHTML = picks.length
-    ? picks.slice(0, 6).map(p => `<li><a href="${esc(p.l)}" target="_blank" rel="noopener">${esc(p.t)}</a></li>`).join("")
+    ? picks.slice(0, 6).map(p => `<li class="${read.has(p.l) ? "read" : ""}"><a href="${esc(p.l)}" target="_blank" rel="noopener" data-link="${esc(p.l)}">${esc(p.t)}</a></li>`).join("")
     : '<li class="small">まだありません</li>';
 
   const up = new Date(meta.updated).toLocaleString("ja-JP", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" });
@@ -952,13 +964,17 @@ document.addEventListener("click", e => {
   const bs = e.target.closest("[data-bsort]");
   if (bs) { browseSort = bs.dataset.bsort; store.set("browseSort", browseSort); shown = 30; render(); return; }
   const kd = e.target.closest("[data-kind]");
+  const pv = e.target.closest("[data-pickview]");
+  if (pv) { pickView = pv.dataset.pickview; store.set("pickView", pickView); render(); return; }
   if (kd) { kind = kd.dataset.kind; shown = 30; render(); return; }
   if (e.target.closest("[data-hot]")) { hotOnly = !hotOnly; shown = 30; render(); return; }
   if (e.target.closest("[data-more]")) { shown += 30; render(); return; }
   const a = e.target.closest("a[data-link]");
   if (e.target.closest("[data-closerel]")) { e.target.closest(".related").remove(); return; }
   if (a) { read.add(a.dataset.link); store.set("read", [...read].slice(-3000)); (a.closest("article") || a.closest("li"))?.classList.add("read");
-    const art = a.closest("#main article"); if (art) showRelated(art, a.dataset.link); }
+    const art = a.closest("#main article");
+    if (tab === "picks") { if (pickView !== "unread") setTimeout(render, 0); }
+    else if (art) showRelated(art, a.dataset.link); }
 });
 
 // ---------- キーボード操作 ----------

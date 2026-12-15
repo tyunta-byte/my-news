@@ -38,6 +38,21 @@ const shots = process.argv[3];
       const top = await p.locator('#digestBox').evaluate(e => e.getBoundingClientRect().top);
       if (top < 0 || top > 300) { errors++; console.log(`[${name}] NG: digest button did not scroll (${top})`); } }
     if (shots) { await p.locator('#digestBox').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${name}-digest.png` }); await p.evaluate(() => scrollTo(0, 0)); }
+    // マイピックの読了印：開いたピックに「✓ 読了」、未読／読了で絞り込める
+    await p.evaluate(() => { const ls = [...document.querySelectorAll('main a[data-link]')].map(a => a.dataset.link).filter((v, i, a) => a.indexOf(v) === i).slice(0, 2);
+      localStorage.setItem('picks', JSON.stringify(ls.map(l => ({ t: 'テスト記事 ' + l.slice(-6), l, s: 'テスト', d: new Date().toISOString(), g: [] }))));
+      localStorage.setItem('read', JSON.stringify([ls[0]])); localStorage.removeItem('pickView'); });
+    await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
+    await p.locator('#tabs [data-tab=picks]').click(); await p.waitForTimeout(150);
+    const pv = await p.locator('.pickview button').allTextContents(), dn1 = await p.locator('main .badge.done').count();
+    await p.locator('[data-pickview=unread]').click(); await p.waitForTimeout(100);
+    const un = await p.locator('main article').count(), und = await p.locator('main .badge.done').count();
+    await p.locator('[data-pickview=all]').click(); await p.waitForTimeout(100);
+    if (shots) await p.screenshot({ path: `${shots}/${name}-picks.png` });
+    console.log(`[${name}] picks:`, pv.join(','), '| done badges', dn1, '| unread rows', un);
+    if (pv.length !== 3 || dn1 !== 1 || un !== 1 || und !== 0) { errors++; console.log(`[${name}] NG: pick read filter`); }
+    await p.evaluate(() => { localStorage.removeItem('picks'); localStorage.removeItem('read'); });
+    await p.locator('#tabs [data-tab=all]').click();
     // 検索ワードの候補：入力欄に触れると候補が出て、文字を打つと絞られ、選ぶとその語で検索する
     await p.evaluate(() => localStorage.setItem('savedSearches', JSON.stringify([{ q: '雇用保険 高齢者' }, { q: 'enzyme' }])));
     await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
