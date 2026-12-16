@@ -147,6 +147,27 @@ const shots = process.argv[3];
     console.log(`[${name}] share:`, JSON.stringify(shared).slice(0, 80), '|', toastTxt);
     if (!shared || !/http/.test(shared.url || shared.text)) { errors++; console.log(`[${name}] NG: share did nothing`); }
     if (shots && toastTxt) await p.screenshot({ path: `${shots}/${name}-share.png` });
+    // 記事の ⋯ メニュー：語で検索の候補と媒体ミュートが出る。ミュートすると消え、「元に戻す」で戻る
+    await p.waitForTimeout(2000);  // 共有のお知らせが消えるのを待つ
+    const mb = p.locator('main .row [data-imenu]').first(); await mb.scrollIntoViewIfNeeded();
+    const msrc = await p.locator('main .row').first().locator('.thumb .src').textContent();
+    await mb.click(); await p.waitForTimeout(200);
+    const mitems = await p.locator('#imenu:not([hidden]) button').allTextContents();
+    console.log(`[${name}] item menu:`, mitems.join(' / '));
+    if (shots) await p.screenshot({ path: `${shots}/${name}-imenu.png` });
+    if (!mitems.some(t => t.includes(msrc))) { errors++; console.log(`[${name}] NG: item menu has no mute`); }
+    const mbox = await p.locator('#imenu').boundingBox(), vw = p.viewportSize().width;
+    if (!mbox || mbox.x < 0 || mbox.x + mbox.width > vw) { errors++; console.log(`[${name}] NG: item menu off screen`); }
+    await p.locator('#imenu [data-imutesrc]').click(); await p.waitForTimeout(300);
+    const mleft = (await p.locator('main .row .thumb .src').allTextContents()).filter(t => t === msrc).length;
+    if (mleft) { errors++; console.log(`[${name}] NG: muted source still shown`); }
+    await p.locator('#toast button').click(); await p.waitForTimeout(300);
+    if (await p.evaluate(() => JSON.parse(localStorage.getItem('muteSources') || '[]').length)) { errors++; console.log(`[${name}] NG: item menu undo failed`); }
+    if (mitems.length > 1) { await mb.click(); await p.waitForTimeout(200);
+      const w = await p.locator('#imenu [data-q]').first().textContent(); await p.locator('#imenu [data-q]').first().click(); await p.waitForTimeout(1200);
+      const qv = await p.inputValue('#q'); console.log(`[${name}] item menu search:`, qv);
+      if (!qv || !w.includes(qv)) { errors++; console.log(`[${name}] NG: item menu search failed`); }
+      await p.fill('#q', ''); await p.waitForTimeout(400); }
     // ミュートワード：登録するとその語の記事が検索結果から消え、解除すると戻る
     if (name === 'mobile') await p.locator('#quick [data-gomute]').click();  // スマホはタブ下のボタンから入力欄へ
     await p.fill('#muteIn', '雇用保険'); await p.press('#muteIn', 'Enter'); await p.waitForTimeout(200);
