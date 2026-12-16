@@ -269,6 +269,10 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   aside .box.folded > .sec-title { margin-bottom:0; }
   .rank li .ds { display:block; font-size:11px; color:var(--sub); margin-top:2px; }
   .rank li.read a { color:var(--read); }
+  .hist li::before { content:none; }
+  .hist li > div { min-width:0; }
+  .histacts { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .histacts .btn { font-size:12px; }
   .opts label { display:flex; align-items:center; gap:8px; font-size:13px; padding:4px 0; cursor:pointer; }
   .fsz { display:flex; align-items:center; gap:6px; font-size:13px; padding:4px 0; }
   .fsz .btn.on { background:var(--text); border-color:var(--text); color:var(--card); }
@@ -328,6 +332,11 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     <div class="box" data-fold="picks">
       <p class="sec-title"><span>マイピック</span><span id="pickCount"></span></p>
       <ol class="rank" id="picks"></ol>
+    </div>
+    <div class="box" id="histBox" data-fold="hist">
+      <p class="sec-title"><span>🕘 最近開いた記事</span><span id="histCount"></span></p>
+      <ol class="rank hist" id="hist"></ol>
+      <div class="histacts" id="histActs"></div>
     </div>
     <div class="box mute" id="muteBox" data-fold="mute">
       <p class="sec-title"><span>🔇 ミュート（語・媒体）</span><span id="muteCount"></span></p>
@@ -401,6 +410,32 @@ const read = new Set(store.get("read", []));
 // 既読は新しい順に最大1万件まで覚える（「すべて既読」で一度に数千件増えても、前の既読が押し出されにくいように）
 const saveRead = () => store.set("read", [...read].slice(-10000));
 let picks = store.get("picks", []);
+// 最近開いた記事（新しい順に最大50件。{t:見出し, l:リンク, s:媒体, at:開いた時刻}）
+let hist = store.get("history", []); if (!Array.isArray(hist)) hist = [];
+let histAll = false;  // 履歴の欄で50件すべてを見せるか（最初は8件）
+function addHist(l) {
+  const i = searchPool(archiveIndex || []).find(v => v.l === l) || picks.find(v => v.l === l) || hist.find(v => v.l === l);
+  if (!i) return;
+  hist = [{ t:i.t, l:i.l, s:i.s, at:new Date().toISOString() }, ...hist.filter(v => v.l !== l)].slice(0, 50);
+  store.set("history", hist); renderHist();
+}
+function ago(iso) {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+  if (m < 1) return "たった今"; if (m < 60) return `${m}分前`;
+  const h = Math.round(m / 60); if (h < 24) return `${h}時間前`;
+  return new Date(iso).toLocaleDateString("ja-JP", { month:"numeric", day:"numeric" });
+}
+function renderHist() {
+  $("#histCount").textContent = hist.length ? `${hist.length}件` : "";
+  const list = histAll ? hist : hist.slice(0, 8);
+  $("#hist").innerHTML = list.length
+    ? list.map(h => `<li><div><a href="${esc(h.l)}" target="_blank" rel="noopener" data-link="${esc(h.l)}">${esc(h.t)}</a>` +
+        `<span class="ds">${esc(h.s)}・${ago(h.at)}</span></div></li>`).join("")
+    : '<li class="small">記事を開くと、ここに新しい順で残ります（直近50件・このブラウザだけに保存）</li>';
+  $("#histActs").innerHTML = hist.length ? (hist.length > 8
+      ? `<button class="btn" data-histall>${histAll ? "閉じる" : `すべて見る（${hist.length}件）`}</button>` : "") +
+      `<button class="btn" data-histclear>🗑 履歴を消す</button>` : "";
+}
 let saved = store.get("savedSearches", []);
 let muted = store.get("muteWords", []);   // 見たくない語（含む記事を隠す）
 let mutedSrc = store.get("muteSources", []);  // 見たくない媒体（その媒体の記事を隠す）
@@ -656,6 +691,7 @@ function renderQuick(browse) {
     `<button data-godigest>${ds.icon} ${ds.name}のまとめ</button>` +
     `<button class="${en ? "on" : ""}" data-toggle="en" aria-pressed="${en}">英語も表示</button>` +
     `<button class="${hide ? "on" : ""}" data-toggle="hideRead" aria-pressed="${hide}">既読を隠す</button>` +
+    (hist.length ? `<button data-gohist>🕘 履歴</button>` : "") +
     `<button class="${muteN() ? "on" : ""}" data-gomute>🔇 ミュート${muteN() ? `（${muteN()}）` : ""}</button>` +
     `<button data-fsnext aria-label="文字サイズを切り替え（いま${FS[fontSize]}）">Aa 文字${FS[fontSize]}</button>` +
     `<button data-thnext aria-label="配色を切り替え（いま${THEMES[theme]}）">${THEME_ICON[theme]} ${THEMES[theme]}</button>`;
@@ -939,6 +975,7 @@ function renderSide() {
   $("#muteNote").textContent = muteN() ? `直近の記事のうち ${hidden.toLocaleString()}件を非表示中（マイピックには表示されます）`
     : "登録した語を含む記事や、選んだ媒体の記事は、一覧や検索結果に表示しません";
 
+  renderHist();
   $("#pickCount").textContent = picks.length ? `${picks.length}件` : "";
   $("#picks").innerHTML = picks.length
     ? picks.slice(0, 6).map(p => `<li class="${read.has(p.l) ? "read" : ""}"><a href="${esc(p.l)}" target="_blank" rel="noopener" data-link="${esc(p.l)}">${esc(p.t)}</a></li>`).join("")
@@ -1110,7 +1147,11 @@ document.addEventListener("click", e => {
   if (e.target.closest("[data-allread]")) { markAllRead(); return; }
   const a = e.target.closest("a[data-link]");
   if (e.target.closest("[data-closerel]")) { e.target.closest(".related").remove(); return; }
-  if (a) { read.add(a.dataset.link); saveRead(); (a.closest("article") || a.closest("li"))?.classList.add("read");
+  if (e.target.closest("[data-histall]")) { histAll = !histAll; renderHist(); return; }
+  if (e.target.closest("[data-histclear]")) { const old = hist; hist = []; histAll = false; store.set("history", hist); renderHist(); render();
+    toast("履歴を消しました", { label:"元に戻す", fn: () => { hist = old; store.set("history", hist); renderHist(); render(); } }); return; }
+  if (e.target.closest("[data-gohist]")) { setFold($("#histBox"), false); $("#histBox").scrollIntoView({ behavior:"smooth", block:"start" }); return; }
+  if (a) { addHist(a.dataset.link); read.add(a.dataset.link); saveRead(); (a.closest("article") || a.closest("li"))?.classList.add("read");
     if (isPicked(a.dataset.link)) renderTabs();
     const art = a.closest("#main article");
     if (tab === "picks") { if (pickView !== "unread") setTimeout(render, 0); }

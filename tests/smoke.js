@@ -293,6 +293,21 @@ const shots = process.argv[3];
     await p.locator('#main [data-closerel]').click().catch(() => {});
     if (await p.locator('#main .related').count()) { errors++; console.log(`[${name}] NG: related box did not close`); }
     await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
+    // 最近開いた記事：開いた記事が新しい順に残り、「履歴を消す」→「元に戻す」で戻る
+    const hs = await p.evaluate(() => JSON.parse(localStorage.getItem('history') || '[]'));
+    const hn = await p.locator('#hist li a').count(), h1 = await p.locator('#hist li a').first().getAttribute('data-link').catch(() => null);
+    console.log(`[${name}] history:`, hs.length, '件 / shown', hn);
+    if (!hs.length || !hn || hn > 8 || h1 !== hs[0].l || !hs[0].t || !hs[0].s) { errors++; console.log(`[${name}] NG: history not recorded`); }
+    if (name === 'mobile') { await p.locator('#quick [data-gohist]').click(); await p.waitForTimeout(600);
+      const top = await p.locator('#histBox').evaluate(e => e.getBoundingClientRect().top);
+      if (top < 0 || top > 300) { errors++; console.log(`[${name}] NG: history button did not scroll (${top})`); } }
+    else await p.locator('#histBox').scrollIntoViewIfNeeded();
+    if (shots) await p.screenshot({ path: `${shots}/${name}-history.png` });
+    await p.locator('[data-histclear]').click(); await p.waitForTimeout(150);
+    if (await p.locator('#hist li a').count()) { errors++; console.log(`[${name}] NG: history not cleared`); }
+    await p.locator('#toast button').click(); await p.waitForTimeout(150);
+    if (await p.locator('#hist li a').count() !== hn) { errors++; console.log(`[${name}] NG: history undo failed`); }
+    await p.evaluate(() => scrollTo(0, 0));
     // 無限スクロール：一覧の下まで行くと「もっと見る」を押さなくても続きが出る（150件まで）
     await p.locator('#tabs [data-tab=all]').click(); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(200);
     const r0 = await p.locator('main .feed .row').count();
