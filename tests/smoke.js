@@ -175,7 +175,13 @@ const shots = process.argv[3];
     else { errors++; console.log(`[${name}] NG: no "see all" button`); }
     await p.locator('[data-sview="list"]').click(); await p.waitForTimeout(300);
     if (await p.locator('main .sgrp').count()) { errors++; console.log(`[${name}] NG: list view still grouped`); }
+    // 日付の区切り：新しい順の一覧には「今日」などの見出しが入り、注目度順には入らない
+    const seps = await p.locator('main .daysep').allTextContents();
+    console.log(`[${name}] day separators:`, seps.slice(0, 4).join(' / '));
+    if (!seps.length) { errors++; console.log(`[${name}] NG: no day separators in newest-first list`); }
+    if (shots) await p.screenshot({ path: `${shots}/${name}-daysep.png` });
     await p.selectOption('#sort', 'pop'); await p.waitForTimeout(300);
+    if (await p.locator('main .daysep').count()) { errors++; console.log(`[${name}] NG: day separators in popularity order`); }
     await p.fill('#q', ''); await p.waitForTimeout(300);
     // 共有：共有シートがあれば呼ばれ、なければリンクをコピーしてお知らせが出る
     await p.evaluate(() => { window.__shared = null;

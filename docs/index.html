@@ -231,6 +231,9 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
              font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
   .allread:hover { color:var(--pick); border-color:var(--pick); }
   .sec-title .cnt { display:flex; align-items:center; gap:8px; white-space:nowrap; }
+  .daysep { padding:6px 16px; background:var(--bg); border-bottom:1px solid var(--line);
+            font-size:12px; font-weight:700; color:var(--sub); }
+  .daysep:first-child { border-radius:8px 8px 0 0; }
   .more { display:block; width:100%; padding:12px; background:none; border:0; border-top:1px solid var(--line);
           color:var(--accent); font-weight:700; cursor:pointer; }
   .empty { padding:40px 20px; text-align:center; color:var(--sub); line-height:1.8; }
@@ -694,6 +697,19 @@ function exportPicks() {
   copyText([head, "", ...items.map(i => `・${i.t}${i.s ? `（${i.s}）` : ""}\n  ${i.l}`)].join("\n"),
     `${items.length}件の見出しとリンクをコピーしました`);
 }
+// 新着・古い順の一覧に「今日」「昨日」「12月14日（月）」の日付の区切り（日本時間）
+function dayLabel(k) {
+  const today = jstDay(Date.now()), yest = jstDay(Date.now() - 864e5);
+  if (k === today) return "今日";
+  if (k === yest) return "昨日";
+  const d = new Date(k + "T00:00:00Z");
+  return `${d.getUTCMonth() + 1}月${d.getUTCDate()}日（${"日月火水木金土"[d.getUTCDay()]}）`;
+}
+function rowsWithDays(items, words) {
+  let prev = "";
+  return items.map(i => { const k = jstDay(i.d), sep = k !== prev ? `<div class="daysep">${dayLabel(k)}</div>` : "";
+    prev = k; return sep + rowHtml(i, words); }).join("");
+}
 function rowHtml(i, words, extra) {
   return `<article class="row ${read.has(i.l) ? "read" : ""}">
     <div class="txt">
@@ -796,7 +812,7 @@ function renderBrowse() {
     </article>
     <p class="sec-title"><span>${browseSort === "pop" ? "注目のニュース" : "新着"}（${span}）</span><span class="cnt">${items.length.toLocaleString()}件${items.some(i => !read.has(i.l))
       ? `<button class="allread" data-allread title="このタブで表示中の記事をまとめて既読にする">✓ すべて既読</button>` : ""}</span></p>
-    <div class="feed">${rest.slice(0, shown).map(i => rowHtml(i, [])).join("")}
+    <div class="feed">${browseSort === "new" ? rowsWithDays(rest.slice(0, shown), []) : rest.slice(0, shown).map(i => rowHtml(i, [])).join("")}
       ${rest.length > shown ? `<button class="more" data-more>もっと見る（残り${(rest.length - shown).toLocaleString()}件）</button>` : ""}</div>`;
 }
 
@@ -910,7 +926,7 @@ async function renderSearch(q) {
       ・ワードを減らす／言い換える（例：「週10時間」→「雇用保険」だけ）<br>
       ・最新の記事を直接探す → <a href="${gnews}" target="_blank" rel="noopener">Googleニュースで「${esc(q)}」を検索 ↗</a></div>` : ""}
     ${items.length && !srcFilter && searchView === "src" ? srcGroupsHtml(items, pq.words) : items.length ? `<div class="feed">
-      ${items.slice(0, shown).map(i => rowHtml(i, pq.words)).join("")}
+      ${sortBy === "pop" ? items.slice(0, shown).map(i => rowHtml(i, pq.words)).join("") : rowsWithDays(items.slice(0, shown), pq.words)}
       ${items.length > shown ? `<button class="more" data-more>もっと見る（残り${(items.length - shown).toLocaleString()}件）</button>` : ""}
     </div>` : ""}
     ${partial.length ? `<p class="sec-title partial"><span>一部のワードに一致した記事</span><span>${partial.length}件</span></p>
