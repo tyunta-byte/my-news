@@ -57,6 +57,15 @@ const shots = process.argv[3];
     if (name === 'mobile') { await p.locator('#quick [data-godigest]').click(); await p.waitForTimeout(600);
       const top = await p.locator('#digestBox').evaluate(e => e.getBoundingClientRect().top);
       if (top < 0 || top > 300) { errors++; console.log(`[${name}] NG: digest button did not scroll (${top})`); } }
+    // サイドバーの欄の折りたたみ：見出しを押すと閉じて保存され、▾ を押すと開く
+    { const kwBox = p.locator('aside .box[data-fold="kw"]');
+      await kwBox.locator('.sec-title').click(); await p.waitForTimeout(100);
+      if (await p.locator('#kw').isVisible() || !(await kwBox.evaluate(e => e.classList.contains('folded')))) { errors++; console.log(`[${name}] NG: fold did not hide keywords`); }
+      if (shots) { await kwBox.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${name}-fold.png` }); }
+      const st = await p.evaluate(() => localStorage.getItem('folded'));
+      if (!st || !st.includes('kw')) { errors++; console.log(`[${name}] NG: fold not saved (${st})`); }
+      await kwBox.locator('.fold-btn').click(); await p.waitForTimeout(100);
+      if (await kwBox.evaluate(e => e.classList.contains('folded') || getComputedStyle(e.querySelector('#kw')).display === 'none')) { errors++; console.log(`[${name}] NG: unfold did not show keywords`); } }
     if (shots) { await p.locator('#digestBox').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${name}-digest.png` }); await p.evaluate(() => scrollTo(0, 0)); }
     // マイピックの読了印：開いたピックに「✓ 読了」、未読／読了で絞り込める
     await p.evaluate(() => { const ls = [...document.querySelectorAll('main a[data-link]')].map(a => a.dataset.link).filter((v, i, a) => a.indexOf(v) === i).slice(0, 2);
