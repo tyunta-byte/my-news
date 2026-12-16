@@ -70,6 +70,28 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .tabs .nb { display:inline-block; min-width:18px; margin-left:4px; padding:0 5px; border-radius:999px; background:var(--pick);
               color:#fff; font-size:10px; line-height:16px; font-weight:700; text-align:center; vertical-align:2px; }
   .tabs .nb.pk { background:none; color:var(--pick); box-shadow:inset 0 0 0 1.5px var(--pick); }
+  .tabs .in:has(.tabcfg) { padding-right:0; }
+  .tabs .tabcfg { margin-left:auto; position:sticky; right:0; padding-left:12px; padding-right:12px; font-size:15px;
+                  background:var(--card); box-shadow:-8px 0 8px -4px var(--card); }
+  .tabs .tabcfg[aria-expanded="true"] { color:var(--accent); }
+  /* タブの並び替え・表示切り替え */
+  .tabed { position:fixed; z-index:60; width:280px; max-width:calc(100vw - 24px); max-height:calc(100vh - 80px); overflow-y:auto;
+           background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:10px;
+           box-shadow:0 8px 24px rgba(0,0,0,.22); padding:10px 0 8px; }
+  .tabed[hidden] { display:none; }
+  .tabed .th { display:flex; align-items:center; justify-content:space-between; padding:0 12px 6px 14px; font-size:13px; font-weight:700; }
+  .tabed .th button { background:none; border:0; color:var(--sub); font-size:16px; cursor:pointer; padding:2px 6px; }
+  .tabed .tn { font-size:11px; color:var(--sub); padding:0 14px 6px; margin:0; }
+  .tabed ul { list-style:none; margin:0; padding:0; }
+  .tabed li { display:flex; align-items:center; gap:6px; padding:5px 10px 5px 14px; border-top:1px solid var(--line); font-size:14px; }
+  .tabed li.off label { color:var(--sub); text-decoration:line-through; }
+  .tabed li.fix { color:var(--sub); font-size:13px; }
+  .tabed label { flex:1; display:flex; align-items:center; gap:8px; cursor:pointer; min-width:0; }
+  .tabed .mv { flex:none; width:32px; height:30px; background:var(--bg); border:1px solid var(--line); border-radius:6px;
+               color:var(--ink); font-size:13px; cursor:pointer; }
+  .tabed .mv:disabled { opacity:.35; cursor:default; }
+  .tabed .tf { padding:8px 14px 0; border-top:1px solid var(--line); }
+  .tabed .tf button { background:none; border:0; color:var(--accent); font-size:13px; cursor:pointer; padding:0; }
 
   /* レイアウト */
   .layout { max-width:1080px; margin:0 auto; padding:16px; display:grid; gap:20px; }
@@ -403,6 +425,8 @@ let archiveIndex = null;          // [{date, count}]
 const dayCache = {};              // date -> items
 const dayLoading = {};            // date -> Promise
 let tab = store.get("tab", "all"), shown = 30;
+// タブの並び順・隠したタブ（ジャンルと「その他」だけ。総合とマイピックは固定。ブラウザに保存）
+let tabOrder = store.get("tabOrder", []), tabHidden = store.get("tabHidden", []);
 let period = "all", srcFilter = "", sortBy = "pop", kind = "all", hotOnly = false, clusterView = null;
 let browseSort = store.get("browseSort", "pop");
 let searchView = store.get("searchView", "list");  // 検索結果の見せ方：list（一覧）／src（媒体ごと）
@@ -709,14 +733,21 @@ function unreadCount(id) {
   return collapse(latest.filter(i => i.d > since && !read.has(i.l) && (en || !i.en) && !isMuted(i) &&
     (id === "all" || (id === "other" ? !i.g.length : i.g.includes(id))))).length;
 }
+// 並べ替えできるタブ（保存した順。新しく増えたジャンルは元の位置関係のまま後ろに付く）
+function midTabs() {
+  const base = [...meta.genres, { id:"other", name:"その他", emoji:"📰" }];
+  const pos = id => { const k = tabOrder.indexOf(id); return k < 0 ? 1e3 + base.findIndex(g => g.id === id) : k; };
+  return base.sort((a, b) => pos(a.id) - pos(b.id));
+}
 function renderTabs() {
-  const tabs = [{ id:"all", name:"総合" }, ...meta.genres, { id:"other", name:"その他", emoji:"📰" }, { id:"picks", name:"マイピック", emoji:"⭐" }];
+  const tabs = [{ id:"all", name:"総合" }, ...midTabs().filter(g => !tabHidden.includes(g.id) || g.id === tab), { id:"picks", name:"マイピック", emoji:"⭐" }];
   // マイピックは「まだ開いていないピック」の数を枠つきの丸で（後で読む用の目印。開くと減る）
   const pickUnread = picks.filter(p => !read.has(p.l)).length;
   $("#tabs").innerHTML = tabs.map(g => { const pk = g.id === "picks", n = pk ? pickUnread : unreadCount(g.id);
     return `<button data-tab="${g.id}" class="${g.id === tab ? "on" : ""}">${g.emoji ? g.emoji + " " : ""}${esc(g.name)}` +
       (n ? (pk ? `<span class="nb pk" title="まだ開いていないピック" aria-label="未読のピック${n}件">`
-               : `<span class="nb" title="前に開いてから新しく出た未読記事" aria-label="未読${n}件">`) + `${n > 99 ? "99+" : n}</span>` : "") + `</button>`; }).join("");
+               : `<span class="nb" title="前に開いてから新しく出た未読記事" aria-label="未読${n}件">`) + `${n > 99 ? "99+" : n}</span>` : "") + `</button>`; }).join("") +
+    `<button class="tabcfg" data-tabcfg title="タブの並び替え・表示" aria-label="タブの並び替え・表示" aria-haspopup="dialog" aria-expanded="${!!$("#tabed") && !$("#tabed").hidden}">⚙</button>`;
   $("#tabs .on")?.scrollIntoView({ block:"nearest", inline:"nearest" });
 }
 
@@ -1196,6 +1227,63 @@ document.addEventListener("contextmenu", e => {
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#imenu") && !$("#imenu").hidden) { const b = imenuBtn; closeIMenu(); b?.focus(); } });
 window.addEventListener("scroll", closeIMenu, { passive:true });
 window.addEventListener("resize", closeIMenu);
+
+// ---------- タブの並び替え・表示切り替え（⚙） ----------
+function renderTabEd() {
+  const m = $("#tabed"); if (!m || m.hidden) return;
+  const list = midTabs(), last = list.length - 1;
+  m.innerHTML = '<div class="th"><span>タブの並び替え・表示</span><button data-tedclose aria-label="閉じる">×</button></div>' +
+    '<p class="tn">チェックを外したタブは隠れます（記事は総合・検索には出ます）</p><ul>' +
+    '<li class="fix">🏠 総合（先頭に固定）</li>' +
+    list.map((g, k) => { const off = tabHidden.includes(g.id);
+      return `<li class="${off ? "off" : ""}"><label><input type="checkbox" data-tedshow="${g.id}" ${off ? "" : "checked"}>` +
+        `<span>${g.emoji ? g.emoji + " " : ""}${esc(g.name)}</span></label>` +
+        `<button class="mv" data-tedmv="${g.id}" data-dir="-1" aria-label="${esc(g.name)}を左へ" ${k ? "" : "disabled"}>▲</button>` +
+        `<button class="mv" data-tedmv="${g.id}" data-dir="1" aria-label="${esc(g.name)}を右へ" ${k < last ? "" : "disabled"}>▼</button></li>`; }).join("") +
+    '<li class="fix">⭐ マイピック（最後に固定）</li></ul>' +
+    '<div class="tf"><button data-tedreset>↺ 最初の並びに戻す</button></div>';
+}
+function placeTabEd() {
+  const m = $("#tabed"), b = $("#tabs .tabcfg"); if (!m || m.hidden || !b) return;
+  const r = b.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+  m.style.left = Math.max(12, Math.min(r.right - m.offsetWidth, vw - m.offsetWidth - 12)) + "px";
+  m.style.top = Math.max(8, $(".tabs").getBoundingClientRect().bottom + 4) + "px";
+}
+function openTabEd() {
+  let m = $("#tabed");
+  if (!m) { m = document.createElement("div"); m.id = "tabed"; m.className = "tabed"; m.setAttribute("role", "dialog");
+    m.setAttribute("aria-label", "タブの並び替え・表示"); document.body.appendChild(m); }
+  m.hidden = false; renderTabEd(); renderTabs(); placeTabEd();
+  m.querySelector("input")?.focus({ preventScroll:true });
+}
+function closeTabEd() { const m = $("#tabed"); if (!m || m.hidden) return; m.hidden = true; renderTabs(); }
+function saveTabs() {
+  store.set("tabOrder", tabOrder); store.set("tabHidden", tabHidden);
+  renderTabEd(); render(); placeTabEd();
+}
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-tabcfg]")) { $("#tabed") && !$("#tabed").hidden ? closeTabEd() : openTabEd(); return; }
+  const m = $("#tabed"); if (!m || m.hidden) return;
+  if (!m.contains(e.target)) { closeTabEd(); return; }
+  if (e.target.closest("[data-tedclose]")) { closeTabEd(); $("#tabs .tabcfg")?.focus(); return; }
+  if (e.target.closest("[data-tedreset]")) { tabOrder = []; tabHidden = []; saveTabs(); return; }
+  const mv = e.target.closest("[data-tedmv]");
+  if (mv) { const ids = midTabs().map(g => g.id), k = ids.indexOf(mv.dataset.tedmv), j = k + +mv.dataset.dir;
+    if (k < 0 || j < 0 || j >= ids.length) return;
+    [ids[k], ids[j]] = [ids[j], ids[k]]; tabOrder = ids; saveTabs();
+    $(`#tabed [data-tedmv="${ids[j]}"][data-dir="${mv.dataset.dir}"]:not(:disabled)`)?.focus({ preventScroll:true }) ||
+      $(`#tabed [data-tedmv="${ids[j]}"]:not(:disabled)`)?.focus({ preventScroll:true }); }
+});
+document.addEventListener("change", e => {
+  const c = e.target.closest("[data-tedshow]"); if (!c) return;
+  const id = c.dataset.tedshow;
+  tabHidden = c.checked ? tabHidden.filter(x => x !== id) : [...new Set([...tabHidden, id])];
+  // 開いているタブを隠したら総合へ
+  if (!c.checked && tab === id) { markSeen(tab); tab = "all"; markSeen(tab); shown = 30; store.set("tab", tab); }
+  saveTabs(); $(`#tabed [data-tedshow="${id}"]`)?.focus({ preventScroll:true });
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#tabed") && !$("#tabed").hidden) { closeTabEd(); $("#tabs .tabcfg")?.focus(); } });
+window.addEventListener("resize", placeTabEd);
 
 // ---------- キーボード操作 ----------
 // j/k で記事を選んで移動、o か Enter で開く、p でピック、/ で検索欄へ、Esc で検索欄を抜ける（入力中は無効）

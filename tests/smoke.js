@@ -26,6 +26,25 @@ const shots = process.argv[3];
       if (id === 'bio' && !(await p.locator('main .badge.rt').count())) { errors++; console.log(`[${name}] NG: no reading-time badge on papers`); }
     }
     await p.locator('#tabs [data-tab=all]').click();
+    // タブの並び替え・非表示：⚙ で開き、▲で左へ・チェックを外すと隠れ、再読み込み後も残り、最初の並びに戻せる
+    const tabIds = async () => p.locator('#tabs [data-tab]').evaluateAll(es => es.map(e => e.dataset.tab));
+    const t0 = await tabIds();
+    await p.locator('#tabs .tabcfg').click(); await p.waitForTimeout(150);
+    if (!(await p.locator('#tabed').isVisible())) { errors++; console.log(`[${name}] NG: tab editor not shown`); }
+    const mid = t0.slice(1, -1), mvId = mid[2], hideId = mid[0];
+    await p.locator(`#tabed [data-tedmv="${mvId}"][data-dir="-1"]`).click(); await p.waitForTimeout(100);
+    await p.locator(`#tabed [data-tedshow="${hideId}"]`).click(); await p.waitForTimeout(100);
+    if (shots) await p.screenshot({ path: `${shots}/${name}-tabedit.png` });
+    const ed = await p.locator("#tabed").boundingBox(), tvw = await p.evaluate(() => document.documentElement.clientWidth);
+    if (ed.x < 0 || ed.x + ed.width > tvw) { errors++; console.log(`[${name}] NG: tab editor overflows`); }
+    await p.locator('body').click({ position: { x: 5, y: 300 } }); await p.waitForTimeout(100);
+    if (await p.locator('#tabed').isVisible()) { errors++; console.log(`[${name}] NG: tab editor not closed by outside click`); }
+    await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
+    const t1 = await tabIds();
+    console.log(`[${name}] tabs:`, t0.join(','), '->', t1.join(','));
+    if (t1.includes(hideId) || t1.indexOf(mvId) !== t1.indexOf(mid[1]) - 1 || t1[0] !== 'all' || t1.at(-1) !== 'picks') { errors++; console.log(`[${name}] NG: tab order/hide not applied`); }
+    await p.locator('#tabs .tabcfg').click(); await p.locator('#tabed [data-tedreset]').click(); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+    if ((await tabIds()).join() !== t0.join() || await p.locator('#tabed').isVisible()) { errors++; console.log(`[${name}] NG: tab reset/escape failed`); }
     // 今日の帯：日付と天気（今日の分）が出る
     const td = await p.locator('#today').innerText();
     console.log(`[${name}] today band:`, td.replace(/\s+/g, ' '));
