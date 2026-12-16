@@ -268,6 +268,19 @@ const shots = process.argv[3];
     if (!(after > before)) { errors++; console.log(`[${name}] NG: font size did not grow`); }
     if (shots) await p.screenshot({ path: `${shots}/${name}-large.png` });
     await p.evaluate(() => localStorage.removeItem('fontSize'));
+    // コンパクト表示：写真が消えて記事の行が低くなり、再読み込みしても保たれる。戻すと写真が出る
+    const rowH = () => p.locator('#main .feed .row').first().evaluate(e => e.getBoundingClientRect().height);
+    const ch0 = await rowH();
+    if (name === 'mobile') await p.locator('#quick [data-compactnext]').click(); else await p.locator('#compact').check();
+    await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
+    const ch1 = await rowH(), thumbs = await p.locator('#main .row .thumb:visible, #main .hero .thumb:visible').count();
+    console.log(`[${name}] compact row height:`, ch0, "->", ch1, 'visible thumbs', thumbs);
+    if (!(ch1 < ch0) || thumbs) { errors++; console.log(`[${name}] NG: compact view not applied`); }
+    if (await p.evaluate(() => document.documentElement.scrollWidth - innerWidth) > 1) { errors++; console.log(`[${name}] NG: compact view overflows`); }
+    if (shots) await p.screenshot({ path: `${shots}/${name}-compact.png` });
+    if (name === 'mobile') await p.locator('#quick [data-compactnext]').click(); else await p.locator('#compact').uncheck();
+    if (!(await p.locator('#main .row .thumb:visible').count())) { errors++; console.log(`[${name}] NG: compact view did not turn off`); }
+    await p.evaluate(() => localStorage.removeItem('compact'));
     // 配色：ダークにすると背景が暗くなり、再読み込みしても保たれる。ライトに戻すと明るくなる
     const bg = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
     const lum = c => c.match(/\d+/g).slice(0, 3).reduce((a, x) => a + +x, 0);

@@ -13,7 +13,8 @@
 <meta name="apple-mobile-web-app-title" content="My News">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script>/* 画面がちらつかないよう、配色の設定を最初に反映 */
-try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}</script>
+try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+      if (JSON.parse(localStorage.getItem("compact")) === true) document.documentElement.dataset.compact = ""; } catch {}</script>
 <style>
   :root {
     --bg:#f3f3f1; --card:#fff; --text:#141414; --sub:#7a7a7a; --line:#e4e4e0;
@@ -248,6 +249,14 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     .hero h2 { font-size:calc(18px * var(--fs)); }
   }
 
+  /* コンパクト表示：写真・説明を省いて見出しを詰めて並べる（data-compact） */
+  :root[data-compact] .row .thumb, :root[data-compact] .hero .thumb, :root[data-compact] .row .sum { display:none; }
+  :root[data-compact] .row { padding-top:9px; padding-bottom:9px; }
+  :root[data-compact] .row h3 { -webkit-line-clamp:2; }
+  :root[data-compact] .hero a.t .body { padding-top:12px; }
+  :root[data-compact] .hero h2 { font-size:calc(18px * var(--fs)); }
+  :root[data-compact] .row .meta .srcname { display:inline; }
+
   /* スマホ用：表示設定をタブの下に出す */
   .quick { display:none; }
   @media (max-width:899px) {
@@ -376,6 +385,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
       <label><input type="checkbox" id="hideRead"> 既読を隠す</label>
       <div class="fsz" id="fsz"></div>
       <div class="fsz" id="thm"></div>
+      <label><input type="checkbox" id="compact"> コンパクト表示（写真・説明を省く）</label>
     </div>
     <div class="box" data-fold="about">
       <p class="sec-title"><span>このサイトについて</span></p>
@@ -472,6 +482,11 @@ const applyFs = () => { document.documentElement.dataset.fs = fontSize;
   $("#fsz").innerHTML = "文字サイズ" + Object.entries(FS).map(([k, l]) =>
     `<button class="btn ${k === fontSize ? "on" : ""}" data-fsset="${k}" aria-pressed="${k === fontSize}">${l}</button>`).join(""); };
 applyFs();
+// コンパクト表示：写真と説明を省いて見出しを詰めて並べる（ブラウザに保存）
+let compact = store.get("compact", false) === true;
+const applyCompact = () => { if (compact) document.documentElement.dataset.compact = ""; else delete document.documentElement.dataset.compact;
+  $("#compact").checked = compact; };
+applyCompact();
 const THEMES = { auto:"自動", light:"ライト", dark:"ダーク" };
 const THEME_ICON = { auto:"🌗", light:"☀️", dark:"🌙" };
 let theme = store.get("theme", "auto"); if (!THEMES[theme]) theme = "auto";
@@ -717,6 +732,7 @@ function renderQuick(browse) {
     `<button class="${hide ? "on" : ""}" data-toggle="hideRead" aria-pressed="${hide}">既読を隠す</button>` +
     (hist.length ? `<button data-gohist>🕘 履歴</button>` : "") +
     `<button class="${muteN() ? "on" : ""}" data-gomute>🔇 ミュート${muteN() ? `（${muteN()}）` : ""}</button>` +
+    `<button class="${compact ? "on" : ""}" data-compactnext aria-pressed="${compact}">☰ コンパクト</button>` +
     `<button data-fsnext aria-label="文字サイズを切り替え（いま${FS[fontSize]}）">Aa 文字${FS[fontSize]}</button>` +
     `<button data-thnext aria-label="配色を切り替え（いま${THEMES[theme]}）">${THEME_ICON[theme]} ${THEMES[theme]}</button>`;
 }
@@ -1086,6 +1102,7 @@ $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout
 $("#clr").addEventListener("click", () => { $("#q").value = ""; period = "all"; resetFilters(); render(); });
 $("#home").addEventListener("click", () => { $("#q").value = ""; period = "all"; resetFilters(); markSeen(tab); tab = "all"; markSeen(tab); kind = "all"; hotOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); });
 for (const id of ["en", "hideRead"]) $("#" + id).addEventListener("change", e => { store.set(id, e.target.checked); render(); });
+$("#compact").addEventListener("change", e => { compact = e.target.checked; store.set("compact", compact); applyCompact(); render(); });
 
 $("#muteForm").addEventListener("submit", e => {
   e.preventDefault();
@@ -1149,6 +1166,7 @@ document.addEventListener("click", e => {
   if (us2) { mutedSrc = mutedSrc.filter(s => s !== us2.dataset.unmutesrc); store.set("muteSources", mutedSrc); shown = 30; render(); renderSide(); return; }
   if (e.target.closest("[data-godigest]")) { setFold($("#digestBox"), false); $("#digestBox").scrollIntoView({ behavior:"smooth", block:"start" }); return; }
   if (e.target.closest("[data-gomute]")) { e.preventDefault(); setFold($("#muteBox"), false); $("#muteBox").scrollIntoView({ behavior:"smooth", block:"center" }); $("#muteIn").focus({ preventScroll:true }); return; }
+  if (e.target.closest("[data-compactnext]")) { compact = !compact; store.set("compact", compact); applyCompact(); render(); return; }
   const fz = e.target.closest("[data-fsset]");
   if (fz || e.target.closest("[data-fsnext]")) { const ks = Object.keys(FS);
     fontSize = fz ? fz.dataset.fsset : ks[(ks.indexOf(fontSize) + 1) % ks.length];
