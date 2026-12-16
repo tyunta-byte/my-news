@@ -69,6 +69,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .tabs button.on { color:var(--text); border-color:var(--text); }
   .tabs .nb { display:inline-block; min-width:18px; margin-left:4px; padding:0 5px; border-radius:999px; background:var(--pick);
               color:#fff; font-size:10px; line-height:16px; font-weight:700; text-align:center; vertical-align:2px; }
+  .tabs .nb.pk { background:none; color:var(--pick); box-shadow:inset 0 0 0 1.5px var(--pick); }
 
   /* レイアウト */
   .layout { max-width:1080px; margin:0 auto; padding:16px; display:grid; gap:20px; }
@@ -645,9 +646,12 @@ function unreadCount(id) {
 }
 function renderTabs() {
   const tabs = [{ id:"all", name:"総合" }, ...meta.genres, { id:"other", name:"その他", emoji:"📰" }, { id:"picks", name:"マイピック", emoji:"⭐" }];
-  $("#tabs").innerHTML = tabs.map(g => { const n = unreadCount(g.id);
+  // マイピックは「まだ開いていないピック」の数を枠つきの丸で（後で読む用の目印。開くと減る）
+  const pickUnread = picks.filter(p => !read.has(p.l)).length;
+  $("#tabs").innerHTML = tabs.map(g => { const pk = g.id === "picks", n = pk ? pickUnread : unreadCount(g.id);
     return `<button data-tab="${g.id}" class="${g.id === tab ? "on" : ""}">${g.emoji ? g.emoji + " " : ""}${esc(g.name)}` +
-      (n ? `<span class="nb" title="前に開いてから新しく出た未読記事" aria-label="未読${n}件">${n > 99 ? "99+" : n}</span>` : "") + `</button>`; }).join("");
+      (n ? (pk ? `<span class="nb pk" title="まだ開いていないピック" aria-label="未読のピック${n}件">`
+               : `<span class="nb" title="前に開いてから新しく出た未読記事" aria-label="未読${n}件">`) + `${n > 99 ? "99+" : n}</span>` : "") + `</button>`; }).join("");
   $("#tabs .on")?.scrollIntoView({ block:"nearest", inline:"nearest" });
 }
 
@@ -1072,6 +1076,7 @@ document.addEventListener("click", e => {
   const a = e.target.closest("a[data-link]");
   if (e.target.closest("[data-closerel]")) { e.target.closest(".related").remove(); return; }
   if (a) { read.add(a.dataset.link); saveRead(); (a.closest("article") || a.closest("li"))?.classList.add("read");
+    if (isPicked(a.dataset.link)) renderTabs();
     const art = a.closest("#main article");
     if (tab === "picks") { if (pickView !== "unread") setTimeout(render, 0); }
     else if (art) showRelated(art, a.dataset.link); }

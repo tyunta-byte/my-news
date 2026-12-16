@@ -63,11 +63,23 @@ const shots = process.argv[3];
       localStorage.setItem('picks', JSON.stringify(ls.map(l => ({ t: 'テスト記事 ' + l.slice(-6), l, s: 'テスト', d: new Date().toISOString(), g: [] }))));
       localStorage.setItem('read', JSON.stringify([ls[0]])); localStorage.removeItem('pickView'); });
     await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
+    // マイピックのタブに未読ピックの数（2件中1件が既読 → 1）
+    const pkb = await p.locator('#tabs [data-tab=picks] .nb.pk').textContent().catch(() => '');
+    if (pkb !== '1') { errors++; console.log(`[${name}] NG: pick tab badge "${pkb}"`); }
     await p.locator('#tabs [data-tab=picks]').click(); await p.waitForTimeout(150);
     const pv = await p.locator('.pickview [data-pickview]').allTextContents(), dn1 = await p.locator('main .badge.done').count();
     await p.locator('[data-pickview=unread]').click(); await p.waitForTimeout(100);
     const un = await p.locator('main article').count(), und = await p.locator('main .badge.done').count();
     await p.locator('[data-pickview=all]').click(); await p.waitForTimeout(100);
+    if (shots) await p.screenshot({ path: `${shots}/${name}-pickbadge.png` });
+    // 未読のピックを開くとタブの数が消える（開いたタブは popup になるので閉じる）
+    const pop = p.context().waitForEvent('page', { timeout: 3000 }).catch(() => null);
+    await p.locator('main article:not(.read) a[data-link]').first().click({ modifiers: [] });
+    const pg = await pop; if (pg) await pg.close().catch(() => {});
+    await p.waitForTimeout(150);
+    const pkb2 = await p.locator('#tabs [data-tab=picks] .nb').count();
+    console.log(`[${name}] pick tab badge:`, pkb, '->', pkb2);
+    if (pkb2) { errors++; console.log(`[${name}] NG: pick tab badge remains after opening`); }
     // マイピックの書き出し：表示中のピックの見出しとリンクがコピーされる
     await p.evaluate(() => { window.__copied = null; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied = t; } } }); } catch (e) {} });
     await p.locator('[data-exportpicks]').click(); await p.waitForTimeout(150);
