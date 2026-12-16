@@ -180,6 +180,18 @@ const shots = process.argv[3];
       const qv = await p.inputValue('#q'); console.log(`[${name}] item menu search:`, qv);
       if (!qv || !w.includes(qv)) { errors++; console.log(`[${name}] NG: item menu search failed`); }
       await p.fill('#q', ''); await p.waitForTimeout(400); }
+    // ⋯ メニューの「この媒体の記事を一覧で見る」：その媒体の記事だけが並ぶ
+    await p.evaluate(() => window.scrollTo(0, 0));
+    const mb2 = p.locator('main .row [data-imenu]').first(); await mb2.scrollIntoViewIfNeeded();
+    const msrc2 = await p.locator('main .row').first().locator('.thumb .src').textContent();
+    await mb2.click(); await p.waitForTimeout(200);
+    await p.locator('#imenu [data-isrc]').click(); await p.waitForTimeout(1500);
+    const listSrc = await p.locator('main .feed .row .srcname').allTextContents();
+    const head = await p.locator('main .sbox .head strong').textContent();
+    console.log(`[${name}] item menu source list:`, head, listSrc.length, 'rows');
+    if (shots) await p.screenshot({ path: `${shots}/${name}-srclist.png` });
+    if (!listSrc.length || listSrc.some(t => t !== msrc2) || !head.includes(msrc2)) { errors++; console.log(`[${name}] NG: source list failed`); }
+    await p.click('#home'); await p.waitForTimeout(400);
     // ミュートワード：登録するとその語の記事が検索結果から消え、解除すると戻る
     if (name === 'mobile') await p.locator('#quick [data-gomute]').click();  // スマホはタブ下のボタンから入力欄へ
     await p.fill('#muteIn', '雇用保険'); await p.press('#muteIn', 'Enter'); await p.waitForTimeout(200);

@@ -545,7 +545,7 @@ function metaHtml(i, extra = "") {
     ${i.tp ? '<span class="badge tp">主要ニュース</span>' : ""}${i.hb >= 3 ? `<span class="badge hb">🔖 はてブ ${i.hb}</span>` : ""}${extra}
     <span class="srcname">${esc(i.s)}</span><span>${ago(i.d)}</span>
     ${i.en ? '<span class="en">EN</span>' : ""}
-    <span class="acts"><button class="morebtn" data-imenu="${esc(i.l)}" title="その他の操作（この語で検索・媒体をミュート）" aria-label="その他の操作" aria-haspopup="menu">⋯</button><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
+    <span class="acts"><button class="morebtn" data-imenu="${esc(i.l)}" title="その他の操作（この語で検索・媒体の記事・媒体をミュート）" aria-label="その他の操作" aria-haspopup="menu">⋯</button><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
   </div>`;
 }
 function toast(msg, action) {
@@ -751,6 +751,7 @@ async function renderSearch(q) {
 
   const isSaved = saved.some(s => s.q === q);
   const topSrc = Object.entries(srcCounts).sort((a, b) => b[1] - a[1]).slice(0, 50);
+  if (srcFilter && !topSrc.some(([s]) => s === srcFilter)) topSrc.push([srcFilter, srcCounts[srcFilter] || 0]);
   const gq = encodeURIComponent(q);
   const gnews = `https://news.google.com/search?q=${gq}&hl=ja&gl=JP&ceid=JP:ja`;
   const aliasUsed = pq.groups.filter(g => aliasRaw[g[0]]).map(g => `${g[0]} → ${aliasRaw[g[0]].join("／")}`);
@@ -762,7 +763,7 @@ async function renderSearch(q) {
   $("#main").innerHTML = `
     <div class="sbox">
       <div class="head">
-        <strong>${q ? `「${esc(q)}」` : "すべての記事"}</strong>
+        <strong>${q ? `「${esc(q)}」` : srcFilter ? `🗞 ${esc(srcFilter)} の記事` : "すべての記事"}</strong>
         <span class="small">${items.length.toLocaleString()}件 ／ ${totalSearched.toLocaleString()}件中</span>
         ${q ? `<button class="btn ${isSaved ? "on" : ""}" data-save="${esc(q)}">${isSaved ? "★ 保存済み" : "☆ ワードを保存"}</button>` : ""}
       </div>
@@ -1021,6 +1022,11 @@ document.addEventListener("click", e => {
       toast(`${s} をミュートしました`, { label:"元に戻す", fn: () => {
         mutedSrc = mutedSrc.filter(x => x !== s); store.set("muteSources", mutedSrc); render(); renderSide(); } }); }
     return; }
+  // この媒体の記事を一覧で：全ジャンル・30日分の「すべての記事」をその媒体に絞り込んで表示
+  const isr = e.target.closest("[data-isrc]");
+  if (isr) { $("#q").value = ""; period = "30d"; resetFilters(); srcFilter = isr.dataset.isrc;
+    if (tab !== "all") { markSeen(tab); tab = "all"; markSeen(tab); store.set("tab", tab); }
+    kind = "all"; hotOnly = false; render(); window.scrollTo(0, 0); return; }
   const t = e.target.closest("[data-tab]");
   if (t) { clusterView = null; markSeen(tab); tab = t.dataset.tab; markSeen(tab); shown = 30; kind = "all"; hotOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); return; }
   const q = e.target.closest("[data-q]");
@@ -1101,7 +1107,8 @@ function openIMenu(l, btn, x, y) {
   m.innerHTML = (ws.length ? '<div class="ih">この語で検索</div>' +
       ws.map(w => `<button role="menuitem" data-q="${esc(w)}">🔍 ${esc(w)}</button>`).join("") + "<hr>" : "") +
     (mutedSrc.includes(i.s) ? `<div class="ih">${esc(i.s)} はミュート中</div>`
-      : `<button role="menuitem" data-imutesrc="${esc(i.s)}">🔇 「${esc(i.s)}」をミュート</button>`);
+      : `<button role="menuitem" data-isrc="${esc(i.s)}">🗞 「${esc(i.s)}」の記事を一覧で見る</button>` +
+        `<button role="menuitem" data-imutesrc="${esc(i.s)}">🔇 「${esc(i.s)}」をミュート</button>`);
   m.hidden = false;
   const r = btn ? btn.getBoundingClientRect() : { left:x, right:x, top:y, bottom:y };
   const w = m.offsetWidth, h = m.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight;
