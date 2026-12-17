@@ -237,6 +237,13 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
              border:0; border-radius:999px; padding:9px 18px; font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap;
              box-shadow:0 4px 14px rgba(0,0,0,.25); max-width:calc(100vw - 32px); overflow:hidden; text-overflow:ellipsis; }
   .newpill[hidden] { display:none; }
+  /* 先頭に戻るボタン：長くスクロールしたら右下に出す */
+  .totop { position:fixed; right:16px; bottom:calc(20px + env(safe-area-inset-bottom, 0px)); z-index:30; width:44px; height:44px;
+           border-radius:50%; border:1px solid var(--line); background:var(--card); color:var(--accent); font-size:20px; font-weight:700;
+           line-height:1; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,.22); opacity:0; transform:translateY(12px);
+           pointer-events:none; transition:opacity .2s, transform .2s; }
+  .totop.show { opacity:.92; transform:none; pointer-events:auto; }
+  .totop:hover, .totop:focus-visible { opacity:1; border-color:var(--accent); }
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#222; color:#fff; padding:10px 18px;
            border-radius:999px; font-size:14px; font-weight:700; z-index:100; opacity:0; pointer-events:none; transition:opacity .2s; }
   .toast.show { opacity:.95; }
@@ -350,6 +357,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
 <body>
 <div class="offline" id="offline" role="status">📴 オフライン：前回読み込んだニュースを表示中</div>
 <button class="newpill" id="newpill" type="button" hidden></button>
+<button class="totop" id="totop" type="button" aria-label="ページの先頭に戻る" title="先頭に戻る" tabindex="-1">↑</button>
 <div class="today" id="today" hidden><div class="in" id="todayIn"></div></div>
 <div class="bar"><div class="in">
   <div class="logo" id="home">My<b>News</b></div>
@@ -1493,6 +1501,15 @@ $("#newpill").addEventListener("click", () => {
   for (const k of Object.keys(dayLoading)) delete dayLoading[k];
   shown = 30; render(); renderSide(); renderToday(); loadIndex().then(renderSide);
   scrollTo({ top: 0, behavior: "smooth" });
+});
+// ---------- 先頭に戻る ----------
+// 画面1.5枚分より下までスクロールしたら右下に「↑」を出し、押すと先頭へ（新着のお知らせが出ていれば見える位置）
+const syncTop = () => { const on = scrollY > innerHeight * 1.5, b = $("#totop");
+  if (b.classList.contains("show") !== on) { b.classList.toggle("show", on); b.tabIndex = on ? 0 : -1; } };
+addEventListener("scroll", syncTop, { passive: true }); addEventListener("resize", syncTop);
+$("#totop").addEventListener("click", () => {
+  const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" }); $("#totop").blur();
 });
 setInterval(checkNew, 5 * 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastCheck > 2 * 60000) checkNew(); });

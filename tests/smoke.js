@@ -64,6 +64,15 @@ const shots = process.argv[3];
       if (!got.includes(nt) || await p.locator('#newpill').isVisible()) { errors++; console.log(`[${name}] NG: new items not loaded after pill click`); } }
     await c.unroute('**/archive/index.json*'); await c.unroute('**/latest.json*');
     await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
+    // 先頭に戻る：先頭では隠れ、長くスクロールすると右下に出て、押すと先頭へ戻る
+    await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(250);
+    if (await p.locator('#totop.show').count()) { errors++; console.log(`[${name}] NG: totop shown at top`); }
+    await p.evaluate(() => scrollTo(0, innerHeight * 3)); await p.waitForTimeout(300);
+    if (!await p.locator('#totop.show').count()) { errors++; console.log(`[${name}] NG: totop not shown after scroll`); }
+    if (shots) await p.screenshot({ path: `${shots}/${name}-totop.png` });
+    await p.locator('#totop').click(); await p.waitForTimeout(1200);
+    const ty = await p.evaluate(() => scrollY); console.log(`[${name}] totop scrollY after click:`, ty);
+    if (ty > 5 || await p.locator('#totop.show').count()) { errors++; console.log(`[${name}] NG: totop did not go to top`); }
     // 急上昇：直近に報じる媒体が急に増えたニュースに印が出る
     const ups = await p.locator('main .badge.up').count();
     console.log(`[${name}] rising badges:`, ups);
