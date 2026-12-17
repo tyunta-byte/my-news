@@ -176,8 +176,13 @@ const shots = process.argv[3];
     if (await p.locator('main article.read').count() !== ar0 || !await p.locator('main [data-allread]').count()) { errors++; console.log(`[${name}] NG: undo mark all read`); }
     await p.evaluate(() => localStorage.removeItem('read'));
     // 検索ワードの候補：入力欄に触れると候補が出て、文字を打つと絞られ、選ぶとその語で検索する
-    await p.evaluate(() => localStorage.setItem('savedSearches', JSON.stringify([{ q: '雇用保険 高齢者' }, { q: 'enzyme' }])));
+    await p.evaluate(() => localStorage.setItem('savedSearches', JSON.stringify([{ q: '雇用保険 高齢者' }, { q: 'enzyme', seen: '2000-01-01T00:00:00Z' }])));
     await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
+    // 保存した検索の新着件数：前回開いた後の記事があれば「新着N」が出る
+    const nw0 = await p.locator('#saved li:has([data-q="enzyme"]) .nw').textContent().catch(() => '');
+    console.log(`[${name}] saved search new badge:`, nw0);
+    if (shots) await p.locator('[data-fold="saved"]').screenshot({ path: `${shots}/${name}-savednew.png` });
+    if (!/^新着\d/.test(nw0 || '')) { errors++; console.log(`[${name}] NG: saved search new badge missing`); }
     await p.locator('#q').click(); await p.waitForTimeout(100);
     const sg0 = await p.locator('#sugg button').count();
     await p.locator('#q').pressSequentially('enz'); await p.waitForTimeout(100);
@@ -198,6 +203,7 @@ const shots = process.argv[3];
     if (shots) await p.screenshot({ path: `${shots}/${name}.png` });
     // 日別件数ミニグラフ：何日にもまたがる語で検索すると棒グラフが出る
     await p.fill('#q', 'enzyme'); await p.waitForTimeout(1200);
+    if (await p.locator('#saved li:has([data-q="enzyme"]) .nw').count()) { errors++; console.log(`[${name}] NG: saved search new badge not cleared`); }
     const bars = await p.locator('#spark .bars i').count();
     console.log(`[${name}] spark bars:`, bars, '|', bars ? await p.locator('#spark .ax').textContent() : '');
     if (bars < 2) { errors++; console.log(`[${name}] NG: no daily chart`); }
