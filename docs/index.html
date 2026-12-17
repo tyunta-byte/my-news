@@ -195,6 +195,10 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .badge.done { color:var(--pick); border:1px solid var(--pick); }
   .pickview { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 10px; }
   .pickview .exp { margin-left:auto; }
+  .pickq { display:flex; gap:6px; margin:0 0 10px; }
+  .pickq input { flex:1; min-width:0; box-sizing:border-box; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:6px;
+                 padding:7px 10px; font:inherit; font-size:16px; }
+  .pickq input:focus { outline:none; border-color:var(--pick); }
   .memobtn { flex:none; background:none; border:1px solid var(--line); border-radius:999px; padding:2px 10px; font-size:12px;
              font-weight:700; color:var(--sub); cursor:pointer; white-space:nowrap; }
   .memobtn:hover { color:var(--pick); border-color:var(--pick); }
@@ -700,9 +704,9 @@ async function copyText(text, okMsg) {
     toast(ok ? okMsg : "コピーできませんでした");
   } catch (e) { toast("コピーできませんでした"); }
 }
-// マイピックの書き出し：表示中のピック（すべて／未読／読了の絞り込みに従う）を「・見出し（媒体）＋リンク」の形でコピー
+// マイピックの書き出し：表示中のピック（すべて／未読／読了・絞り込み欄に従う）を「・見出し（媒体）＋リンク」の形でコピー
 function exportPicks() {
-  const items = picks.filter(i => pickView === "all" || (pickView === "done") === read.has(i.l));
+  const items = pickQueryFilter(picks).filter(i => pickView === "all" || (pickView === "done") === read.has(i.l));
   if (!items.length) return;
   const head = `マイピック（${items.length}件・${new Date().toLocaleDateString("ja-JP")}）`;
   copyText([head, "", ...items.map(i => `・${i.t}${i.s ? `（${i.s}）` : ""}\n  ${i.l}${i.m ? `\n  メモ：${i.m.replace(/\s*\n\s*/g, " ／ ")}` : ""}`)].join("\n"),
@@ -985,19 +989,35 @@ function saveMemo(l, text) {
   if (text !== old) toast(text ? "メモを保存しました" : "メモを消しました", text ? null : { label:"元に戻す", fn: () => {
     const q = picks.find(x => x.l === l); if (q) { q.m = old; store.set("picks", picks); render(); renderSide(); } } });
 }
+// マイピックの絞り込み：見出し・媒体・メモに、空白で区切った語をすべて含むピックだけ表示（全角半角・大文字小文字は区別しない）
+let pickQ = "";
+const pickWords = () => nz(pickQ).split(/\s+/).filter(Boolean);
+function pickQueryFilter(list) {
+  const ws = pickWords();
+  return ws.length ? list.filter(i => { const h = nz(`${i.t} ${i.s || ""} ${i.m || ""}`); return ws.every(w => h.includes(w)); }) : list;
+}
 function renderPicksTab() {
-  const all = picks.map(p => ({ ...p, g:p.g || [], _h:"" }));
+  const n = picks.length;
+  $("#main").innerHTML = `<p class="sec-title"><span>保存した記事</span><span>${n}件</span></p>
+    ${n >= 2 ? `<div class="pickq"><input type="search" data-pickq value="${esc(pickQ)}" placeholder="🔎 ピックを絞り込む（見出し・媒体・メモ）" aria-label="ピックを絞り込む" enterkeyhint="search">${pickQ ? '<button class="btn" data-pickqclear title="絞り込みをやめる">×</button>' : ""}</div>` : ""}
+    <div id="pickbody"></div>`;
+  renderPickBody();
+}
+function renderPickBody() {
+  const box = $("#pickbody"); if (!box) return;
+  const ws = pickWords(), all = pickQueryFilter(picks).map(p => ({ ...p, g:p.g || [], _h:"" }));
   const nDone = all.filter(i => read.has(i.l)).length, nNew = all.length - nDone;
   if (!["all", "unread", "done"].includes(pickView)) pickView = "all";
   const items = all.filter(i => pickView === "all" || (pickView === "done") === read.has(i.l));
   const b = (k, l, n) => `<button class="btn ${pickView === k ? "on" : ""}" data-pickview="${k}" aria-pressed="${pickView === k}">${l} ${n}</button>`;
   const done = '<span class="badge done" title="開いたことのある記事">✓ 読了</span>';
-  const empty = !all.length ? "気になる記事の「＋ ピック」を押すとここに保存されます"
+  const empty = !picks.length ? "気になる記事の「＋ ピック」を押すとここに保存されます"
+    : !all.length ? `「${esc(pickQ.trim())}」に一致するピックはありません`
     : pickView === "unread" ? "未読のピックはありません 🎉" : "まだ読み終えたピックはありません";
-  $("#main").innerHTML = `<p class="sec-title"><span>保存した記事</span><span>${all.length}件</span></p>
-    ${all.length ? `<div class="filters pickview">${b("all", "すべて", all.length)}${b("unread", "未読", nNew)}${b("done", "読了", nDone)}${items.length ? `<button class="btn exp" data-exportpicks title="表示中のピックの見出しとリンクをまとめてコピー（メモやメールに貼れます）">📋 書き出し</button>` : ""}</div>` : ""}
-    <div class="feed">${items.length ? items.map(i => rowHtml(i, [], (read.has(i.l) ? done : "") +
-        `<button class="memobtn" data-memo="${esc(i.l)}" title="このピックに一言メモを付ける">📝 ${i.m ? "メモを編集" : "メモ"}</button>`, memoHtml(i))).join("")
+  const memo = i => { const h = memoHtml(i); return ws.length && memoEdit !== i.l && i.m ? `<p class="memo" title="メモ">📝 ${hl(i.m, ws)}</p>` : h; };
+  box.innerHTML = `${picks.length ? `<div class="filters pickview">${b("all", "すべて", all.length)}${b("unread", "未読", nNew)}${b("done", "読了", nDone)}${items.length ? `<button class="btn exp" data-exportpicks title="表示中のピックの見出しとリンクをまとめてコピー（メモやメールに貼れます）">📋 書き出し</button>` : ""}</div>` : ""}
+    <div class="feed">${items.length ? items.map(i => rowHtml(i, ws, (read.has(i.l) ? done : "") +
+        `<button class="memobtn" data-memo="${esc(i.l)}" title="このピックに一言メモを付ける">📝 ${i.m ? "メモを編集" : "メモ"}</button>`, memo(i))).join("")
       : `<div class="empty">${empty}</div>`}</div>`;
 }
 
@@ -1227,7 +1247,8 @@ document.addEventListener("click", e => {
   if (bs) { browseSort = bs.dataset.bsort; store.set("browseSort", browseSort); shown = 30; render(); return; }
   const kd = e.target.closest("[data-kind]");
   const pv = e.target.closest("[data-pickview]");
-  if (pv) { pickView = pv.dataset.pickview; store.set("pickView", pickView); render(); return; }
+  if (pv) { pickView = pv.dataset.pickview; store.set("pickView", pickView); renderPickBody(); return; }
+  if (e.target.closest("[data-pickqclear]")) { pickQ = ""; render(); $("main [data-pickq]")?.focus(); return; }
   if (e.target.closest("[data-exportpicks]")) { exportPicks(); return; }
   const me = e.target.closest("[data-memo]");
   if (me) { memoEdit = me.dataset.memo; render();
@@ -1297,6 +1318,12 @@ document.addEventListener("contextmenu", e => {
 document.addEventListener("keydown", e => { const ta = e.target.closest && e.target.closest("[data-memoinput]"); if (!ta) return;
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveMemo(ta.dataset.memoinput, ta.value); }
   else if (e.key === "Escape") { memoEdit = null; render(); } });
+// マイピックの絞り込み欄：打つたびに一覧だけ描き直す（入力欄はそのままなので日本語入力も途切れない）、Esc で消す
+document.addEventListener("input", e => { const q = e.target.closest && e.target.closest("[data-pickq]"); if (!q) return;
+  const had = !!pickQ; pickQ = q.value; renderPickBody();
+  if (had !== !!pickQ) { const box = q.parentElement, x = box.querySelector("[data-pickqclear]");
+    if (pickQ && !x) box.insertAdjacentHTML("beforeend", '<button class="btn" data-pickqclear title="絞り込みをやめる">×</button>'); else if (!pickQ && x) x.remove(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !e.isComposing && e.target.closest && e.target.closest("[data-pickq]") && pickQ) { e.preventDefault(); e.stopPropagation(); pickQ = ""; e.target.value = ""; renderPickBody(); e.target.parentElement.querySelector("[data-pickqclear]")?.remove(); } }, true);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#imenu") && !$("#imenu").hidden) { const b = imenuBtn; closeIMenu(); b?.focus(); } });
 window.addEventListener("scroll", closeIMenu, { passive:true });
 window.addEventListener("resize", closeIMenu);

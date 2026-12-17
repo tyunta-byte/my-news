@@ -123,6 +123,19 @@ const shots = process.argv[3];
     const cp = await p.evaluate(() => window.__copied || ''), ct = await p.locator('#toast').textContent();
     console.log(`[${name}] export picks:`, JSON.stringify(cp.split('\n').slice(0, 3)), '|', ct);
     if (!cp.startsWith('マイピック（2件') || !cp.includes('\n  メモ：あとで<b>詳しく</b>読む') || (cp.match(/\n  http/g) || []).length !== 2 || !ct.includes('2件')) { errors++; console.log(`[${name}] NG: export picks`); }
+    // マイピックの絞り込み：メモの語で1件に絞れる、一致なしは案内、× で戻る（書き出しも絞り込みに従う）
+    await p.locator('main [data-pickq]').fill('ｸﾜｼｸ'); await p.waitForTimeout(100);
+    const pq0 = await p.locator('main article').count();
+    await p.locator('main [data-pickq]').fill('詳しく'); await p.waitForTimeout(100);
+    const pq1 = await p.locator('main article').count(), pqm = await p.locator('main .memo mark').count();
+    await p.evaluate(() => { window.__copied = null; });
+    await p.locator('[data-exportpicks]').click(); await p.waitForTimeout(150);
+    const pqc = await p.evaluate(() => window.__copied || '');
+    if (shots) await p.screenshot({ path: `${shots}/${name}-pickq.png` });
+    await p.locator('main [data-pickqclear]').click(); await p.waitForTimeout(100);
+    const pq2 = await p.locator('main article').count(), pqv = await p.locator('main [data-pickq]').inputValue();
+    console.log(`[${name}] pick search: none ${pq0} | memo word ${pq1} (mark ${pqm}) | export`, JSON.stringify(pqc.split('\n')[0]), '| cleared', pq2, JSON.stringify(pqv));
+    if (pq0 !== 0 || pq1 !== 1 || pqm < 1 || !pqc.startsWith('マイピック（1件') || pq2 !== 2 || pqv) { errors++; console.log(`[${name}] NG: pick search`); }
     if (shots) await p.screenshot({ path: `${shots}/${name}-picks.png` });
     console.log(`[${name}] picks:`, pv.join(','), '| done badges', dn1, '| unread rows', un);
     if (pv.length !== 3 || dn1 !== 1 || un !== 1 || und !== 0) { errors++; console.log(`[${name}] NG: pick read filter`); }
