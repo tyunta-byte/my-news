@@ -108,12 +108,21 @@ const shots = process.argv[3];
     const pkb2 = await p.locator('#tabs [data-tab=picks] .nb').count();
     console.log(`[${name}] pick tab badge:`, pkb, '->', pkb2);
     if (pkb2) { errors++; console.log(`[${name}] NG: pick tab badge remains after opening`); }
+    // ピックの一言メモ：「📝 メモ」で入力欄 → 保存で記事の下に表示（ブラウザに保存）、Esc でやめる
+    await p.locator('main [data-memo]').first().click(); await p.waitForTimeout(100);
+    await p.locator('main [data-memoinput]').fill('あとで<b>詳しく</b>読む'); await p.locator('main [data-memosave]').click(); await p.waitForTimeout(150);
+    const memoTxt = await p.locator('main .memo').first().textContent().catch(() => ''), memoLs = await p.evaluate(() => JSON.parse(localStorage.getItem('picks')).filter(x => x.m).length);
+    await p.locator('main [data-memo]').nth(1).click(); await p.waitForTimeout(100);
+    await p.locator('main [data-memoinput]').press('Escape'); await p.waitForTimeout(100);
+    const memoEd = await p.locator('main [data-memoinput]').count(), memoN = await p.locator('main .memo').count();
+    console.log(`[${name}] pick memo:`, JSON.stringify(memoTxt), '| saved', memoLs, '| shown', memoN, '| editor left', memoEd);
+    if (!memoTxt.includes('あとで<b>詳しく</b>読む') || memoLs !== 1 || memoN !== 1 || memoEd) { errors++; console.log(`[${name}] NG: pick memo`); }
     // マイピックの書き出し：表示中のピックの見出しとリンクがコピーされる
     await p.evaluate(() => { window.__copied = null; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied = t; } } }); } catch (e) {} });
     await p.locator('[data-exportpicks]').click(); await p.waitForTimeout(150);
     const cp = await p.evaluate(() => window.__copied || ''), ct = await p.locator('#toast').textContent();
     console.log(`[${name}] export picks:`, JSON.stringify(cp.split('\n').slice(0, 3)), '|', ct);
-    if (!cp.startsWith('マイピック（2件') || (cp.match(/\n  http/g) || []).length !== 2 || !ct.includes('2件')) { errors++; console.log(`[${name}] NG: export picks`); }
+    if (!cp.startsWith('マイピック（2件') || !cp.includes('\n  メモ：あとで<b>詳しく</b>読む') || (cp.match(/\n  http/g) || []).length !== 2 || !ct.includes('2件')) { errors++; console.log(`[${name}] NG: export picks`); }
     if (shots) await p.screenshot({ path: `${shots}/${name}-picks.png` });
     console.log(`[${name}] picks:`, pv.join(','), '| done badges', dn1, '| unread rows', un);
     if (pv.length !== 3 || dn1 !== 1 || un !== 1 || und !== 0) { errors++; console.log(`[${name}] NG: pick read filter`); }
