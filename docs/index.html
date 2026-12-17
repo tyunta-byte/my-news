@@ -164,6 +164,13 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .related .ds { display:block; font-size:11px; color:var(--sub); }
   .kbhelp { display:none; }
   @media (hover:hover) and (pointer:fine) { .kbhelp { display:block; } }
+  .swhelp { display:none; }
+  @media (hover:none) and (pointer:coarse) { .swhelp { display:block; } }
+  /* スワイプでタブを切り替えたとき、一覧がその方向から少しすべり込む */
+  @keyframes swl { from { opacity:.35; transform:translateX(36px); } to { opacity:1; transform:none; } }
+  @keyframes swr { from { opacity:.35; transform:translateX(-36px); } to { opacity:1; transform:none; } }
+  #main.swl { animation:swl .22s ease-out; } #main.swr { animation:swr .22s ease-out; }
+  @media (prefers-reduced-motion: reduce) { #main.swl, #main.swr { animation:none; } }
   .kbhelp kbd { font:11px ui-monospace,monospace; border:1px solid var(--line); border-bottom-width:2px; border-radius:3px; padding:0 4px; }
 
   .meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; font-size:calc(12px * var(--fs)); color:var(--sub); margin-top:auto; padding-top:8px; }
@@ -418,6 +425,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
       <p class="sec-title"><span>このサイトについて</span></p>
       <p class="small" id="stats"></p>
       <p class="small kbhelp">⌨ キーボード：<kbd>j</kbd>/<kbd>k</kbd> 次・前の記事、<kbd>o</kbd> 開く、<kbd>p</kbd> ピック、<kbd>/</kbd> 検索、<kbd>Esc</kbd> 検索を抜ける</p>
+      <p class="small swhelp">👆 一覧を左右に大きくスワイプすると、隣のタブへ切り替わります</p>
       <details class="small"><summary>取得元一覧</summary><ul id="srcList"></ul></details>
       <details class="small st" id="stDet" hidden><summary id="stSum">取得元の状態</summary><div id="stBody"></div></details>
     </div>
@@ -1529,6 +1537,32 @@ $("#totop").addEventListener("click", () => {
   const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
   scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" }); $("#totop").blur();
 });
+// ---------- スワイプでタブ切り替え（スマホ） ----------
+// 一覧（#main）を横に大きく・素早く動かしたときだけ隣のタブへ。縦スクロールや横に流せる欄、文字の選択、
+// 画面端（ブラウザの「戻る」操作）、検索・絞り込み・まとめ表示中、メニューを開いているときは反応しない
+let swipe = null;
+$("#main").addEventListener("touchstart", e => {
+  swipe = null;
+  const t = e.touches[0];
+  if (e.touches.length !== 1 || !browsing() || t.clientX < 24 || t.clientX > innerWidth - 24 ||
+      ($("#imenu") && !$("#imenu").hidden) || ($("#tabed") && !$("#tabed").hidden)) return;
+  for (let el = e.target; el && el !== e.currentTarget; el = el.parentElement)
+    if (el.matches("input,textarea,select") || (el.scrollWidth > el.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(el).overflowX))) return;
+  swipe = { x: t.clientX, y: t.clientY, t: Date.now() };
+}, { passive: true });
+$("#main").addEventListener("touchcancel", () => { swipe = null; });
+$("#main").addEventListener("touchend", e => {
+  const s = swipe; swipe = null;
+  if (!s || e.touches.length) return;
+  const t = e.changedTouches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
+  if (Date.now() - s.t > 800 || Math.abs(dx) < Math.max(80, innerWidth * .25) || Math.abs(dx) < Math.abs(dy) * 2 || String(getSelection()).trim()) return;
+  const btns = [...document.querySelectorAll("#tabs [data-tab]")], k = btns.findIndex(b => b.dataset.tab === tab);
+  const next = k < 0 ? null : btns[k + (dx < 0 ? 1 : -1)];
+  if (!next) return;
+  next.click();  // タブを押したときと同じ処理（位置の記憶・未読バッジ）
+  const m = $("#main"); m.classList.remove("swl", "swr"); void m.offsetWidth; m.classList.add(dx < 0 ? "swl" : "swr");
+}, { passive: true });
+$("#main").addEventListener("animationend", e => { if (e.target === e.currentTarget) e.currentTarget.classList.remove("swl", "swr"); });
 setInterval(checkNew, 5 * 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastCheck > 2 * 60000) checkNew(); });
 

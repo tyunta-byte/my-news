@@ -87,6 +87,24 @@ const shots = process.argv[3];
     console.log(`[${name}] tab position: other=${py1} back=${py2} again=${py3} reload=${py4}`);
     if (py1 > 5 || Math.abs(py2 - 1200) > 5 || py3 > 5 || Math.abs(py4 - 900) > 5) { errors++; console.log(`[${name}] NG: tab scroll position not remembered`); }
     await p.evaluate(() => { sessionStorage.removeItem('tabPos'); scrollTo(0, 0); });
+    // スワイプでタブ切り替え（スマホ）：左へ大きく動かすと次のタブ、右へで戻る。縦に動かしたときは変わらない
+    if (name === 'mobile') {
+      const swipe = (x0, y0, x1, y1) => p.evaluate(([x0, y0, x1, y1]) => {
+        const m = document.querySelector('#main .feed') || document.querySelector('#main');
+        const mk = (x, y) => new Touch({ identifier: 1, target: m, clientX: x, clientY: y });
+        m.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [mk(x0, y0)], changedTouches: [mk(x0, y0)] }));
+        m.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [mk(x1, y1)] }));
+      }, [x0, y0, x1, y1]);
+      const cur = () => p.locator('#tabs button.on').getAttribute('data-tab');
+      const ids = await p.locator('#tabs [data-tab]').evaluateAll(es => es.map(e => e.dataset.tab));
+      const s0 = await cur(); await swipe(300, 400, 120, 420); await p.waitForTimeout(300);
+      const s1 = await cur(); await swipe(100, 400, 110, 150); await p.waitForTimeout(200);
+      const s2 = await cur(); await swipe(120, 400, 320, 390); await p.waitForTimeout(300);
+      const s3 = await cur();
+      console.log(`[${name}] swipe tabs: ${s0} -> ${s1} -> ${s2} -> ${s3}`);
+      if (s0 !== 'all' || s1 !== ids[1] || s2 !== s1 || s3 !== 'all') { errors++; console.log(`[${name}] NG: swipe tab switch`); }
+      await p.evaluate(() => { sessionStorage.removeItem('tabPos'); scrollTo(0, 0); });
+    }
     // 急上昇：直近に報じる媒体が急に増えたニュースに印が出る
     const ups = await p.locator('main .badge.up').count();
     console.log(`[${name}] rising badges:`, ups);
