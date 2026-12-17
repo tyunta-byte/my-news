@@ -1171,7 +1171,7 @@ const resetFilters = () => { srcFilter = ""; shown = 30; clusterView = null; };
 $("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { resetFilters(); if (tab === "picks") tab = "all"; render(); }, 250); });
 $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(timer); resetFilters(); render(); $("#q").blur(); } });
 $("#clr").addEventListener("click", () => { $("#q").value = ""; period = "all"; resetFilters(); render(); });
-$("#home").addEventListener("click", () => { $("#q").value = ""; period = "all"; resetFilters(); markSeen(tab); tab = "all"; markSeen(tab); kind = "all"; hotOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); });
+$("#home").addEventListener("click", () => { savePos(); delete tabPos.all; $("#q").value = ""; period = "all"; resetFilters(); markSeen(tab); tab = "all"; markSeen(tab); kind = "all"; hotOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); });
 for (const id of ["en", "hideRead"]) $("#" + id).addEventListener("change", e => { store.set(id, e.target.checked); render(); });
 $("#compact").addEventListener("change", e => { compact = e.target.checked; store.set("compact", compact); applyCompact(); render(); });
 
@@ -1213,7 +1213,10 @@ document.addEventListener("click", e => {
     if (tab !== "all") { markSeen(tab); tab = "all"; markSeen(tab); store.set("tab", tab); }
     kind = "all"; hotOnly = false; render(); window.scrollTo(0, 0); return; }
   const t = e.target.closest("[data-tab]");
-  if (t) { clusterView = null; markSeen(tab); tab = t.dataset.tab; markSeen(tab); shown = 30; kind = "all"; hotOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); return; }
+  if (t) { const same = t.dataset.tab === tab;  // 開いているタブをもう一度押したら先頭へ。別のタブなら前に見ていた位置へ戻す
+    if (same) delete tabPos[tab]; else savePos();
+    clusterView = null; markSeen(tab); tab = t.dataset.tab; markSeen(tab); shown = 30; kind = "all"; hotOnly = false; store.set("tab", tab);
+    if (same || !browsing() || !restorePos()) { render(); window.scrollTo(0, 0); } return; }
   const q = e.target.closest("[data-q]");
   if (q) { if (q.closest("#sugg")) { hideSugg(); $("#q").blur(); }
     $("#q").value = q.dataset.q; period = "all"; resetFilters(); if (tab === "picks") tab = "all"; render(); window.scrollTo(0, 0); return; }
@@ -1514,6 +1517,25 @@ $("#totop").addEventListener("click", () => {
 setInterval(checkNew, 5 * 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastCheck > 2 * 60000) checkNew(); });
 
+// ---------- タブごとの位置の記憶 ----------
+// タブを切り替えるとき、離れるタブのスクロール位置と読み込んだ件数を覚え、戻ってきたらそこから続きを見られるようにする。
+// 開いているタブの位置はページを離れるとき（記事を開いて裏に回ったときも）sessionStorage に控え、
+// 読み込み直したときもそこへ戻す（検索中・媒体の絞り込み中・まとめ表示中は覚えない。30分たったら先頭から）
+const tabPos = {}, POS_TTL = 30 * 60000;
+const browsing = () => !$("#q").value.trim() && !srcFilter && !clusterView && period === "all";
+function savePos() { if (meta && browsing()) tabPos[tab] = { y: Math.round(scrollY), shown, kind, hotOnly, t: Date.now() }; }
+function restorePos() {
+  const p = tabPos[tab];
+  if (!p || Date.now() - p.t > POS_TTL || !(p.y > 0)) return false;
+  shown = Math.max(30, p.shown | 0); kind = p.kind || "all"; hotOnly = !!p.hotOnly;
+  render(); window.scrollTo(0, Math.min(p.y, document.documentElement.scrollHeight - innerHeight));
+  return true;
+}
+const keepPos = () => { savePos(); try { sessionStorage.setItem("tabPos", JSON.stringify({ tab, p: tabPos[tab] || null })); } catch {} };
+addEventListener("pagehide", keepPos);
+document.addEventListener("visibilitychange", () => { if (document.hidden) keepPos(); });
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";  // 記事の読み込み前にブラウザが勝手に戻して位置がずれないように
+
 // ---------- 起動 ----------
 (async () => {
   try { await loadLatest(); }
@@ -1524,7 +1546,12 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && Da
   markSeen(tab);
   const m = location.hash.match(/^#q=(.*)$/);
   if (m) $("#q").value = decodeURIComponent(m[1]);
-  render(); renderSide(); renderToday();
+  let back = null; try { back = JSON.parse(sessionStorage.getItem("tabPos")); } catch {}
+  if (back && back.tab === tab && back.p && !m) tabPos[tab] = back.p;
+  const restored = browsing() && restorePos();
+  if (!restored) render();
+  renderSide(); renderToday();
+  if (restored) window.scrollTo(0, Math.min(tabPos[tab].y, document.documentElement.scrollHeight - innerHeight));  // 上の帯が出た分を合わせ直す
   loadIndex().then(renderSide);
 })();
 

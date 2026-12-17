@@ -73,6 +73,20 @@ const shots = process.argv[3];
     await p.locator('#totop').click(); await p.waitForTimeout(1200);
     const ty = await p.evaluate(() => scrollY); console.log(`[${name}] totop scrollY after click:`, ty);
     if (ty > 5 || await p.locator('#totop.show').count()) { errors++; console.log(`[${name}] NG: totop did not go to top`); }
+    // タブごとの位置の記憶：別のタブへ行って戻ると前の位置へ。同じタブをもう一度押すと先頭へ。読み込み直しでも戻る
+    await p.evaluate(() => scrollTo(0, 1200)); await p.waitForTimeout(200);
+    await p.locator('#tabs [data-tab]:not([data-tab=all]):not([data-tab=picks])').first().click(); await p.waitForTimeout(200);
+    const py1 = await p.evaluate(() => scrollY);
+    await p.locator('#tabs [data-tab=all]').click(); await p.waitForTimeout(200);
+    const py2 = await p.evaluate(() => scrollY);
+    await p.locator('#tabs [data-tab=all]').click(); await p.waitForTimeout(200);
+    const py3 = await p.evaluate(() => scrollY);
+    await p.evaluate(() => scrollTo(0, 900)); await p.waitForTimeout(200);
+    await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 }); await p.waitForTimeout(300);
+    const py4 = await p.evaluate(() => scrollY);
+    console.log(`[${name}] tab position: other=${py1} back=${py2} again=${py3} reload=${py4}`);
+    if (py1 > 5 || Math.abs(py2 - 1200) > 5 || py3 > 5 || Math.abs(py4 - 900) > 5) { errors++; console.log(`[${name}] NG: tab scroll position not remembered`); }
+    await p.evaluate(() => { sessionStorage.removeItem('tabPos'); scrollTo(0, 0); });
     // 急上昇：直近に報じる媒体が急に増えたニュースに印が出る
     const ups = await p.locator('main .badge.up').count();
     console.log(`[${name}] rising badges:`, ups);
