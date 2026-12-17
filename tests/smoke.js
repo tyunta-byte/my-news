@@ -158,6 +158,16 @@ const shots = process.argv[3];
     const memoEd = await p.locator('main [data-memoinput]').count(), memoN = await p.locator('main .memo').count();
     console.log(`[${name}] pick memo:`, JSON.stringify(memoTxt), '| saved', memoLs, '| shown', memoN, '| editor left', memoEd);
     if (!memoTxt.includes('あとで<b>詳しく</b>読む') || memoLs !== 1 || memoN !== 1 || memoEd) { errors++; console.log(`[${name}] NG: pick memo`); }
+    // 今日中に読む：2件目に ⏰ を付けると上にまとまり見出しが出る（ブラウザに保存）、もう一度押すと外れる
+    const td2 = await p.locator('main article h3').nth(1).textContent();
+    await p.locator('main [data-today]').nth(1).click(); await p.waitForTimeout(150);
+    const tdTop = await p.locator('main article h3').first().textContent(), tdSep = await p.locator('main .daysep.tdsep').textContent().catch(() => '');
+    const tdLs = await p.evaluate(() => JSON.parse(localStorage.getItem('picks')).filter(x => x.td).length), tdSide = await p.locator('#picks li').first().textContent();
+    if (shots) await p.screenshot({ path: `${shots}/${name}-today.png` });
+    await p.locator('main [data-today].on').click(); await p.waitForTimeout(150);
+    const tdOff = await p.locator('main .daysep').count() + await p.locator('main [data-today].on').count();
+    console.log(`[${name}] read today:`, JSON.stringify(tdSep), '| moved', tdTop === td2, '| saved', tdLs, '| side', tdSide.startsWith('⏰'), '| off', tdOff);
+    if (tdTop !== td2 || !tdSep.includes('今日中に読む 1件') || tdLs !== 1 || !tdSide.startsWith('⏰') || tdOff) { errors++; console.log(`[${name}] NG: read today`); }
     // マイピックの書き出し：表示中のピックの見出しとリンクがコピーされる
     await p.evaluate(() => { window.__copied = null; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied = t; } } }); } catch (e) {} });
     await p.locator('[data-exportpicks]').click(); await p.waitForTimeout(150);

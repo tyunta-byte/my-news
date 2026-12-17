@@ -209,6 +209,9 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .memobtn { flex:none; background:none; border:1px solid var(--line); border-radius:999px; padding:2px 10px; font-size:12px;
              font-weight:700; color:var(--sub); cursor:pointer; white-space:nowrap; }
   .memobtn:hover { color:var(--pick); border-color:var(--pick); }
+  .tdbtn.on { background:#f08c00; border-color:#f08c00; color:#fff; }
+  .tdbtn.on:hover { color:#fff; border-color:#f08c00; }
+  .daysep.tdsep { color:#e67700; }
   .memo { margin:6px 0 0; padding:6px 10px; border-left:3px solid var(--pick); background:color-mix(in srgb, var(--pick) 8%, transparent);
           border-radius:0 6px 6px 0; font-size:13px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
   .memoed { margin:6px 0 0; display:flex; flex-direction:column; gap:6px; }
@@ -289,7 +292,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     .row h3 { font-size:calc(14px * var(--fs)); }
     .row .sum { display:none; }
     .row .meta .srcname { display:none; }
-    .sharebtn { padding:2px 9px; } .sharebtn .lbl { display:none; }
+    .sharebtn { padding:2px 9px; } .sharebtn .lbl, .tdbtn .lbl { display:none; }
     .hero .thumb { height:160px; }
     .hero h2 { font-size:calc(18px * var(--fs)); }
   }
@@ -1032,6 +1035,16 @@ function saveMemo(l, text) {
   if (text !== old) toast(text ? "メモを保存しました" : "メモを消しました", text ? null : { label:"元に戻す", fn: () => {
     const q = picks.find(x => x.l === l); if (q) { q.m = old; store.set("picks", picks); render(); renderSide(); } } });
 }
+// 今日中に読む：ピックに日本時間の日付 td を付け、その日のうちはマイピックの上にまとめる（日付が変わると印は自然に消える）
+const isTodayPick = p => !!p.td && p.td === jstDay(Date.now());
+const todayFirst = list => [...list.filter(isTodayPick), ...list.filter(p => !isTodayPick(p))];
+function toggleToday(l) {
+  const p = picks.find(x => x.l === l); if (!p) return;
+  const on = !isTodayPick(p);
+  if (on) p.td = jstDay(Date.now()); else delete p.td;
+  store.set("picks", picks); render(); renderSide();
+  toast(on ? "⏰ 今日中に読むピックにしました" : "「今日中に読む」を外しました");
+}
 // マイピックの絞り込み：見出し・媒体・メモに、空白で区切った語をすべて含むピックだけ表示（全角半角・大文字小文字は区別しない）
 let pickQ = "";
 const pickWords = () => nz(pickQ).split(/\s+/).filter(Boolean);
@@ -1051,7 +1064,10 @@ function renderPickBody() {
   const ws = pickWords(), all = pickQueryFilter(picks).map(p => ({ ...p, g:p.g || [], _h:"" }));
   const nDone = all.filter(i => read.has(i.l)).length, nNew = all.length - nDone;
   if (!["all", "unread", "done"].includes(pickView)) pickView = "all";
-  const items = all.filter(i => pickView === "all" || (pickView === "done") === read.has(i.l));
+  const items = todayFirst(all.filter(i => pickView === "all" || (pickView === "done") === read.has(i.l)));
+  const nToday = items.filter(isTodayPick).length;
+  const sep = (i, k) => !nToday ? "" : k === 0 ? `<div class="daysep tdsep">⏰ 今日中に読む ${nToday}件</div>`
+    : k === nToday ? '<div class="daysep">そのほかのピック</div>' : "";
   const b = (k, l, n) => `<button class="btn ${pickView === k ? "on" : ""}" data-pickview="${k}" aria-pressed="${pickView === k}">${l} ${n}</button>`;
   const done = '<span class="badge done" title="開いたことのある記事">✓ 読了</span>';
   const empty = !picks.length ? "気になる記事の「＋ ピック」を押すとここに保存されます"
@@ -1059,7 +1075,8 @@ function renderPickBody() {
     : pickView === "unread" ? "未読のピックはありません 🎉" : "まだ読み終えたピックはありません";
   const memo = i => { const h = memoHtml(i); return ws.length && memoEdit !== i.l && i.m ? `<p class="memo" title="メモ">📝 ${hl(i.m, ws)}</p>` : h; };
   box.innerHTML = `${picks.length ? `<div class="filters pickview">${b("all", "すべて", all.length)}${b("unread", "未読", nNew)}${b("done", "読了", nDone)}${items.length ? `<button class="btn exp" data-exportpicks title="表示中のピックの見出しとリンクをまとめてコピー（メモやメールに貼れます）">📋 書き出し</button>` : ""}</div>` : ""}
-    <div class="feed">${items.length ? items.map(i => rowHtml(i, ws, (read.has(i.l) ? done : "") +
+    <div class="feed">${items.length ? items.map((i, k) => sep(i, k) + rowHtml(i, ws, (read.has(i.l) ? done : "") +
+        `<button class="memobtn tdbtn ${isTodayPick(i) ? "on" : ""}" data-today="${esc(i.l)}" aria-pressed="${isTodayPick(i)}" title="${isTodayPick(i) ? "「今日中に読む」を外す" : "今日中に読むピックとして上にまとめる（日付が変わると外れます）"}">⏰<span class="lbl"> 今日中</span></button>` +
         `<button class="memobtn" data-memo="${esc(i.l)}" title="このピックに一言メモを付ける">📝 ${i.m ? "メモを編集" : "メモ"}</button>`, memo(i))).join("")
       : `<div class="empty">${empty}</div>`}</div>`;
 }
@@ -1136,7 +1153,7 @@ function renderSide() {
   renderHist();
   $("#pickCount").textContent = picks.length ? `${picks.length}件` : "";
   $("#picks").innerHTML = picks.length
-    ? picks.slice(0, 6).map(p => `<li class="${read.has(p.l) ? "read" : ""}"><a href="${esc(p.l)}" target="_blank" rel="noopener" data-link="${esc(p.l)}"${p.m ? ` title="📝 ${esc(p.m)}"` : ""}>${esc(p.t)}</a></li>`).join("")
+    ? todayFirst(picks).slice(0, 6).map(p => `<li class="${read.has(p.l) ? "read" : ""}"><a href="${esc(p.l)}" target="_blank" rel="noopener" data-link="${esc(p.l)}"${p.m ? ` title="📝 ${esc(p.m)}"` : ""}>${isTodayPick(p) ? '<span title="今日中に読む">⏰ </span>' : ""}${esc(p.t)}</a></li>`).join("")
     : '<li class="small">まだありません</li>';
 
   const up = new Date(meta.updated).toLocaleString("ja-JP", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" });
@@ -1301,6 +1318,8 @@ document.addEventListener("click", e => {
   if (pv) { pickView = pv.dataset.pickview; store.set("pickView", pickView); renderPickBody(); return; }
   if (e.target.closest("[data-pickqclear]")) { pickQ = ""; render(); $("main [data-pickq]")?.focus(); return; }
   if (e.target.closest("[data-exportpicks]")) { exportPicks(); return; }
+  const td = e.target.closest("[data-today]");
+  if (td) { toggleToday(td.dataset.today); return; }
   const me = e.target.closest("[data-memo]");
   if (me) { memoEdit = me.dataset.memo; render();
     const ta = [...document.querySelectorAll("[data-memoinput]")].find(x => x.dataset.memoinput === memoEdit);
