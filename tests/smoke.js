@@ -193,6 +193,20 @@ const shots = process.argv[3];
     await p.locator('#toast button').click(); await p.waitForTimeout(150);
     if (await p.locator('main article.read').count() !== ar0 || !await p.locator('main [data-allread]').count()) { errors++; console.log(`[${name}] NG: undo mark all read`); }
     await p.evaluate(() => localStorage.removeItem('read'));
+    // 見出しの読み上げ：音声合成を差し替えて、見出しが順に渡され、次へ・読み終わり・止めるが働くか確かめる
+    await p.evaluate(() => { window.__spoken = []; speechSynthesis.speak = u => { window.__spoken.push(u); }; speechSynthesis.cancel = () => {}; });
+    const h0 = (await p.locator('main article h2, main article h3').first().textContent()).trim();
+    await p.locator('main [data-tts]').click(); await p.waitForTimeout(150);
+    const tn1 = await p.locator('#ttsN').textContent(), sp1 = await p.evaluate(() => window.__spoken.map(u => u.text));
+    const spk1 = await p.locator('main article.speaking').count();
+    if (shots) await p.screenshot({ path: `${shots}/${name}-tts.png` });
+    await p.locator('#ttsNext').click(); await p.waitForTimeout(100);
+    await p.evaluate(() => window.__spoken.at(-1).onend()); await p.waitForTimeout(500);
+    const tn2 = await p.locator('#ttsN').textContent(), sp2 = await p.evaluate(() => window.__spoken.length);
+    console.log(`[${name}] tts:`, tn1, '→', tn2, '| spoken', sp2, '| first', sp1[0], '| marked', spk1);
+    if (sp1[0] !== h0 || !/^🔈 1\//.test(tn1) || !/^🔈 3\//.test(tn2) || sp2 !== 3 || spk1 !== 1) { errors++; console.log(`[${name}] NG: tts`); }
+    await p.locator('#ttsStop').click(); await p.waitForTimeout(100);
+    if (!await p.locator('#ttsbar').isHidden() || await p.locator('main article.speaking').count()) { errors++; console.log(`[${name}] NG: tts stop`); }
     // 検索ワードの候補：入力欄に触れると候補が出て、文字を打つと絞られ、選ぶとその語で検索する
     await p.evaluate(() => localStorage.setItem('savedSearches', JSON.stringify([{ q: '雇用保険 高齢者' }, { q: 'enzyme', seen: '2000-01-01T00:00:00Z' }])));
     await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });

@@ -259,6 +259,19 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .allread { border:1px solid var(--line); background:var(--card); color:var(--sub); border-radius:999px; padding:3px 10px;
              font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
   .allread:hover { color:var(--pick); border-color:var(--pick); }
+  /* 見出しの読み上げ：画面下の操作バーと、読んでいる記事の印 */
+  .ttsbar { position:fixed; left:16px; bottom:calc(20px + env(safe-area-inset-bottom, 0px)); z-index:40;
+            width:min(560px, calc(100vw - 88px)); display:flex; align-items:center; gap:8px; padding:8px 10px 8px 14px;
+            background:var(--card); color:var(--text); border:1px solid var(--accent); border-radius:999px;
+            box-shadow:0 4px 14px rgba(0,0,0,.25); font-size:13px; }
+  .ttsbar[hidden] { display:none; }
+  .ttsbar .n { font-weight:700; color:var(--accent); white-space:nowrap; }
+  .ttsbar .tt { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ttsbar button { border:1px solid var(--line); background:var(--bg); color:var(--text); border-radius:999px; padding:5px 10px;
+                   font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .ttsbar button:hover { border-color:var(--accent); }
+  @media (min-width:700px) { .ttsbar { left:50%; transform:translateX(-50%); } }
+  article.speaking { box-shadow:inset 4px 0 0 var(--accent); background:color-mix(in srgb, var(--accent) 8%, var(--card)); }
   .sec-title .cnt { display:flex; align-items:center; gap:8px; white-space:nowrap; }
   .daysep { padding:6px 16px; background:var(--bg); border-bottom:1px solid var(--line);
             font-size:12px; font-weight:700; color:var(--sub); }
@@ -366,6 +379,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
 <div class="offline" id="offline" role="status">📴 オフライン：前回読み込んだニュースを表示中</div>
 <button class="newpill" id="newpill" type="button" hidden></button>
 <button class="totop" id="totop" type="button" aria-label="ページの先頭に戻る" title="先頭に戻る" tabindex="-1">↑</button>
+<div class="ttsbar" id="ttsbar" role="region" aria-label="見出しの読み上げ" hidden><span class="n" id="ttsN"></span><span class="tt" id="ttsT" aria-live="polite"></span><button type="button" id="ttsNext" title="次の見出しへ">⏭ 次へ</button><button type="button" id="ttsStop" title="読み上げを止める">■ 止める</button></div>
 <div class="today" id="today" hidden><div class="in" id="todayIn"></div></div>
 <div class="bar"><div class="in">
   <div class="logo" id="home">My<b>News</b></div>
@@ -425,6 +439,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
       <p class="sec-title"><span>このサイトについて</span></p>
       <p class="small" id="stats"></p>
       <p class="small kbhelp">⌨ キーボード：<kbd>j</kbd>/<kbd>k</kbd> 次・前の記事、<kbd>o</kbd> 開く、<kbd>p</kbd> ピック、<kbd>/</kbd> 検索、<kbd>Esc</kbd> 検索を抜ける</p>
+      <p class="small ttshelp">🔈 「読み上げ」を押すと、表示中の一覧の見出しを上から順に読み上げます（端末の音声を使用）</p>
       <p class="small swhelp">👆 一覧を左右に大きくスワイプすると、隣のタブへ切り替わります</p>
       <details class="small"><summary>取得元一覧</summary><ul id="srcList"></ul></details>
       <details class="small st" id="stDet" hidden><summary id="stSum">取得元の状態</summary><div id="stBody"></div></details>
@@ -816,6 +831,7 @@ function renderTabs() {
 }
 
 function render() {
+  if (tts) queueMicrotask(ttsMark);  // 読み上げ中なら描き直した後も今の記事に印
   renderTabs();
   const q = $("#q").value.trim();
   renderQuick(!clusterView && tab !== "picks" && !q && period === "all");
@@ -842,7 +858,7 @@ function renderBrowse() {
       <a class="t" href="${esc(top.l)}" target="_blank" rel="noopener" data-link="${esc(top.l)}">${thumb(top)}<div class="body" style="padding-bottom:0"><h2>${esc(top.t)}</h2></div></a>
       <div class="body" style="padding-top:0">${metaHtml(top)}</div>
     </article>
-    <p class="sec-title"><span>${browseSort === "pop" ? "注目のニュース" : "新着"}（${span}）</span><span class="cnt">${items.length.toLocaleString()}件${items.some(i => !read.has(i.l))
+    <p class="sec-title"><span>${browseSort === "pop" ? "注目のニュース" : "新着"}（${span}）</span><span class="cnt">${items.length.toLocaleString()}件${ttsBtn()}${items.some(i => !read.has(i.l))
       ? `<button class="allread" data-allread title="このタブで表示中の記事をまとめて既読にする">✓ すべて既読</button>` : ""}</span></p>
     <div class="feed">${browseSort === "new" ? rowsWithDays(rest.slice(0, shown), []) : rest.slice(0, shown).map(i => rowHtml(i, [])).join("")}
       ${rest.length > shown ? `<button class="more" data-more>もっと見る（残り${(rest.length - shown).toLocaleString()}件）</button>` : ""}</div>`;
@@ -934,6 +950,7 @@ async function renderSearch(q) {
       <div class="head">
         <strong>${q ? `「${esc(q)}」` : srcFilter ? `🗞 ${esc(srcFilter)} の記事` : "すべての記事"}</strong>
         <span class="small">${items.length.toLocaleString()}件 ／ ${totalSearched.toLocaleString()}件中</span>
+        ${items.length ? ttsBtn("btn") : ""}
         ${q ? `<button class="btn ${isSaved ? "on" : ""}" data-save="${esc(q)}">${isSaved ? "★ 保存済み" : "☆ ワードを保存"}</button>` : ""}
       </div>
       <div class="filters">
@@ -1301,6 +1318,7 @@ document.addEventListener("click", e => {
   if (as) { srcFilter = as.dataset.allsrc; shown = 30; render(); $("#main").scrollIntoView({ block:"start" }); return; }
   if (e.target.closest("[data-more]")) { shown += 30; render(); return; }
   if (e.target.closest("[data-allread]")) { markAllRead(); return; }
+  if (e.target.closest("[data-tts]")) { ttsStart(); return; }
   const a = e.target.closest("a[data-link]");
   if (e.target.closest("[data-closerel]")) { e.target.closest(".related").remove(); return; }
   if (e.target.closest("[data-histall]")) { histAll = !histAll; renderHist(); return; }
@@ -1537,6 +1555,64 @@ $("#totop").addEventListener("click", () => {
   const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
   scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" }); $("#totop").blur();
 });
+// ---------- 見出しの読み上げ ----------
+// ブラウザ標準の音声合成で、押した時点の一覧（#main の記事）の見出しを上から順に読む。次へ・止めるは画面下のバー
+var canTTS = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+if (!canTTS) document.querySelector(".ttshelp")?.remove();
+function ttsBtn(cls = "allread") {
+  return "speechSynthesis" in window && "SpeechSynthesisUtterance" in window ? `<button class="${cls}" data-tts title="表示中の見出しを順に読み上げる">🔈 読み上げ</button>` : "";
+}
+var tts = null;  // { list:[{t, l}], i, tok }
+function ttsMark() {
+  document.querySelectorAll("article.speaking").forEach(a => a.classList.remove("speaking"));
+  const cur = tts && tts.list[tts.i];
+  if (!cur) return;
+  const a = document.querySelector(`#main a[data-link="${CSS.escape(cur.l)}"]`)?.closest("article");
+  if (a) { a.classList.add("speaking");
+    const r = a.getBoundingClientRect();
+    if (r.top < 60 || r.bottom > innerHeight - 80) a.scrollIntoView({ block:"center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+}
+function ttsSay() {
+  if (!tts) return;
+  if (tts.i >= tts.list.length) { ttsStop(); toast("読み上げが終わりました"); return; }
+  const cur = tts.list[tts.i], tok = ++tts.tok;
+  $("#ttsN").textContent = `🔈 ${tts.i + 1}/${tts.list.length}`;
+  $("#ttsT").textContent = cur.t;
+  ttsMark();
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(cur.t);
+  u.lang = /[ぁ-んァ-ン一-龥]/.test(cur.t) ? "ja-JP" : "en-US";
+  const v = speechSynthesis.getVoices().find(v => v.lang.replace("_", "-").startsWith(u.lang.slice(0, 2)));
+  if (v) u.voice = v;
+  u.rate = 1.05;
+  u.onend = () => { if (tts && tts.tok === tok) { tts.i++; setTimeout(ttsSay, 350); } };
+  u.onerror = e => { if (!tts || tts.tok !== tok || e.error === "interrupted" || e.error === "canceled") return;
+    ttsStop(); toast("この端末では読み上げできませんでした"); };
+  speechSynthesis.speak(u);
+}
+function ttsStart() {
+  if (!canTTS) return;
+  const seen = new Set(), list = [];
+  for (const a of document.querySelectorAll("#main article")) {
+    const h = a.querySelector("h2, h3"), l = a.querySelector("a[data-link]")?.dataset.link;
+    if (!h || !l || seen.has(l)) continue;
+    seen.add(l); list.push({ t: h.textContent.trim(), l });
+  }
+  if (!list.length) { toast("読み上げる見出しがありません"); return; }
+  tts = { list, i: 0, tok: 0 };
+  $("#ttsbar").hidden = false;
+  ttsSay();
+}
+function ttsStop() {
+  if (!tts) return;
+  tts = null; speechSynthesis.cancel();
+  $("#ttsbar").hidden = true; ttsMark();
+}
+$("#ttsNext").addEventListener("click", () => { if (tts) { tts.i++; ttsSay(); } });
+$("#ttsStop").addEventListener("click", ttsStop);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && tts && !e.target.closest?.("input, textarea")) ttsStop(); });
+addEventListener("pagehide", () => canTTS && speechSynthesis.cancel());
+
 // ---------- スワイプでタブ切り替え（スマホ） ----------
 // 一覧（#main）を横に大きく・素早く動かしたときだけ隣のタブへ。縦スクロールや横に流せる欄、文字の選択、
 // 画面端（ブラウザの「戻る」操作）、検索・絞り込み・まとめ表示中、メニューを開いているときは反応しない
