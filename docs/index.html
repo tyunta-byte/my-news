@@ -388,6 +388,14 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   details summary { cursor:pointer; }
   details ul { margin:6px 0 0; padding-left:18px; max-height:240px; overflow:auto; }
   /* 取得元の状態（status.json）：失敗している取得元を上に */
+  /* 設定の引っ越し（書き出し・読み込み） */
+  .bk { margin-top:4px; }
+  .bk p { margin:6px 0; }
+  .bk textarea { width:100%; box-sizing:border-box; background:var(--bg); color:inherit; border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:12px ui-monospace,monospace; resize:vertical; }
+  .bk-acts { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0; }
+  .bk-acts button { background:var(--bg); color:inherit; border:1px solid var(--line); border-radius:6px; padding:5px 10px; font-size:13px; cursor:pointer; }
+  .bk-acts button:hover { border-color:var(--sub); }
+  #bkMsg.ng { color:#e03131; }
   .st { margin-top:4px; }
   .st summary .ng { color:#e03131; font-weight:700; }
   .st ul { list-style:none; padding-left:0; }
@@ -467,6 +475,12 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
       <p class="small ttshelp">🔈 「読み上げ」を押すと、表示中の一覧の見出しを上から順に読み上げます（端末の音声を使用）</p>
       <p class="small swhelp">👆 一覧を左右に大きくスワイプすると、隣のタブへ切り替わります</p>
       <details class="small"><summary>取得元一覧</summary><ul id="srcList"></ul></details>
+      <details class="small bk" id="bkDet"><summary>💾 設定の引っ越し（書き出し・読み込み）</summary>
+        <p>ピック・メモ・ミュート・保存した検索・履歴・既読・表示設定などをまとめて文字（JSON）にします。新しい端末で下の欄に貼り付けて「読み込む」と同じ状態になります。</p>
+        <div class="bk-acts"><button type="button" id="bkOut">📋 書き出してコピー</button></div>
+        <textarea id="bkText" rows="4" placeholder="ここに書き出した文字を貼り付け" spellcheck="false"></textarea>
+        <div class="bk-acts"><button type="button" id="bkIn">📥 読み込む</button><span id="bkMsg" role="status"></span></div>
+      </details>
       <details class="small st" id="stDet" hidden><summary id="stSum">取得元の状態</summary><div id="stBody"></div></details>
     </div>
   </aside>
@@ -761,6 +775,31 @@ async function copyText(text, okMsg) {
     toast(ok ? okMsg : "コピーできませんでした");
   } catch (e) { toast("コピーできませんでした"); }
 }
+// 設定の引っ越し：ブラウザに保存した設定を JSON にまとめてコピー／貼り付けた JSON を読み込んで再読み込み
+const BK_KEYS = ["picks", "muteWords", "muteSources", "savedSearches", "history", "read", "tabSeen", "tabOrder", "tabHidden",
+  "theme", "fontSize", "compact", "en", "hideRead", "folded", "pickView", "searchView", "browseSort"];
+function exportSettings() {
+  const data = {};
+  for (const k of BK_KEYS) { try { const v = localStorage.getItem(k); if (v !== null) data[k] = JSON.parse(v); } catch (e) {} }
+  const text = JSON.stringify({ app: "my-news", v: 1, at: new Date().toISOString(), data });
+  $("#bkText").value = text;
+  copyText(text, `設定をコピーしました（ピック${(data.picks || []).length}件ほか）`);
+}
+function importSettings() {
+  const msg = (t, ng) => { const m = $("#bkMsg"); m.textContent = t; m.classList.toggle("ng", !!ng); };
+  let obj;
+  try { obj = JSON.parse($("#bkText").value.trim()); } catch (e) { return msg("読み込めませんでした（書き出した文字をそのまま貼り付けてください）", true); }
+  if (!obj || obj.app !== "my-news" || !obj.data || typeof obj.data !== "object") return msg("My News の設定ではないようです", true);
+  const keys = BK_KEYS.filter(k => k in obj.data);
+  if (!keys.length) return msg("読み込める設定がありません", true);
+  const n = Array.isArray(obj.data.picks) ? obj.data.picks.length : 0;
+  if (!confirm(`この端末の設定を置き換えます（ピック${n}件ほか${keys.length}項目）。よろしいですか？`)) return;
+  for (const k of keys) store.set(k, obj.data[k]);
+  msg("読み込みました。画面を読み込み直します…");
+  setTimeout(() => location.reload(), 600);
+}
+$("#bkOut").addEventListener("click", exportSettings);
+$("#bkIn").addEventListener("click", importSettings);
 // マイピックの書き出し：表示中のピック（すべて／未読／読了・絞り込み欄に従う）を「・見出し（媒体）＋リンク」の形でコピー
 function exportPicks() {
   const items = pickQueryFilter(picks).filter(i => pickView === "all" || (pickView === "done") === read.has(i.l));

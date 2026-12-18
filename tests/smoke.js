@@ -363,6 +363,23 @@ const shots = process.argv[3];
     if (shots) { await p.evaluate(() => document.querySelector('#toast')?.classList.remove('show')); await p.waitForTimeout(250);
       await p.locator('#stDet').locator('..').screenshot({ path: `${shots}/${name}-status.png` }); }
     if (await p.evaluate(() => document.documentElement.scrollWidth - innerWidth) > 1) { errors++; console.log(`[${name}] NG: status list overflows`); }
+    // 設定の引っ越し：書き出した JSON を読み込むと設定が置き換わる（壊れた文字は読み込まない）
+    await p.locator('#bkDet > summary').click(); await p.locator('#bkOut').click(); await p.waitForTimeout(150);
+    const bkText = await p.locator('#bkText').inputValue(); const bk = JSON.parse(bkText || '{}');
+    console.log(`[${name}] settings export:`, Object.keys(bk.data || {}).join(','));
+    if (bk.app !== 'my-news' || !bk.data || !('muteWords' in bk.data)) { errors++; console.log(`[${name}] NG: settings export broken`); }
+    if (shots) await p.locator('#bkDet').screenshot({ path: `${shots}/${name}-backup.png` });
+    await p.locator('#bkText').fill('{こわれた'); await p.locator('#bkIn').click();
+    if (!/読み込めません/.test(await p.locator('#bkMsg').textContent())) { errors++; console.log(`[${name}] NG: bad settings not rejected`); }
+    const origMute = bk.data.muteWords;
+    bk.data.muteWords = ['引っ越しテスト語'];
+    await p.locator('#bkText').fill(JSON.stringify(bk));
+    p.once('dialog', d => d.accept());
+    await Promise.all([p.waitForEvent('load'), p.locator('#bkIn').click()]); await p.waitForSelector('.hero', { timeout: 10000 });
+    const mwAfter = await p.evaluate(() => localStorage.getItem('muteWords'));
+    if (!/引っ越しテスト語/.test(mwAfter || '')) { errors++; console.log(`[${name}] NG: settings import did not apply`, mwAfter); }
+    await p.evaluate(m => m === undefined ? localStorage.removeItem('muteWords') : localStorage.setItem('muteWords', JSON.stringify(m)), origMute);
+    await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
     await p.evaluate(() => scrollTo(0, 0));
     // 文字サイズ：大にすると見出しが大きくなり、再読み込みしても保たれる
     const h3size = () => p.locator('.row h3').first().evaluate(e => parseFloat(getComputedStyle(e).fontSize));
