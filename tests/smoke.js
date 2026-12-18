@@ -149,6 +149,21 @@ const shots = process.argv[3];
     const un = await p.locator('main article').count(), und = await p.locator('main .badge.done').count();
     await p.locator('[data-pickview=all]').click(); await p.waitForTimeout(100);
     if (shots) await p.screenshot({ path: `${shots}/${name}-pickbadge.png` });
+    // マイピックの並び替え：媒体順・記事の新しい順に切り替えると並びが変わり、選択がブラウザに保存される
+    { await p.evaluate(() => { const ps = JSON.parse(localStorage.getItem('picks')); ps[0].s = 'ん媒体'; ps[1].s = 'あ媒体'; ps[0].t = 'テスト記事 甲'; ps[1].t = 'テスト記事 乙';
+        ps[0].d = new Date(Date.now() - 864e5).toISOString(); localStorage.setItem('picks', JSON.stringify(ps)); });
+      await p.reload(); await p.waitForSelector('#tabs [data-tab=picks]', { timeout: 10000 }); await p.waitForTimeout(300);
+      if (!(await p.locator('main [data-picksort]').count())) { await p.locator('#tabs [data-tab=picks]').click(); await p.waitForTimeout(150); }
+      const h0 = await p.locator('main article h3').first().textContent();
+      await p.locator('main [data-picksort]').selectOption('src'); await p.waitForTimeout(100);
+      const h1 = await p.locator('main article h3').first().textContent(), srcTxt = await p.locator('main article').first().textContent();
+      const ps = await p.evaluate(() => localStorage.getItem('pickSort'));
+      await p.locator('main [data-picksort]').selectOption('date'); await p.waitForTimeout(100);
+      const h2 = await p.locator('main article h3').first().textContent();
+      console.log(`[${name}] pick sort:`, JSON.stringify([h0, h1, h2]), ps);
+      if (h0 === h1 || !srcTxt.includes('あ媒体') || ps !== '"src"' || h2 !== h1) { errors++; console.log(`[${name}] NG: pick sort`); }
+      if (shots) await p.screenshot({ path: `${shots}/${name}-picksort.png` });
+      await p.locator('main [data-picksort]').selectOption('picked'); await p.waitForTimeout(100); }
     // 未読のピックを開くとタブの数が消える（開いたタブは popup になるので閉じる）
     const pop = p.context().waitForEvent('page', { timeout: 3000 }).catch(() => null);
     await p.locator('main article:not(.read) a[data-link]').first().click({ modifiers: [] });
