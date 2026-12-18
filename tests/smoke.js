@@ -87,6 +87,14 @@ const shots = process.argv[3];
     console.log(`[${name}] tab position: other=${py1} back=${py2} again=${py3} reload=${py4}`);
     if (py1 > 5 || Math.abs(py2 - 1200) > 5 || py3 > 5 || Math.abs(py4 - 900) > 5) { errors++; console.log(`[${name}] NG: tab scroll position not remembered`); }
     await p.evaluate(() => { sessionStorage.removeItem('tabPos'); scrollTo(0, 0); });
+    // 総合タブのジャンル別「今日の件数」：棒を押すとそのタブへ
+    const gbn = await p.locator('#main .gbars button').count(); console.log(`[${name}] genre bars:`, gbn);
+    if (!gbn) { errors++; console.log(`[${name}] NG: genre bars missing on all tab`); }
+    else { const gb = p.locator('#main .gbars button:not(.z)').first(); const gid = await gb.getAttribute('data-tab');
+      await gb.click(); await p.waitForTimeout(200);
+      const cur = await p.locator('#tabs button.on').getAttribute('data-tab');
+      if (cur !== gid || await p.locator('#main .gbars').count()) { errors++; console.log(`[${name}] NG: genre bar did not switch tab (${gid} -> ${cur})`); }
+      await p.locator('#tabs [data-tab=all]').click(); await p.waitForTimeout(200); await p.evaluate(() => { sessionStorage.removeItem('tabPos'); scrollTo(0, 0); }); }
     // スワイプでタブ切り替え（スマホ）：左へ大きく動かすと次のタブ、右へで戻る。縦に動かしたときは変わらない
     if (name === 'mobile') {
       const swipe = (x0, y0, x1, y1) => p.evaluate(([x0, y0, x1, y1]) => {

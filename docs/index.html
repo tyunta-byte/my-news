@@ -221,6 +221,20 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .memoed .row2 { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
   .memoed .row2 small { color:var(--sub); font-size:11px; margin-left:auto; }
   .sortbar { display:flex; gap:6px; margin:0 0 10px; }
+  /* 総合タブ：ジャンル別の今日の件数（押すとそのタブへ） */
+  .gbars { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:4px 10px; margin:0 0 12px; padding:8px 10px 10px;
+           background:var(--card); border:1px solid var(--line); border-radius:8px; }
+  .gbars .gt { grid-column:1/-1; display:flex; justify-content:space-between; font-size:11px; color:var(--sub); font-weight:700; }
+  .gbars button { display:flex; flex-direction:column; gap:3px; min-width:0; padding:4px 2px; background:none; border:0; border-radius:4px;
+                  color:var(--text); cursor:pointer; text-align:left; font:inherit; }
+  .gbars button:hover { background:color-mix(in srgb, var(--pick) 8%, transparent); }
+  .gbars .lb { display:flex; gap:4px; font-size:12px; line-height:1.3; min-width:0; }
+  .gbars .lb span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .gbars .lb b { margin-left:auto; flex:none; font-size:12px; color:var(--sub); font-variant-numeric:tabular-nums; }
+  .gbars .bar { height:5px; border-radius:3px; background:var(--line); overflow:hidden; }
+  .gbars .bar i { display:block; height:100%; background:var(--pick); border-radius:3px; }
+  .gbars .z .lb { color:var(--sub); }
+  @media (max-width:420px) { .gbars { gap:2px 8px; padding:6px 8px 8px; } .gbars .lb { font-size:11px; } .gbars .lb b { font-size:11px; } }
   .subf { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
   .en { border:1px solid var(--line); border-radius:3px; padding:0 4px; font-size:10px; }
   .pickbtn { margin-left:auto; flex:none; background:none; border:1px solid var(--line); border-radius:999px; padding:2px 10px;
@@ -855,6 +869,22 @@ function render() {
   renderBrowse();
 }
 
+// 総合タブの上：ジャンル別の「今日（日本時間）」の件数を小さな横棒で（同じニュースは1件、英語・ミュートの設定に従う。押すとそのタブへ）
+function genreBarsHtml() {
+  const en = $("#en").checked, today = jstDay(Date.now());
+  const items = collapse(latest.filter(i => jstDay(i.d) === today && (en || !i.en) && !isMuted(i)));
+  const gs = midTabs().filter(g => !tabHidden.includes(g.id));
+  const cnt = Object.fromEntries(gs.map(g => [g.id, 0]));
+  for (const i of items) { if (!i.g.length) { if ("other" in cnt) cnt.other++; } else for (const id of i.g) if (id in cnt) cnt[id]++; }
+  const max = Math.max(1, ...Object.values(cnt));
+  if (!items.length || !gs.length) return "";
+  return `<nav class="gbars" aria-label="ジャンル別の今日の件数"><div class="gt"><span>📊 今日のジャンル別件数</span><span>押すとそのタブへ</span></div>` +
+    gs.map(g => { const n = cnt[g.id];
+      return `<button data-tab="${g.id}" class="${n ? "" : "z"}" title="${esc(g.name)}：今日 ${n}件" aria-label="${esc(g.name)} 今日${n}件">` +
+        `<span class="lb"><span>${g.emoji ? g.emoji + " " : ""}${esc(g.name)}</span><b>${n.toLocaleString()}</b></span>` +
+        `<span class="bar"><i style="width:${n ? Math.max(4, Math.round(n / max * 100)) : 0}%"></i></span></button>`; }).join("") + `</nav>`;
+}
+
 function renderBrowse() {
   const g = meta.genres.find(g => g.id === tab);
   const sub = subFilterHtml(latest);
@@ -863,9 +893,10 @@ function renderBrowse() {
   const sortbar = `<div class="sortbar"><button class="btn ${browseSort === "pop" ? "on" : ""}" data-bsort="pop">🔥 注目</button>
     <button class="btn ${browseSort === "new" ? "on" : ""}" data-bsort="new">🕒 新着</button></div>`;
   const span = g?.browse_days ? `ニュースは直近${meta.latest_hours || 48}時間・論文は直近${g.browse_days}日` : `直近${meta.latest_hours || 48}時間`;
-  if (!items.length) { $("#main").innerHTML = `${sortbar}${sub}<div class="feed"><div class="empty">該当する記事はありません</div></div>`; return; }
+  const gb = tab === "all" ? genreBarsHtml() : "";
+  if (!items.length) { $("#main").innerHTML = `${sortbar}${gb}${sub}<div class="feed"><div class="empty">該当する記事はありません</div></div>`; return; }
   const [top, ...rest] = items;
-  $("#main").innerHTML = `${sortbar}${sub}
+  $("#main").innerHTML = `${sortbar}${gb}${sub}
     <article class="hero ${read.has(top.l) ? "read" : ""}">
       <a class="t" href="${esc(top.l)}" target="_blank" rel="noopener" data-link="${esc(top.l)}">${thumb(top)}<div class="body" style="padding-bottom:0"><h2>${esc(top.t)}</h2></div></a>
       <div class="body" style="padding-top:0">${metaHtml(top)}</div>
