@@ -62,6 +62,10 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .sugg button small { color:var(--sub); font-size:11px; flex:none; }
   .sugg button mark { background:none; color:var(--accent); font-weight:700; }
   .sugg button:hover, .sugg button.on { background:var(--bg); }
+  .sugg li.rq { display:flex; align-items:center; }
+  .sugg li.rq button[role=option] { flex:1; min-width:0; }
+  .sugg li.rq button.rqx { width:auto; flex:none; padding:8px 14px; color:var(--sub); font-size:15px; }
+  .sugg li.rq button.rqx:hover { color:var(--text); }
 
   .tabs { background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
   .tabs .in { max-width:1080px; margin:0 auto; padding:0 8px; display:flex; overflow-x:auto; }
@@ -560,6 +564,7 @@ function renderHist() {
       `<button class="btn" data-histclear>🗑 履歴を消す</button>` : "";
 }
 let saved = store.get("savedSearches", []);
+let recentQ = store.get("recentQ", []);     // 最近検索した語（新しい順・最大5件）
 let muted = store.get("muteWords", []);   // 見たくない語（含む記事を隠す）
 let mutedSrc = store.get("muteSources", []);  // 見たくない媒体（その媒体の記事を隠す）
 const muteN = () => muted.length + mutedSrc.length;
@@ -776,7 +781,7 @@ async function copyText(text, okMsg) {
   } catch (e) { toast("コピーできませんでした"); }
 }
 // 設定の引っ越し：ブラウザに保存した設定を JSON にまとめてコピー／貼り付けた JSON を読み込んで再読み込み
-const BK_KEYS = ["picks", "muteWords", "muteSources", "savedSearches", "history", "read", "tabSeen", "tabOrder", "tabHidden",
+const BK_KEYS = ["picks", "muteWords", "muteSources", "savedSearches", "recentQ", "history", "read", "tabSeen", "tabOrder", "tabHidden",
   "theme", "fontSize", "compact", "en", "hideRead", "folded", "pickView", "searchView", "browseSort"];
 function exportSettings() {
   const data = {};
@@ -1272,19 +1277,22 @@ function showSugg() {
     return k < 0 ? esc(w) : esc(w.slice(0, k)) + "<mark>" + esc(w.slice(k, k + last.length)) + "</mark>" + esc(w.slice(k + last.length)); };
   const cur = nz(raw.trim());
   // 入力が空なら保存した検索と話題の上位、入力中なら最後の語を含む候補（前の語はそのまま残す）
-  const sv = saved.map(s => s.q).filter(q => !cur || (nz(q).includes(cur) && nz(q) !== cur)).slice(0, 5);
+  const rq = recentQ.filter(q => !cur || (nz(q).includes(cur) && nz(q) !== cur)).slice(0, 5);
+  const sv = saved.map(s => s.q).filter(q => !rq.includes(q) && (!cur || (nz(q).includes(cur) && nz(q) !== cur))).slice(0, 5);
   const tw = trendWords.filter(([w]) => !head.some(h => nz(h) === nz(w)) && (!last || (nz(w).includes(last) && nz(w) !== last)))
     .sort((a, b) => !last ? 0 : (nz(b[0]).startsWith(last) - nz(a[0]).startsWith(last)) || b[1] - a[1])
-    .slice(0, cur ? 6 : 8).map(([w, n]) => [[...head, w].join(" "), w, n]).filter(([q]) => !sv.includes(q));
-  if (!sv.length && !tw.length) return hideSugg();
+    .slice(0, cur ? 6 : 8).map(([w, n]) => [[...head, w].join(" "), w, n]).filter(([q]) => !sv.includes(q) && !rq.includes(q));
+  if (!rq.length && !sv.length && !tw.length) return hideSugg();
   $("#sugg").innerHTML =
+    (rq.length ? '<li class="gh">最近の検索</li>' + rq.map(q => `<li class="rq"><button type="button" role="option" data-q="${esc(q)}">🕘 <span>${esc(q)}</span></button>` +
+      `<button type="button" class="rqx" data-unrecent="${esc(q)}" aria-label="「${esc(q)}」を最近の検索から消す" title="消す">×</button></li>`).join("") : "") +
     (sv.length ? '<li class="gh">保存した検索</li>' + sv.map(q => `<li><button type="button" role="option" data-q="${esc(q)}">☆ <span>${esc(q)}</span></button></li>`).join("") : "") +
     (tw.length ? '<li class="gh">話題のキーワード</li>' + tw.map(([q, w, n]) =>
       `<li><button type="button" role="option" data-q="${esc(q)}"># <span>${head.length ? esc(head.join(" ")) + " " : ""}${hl(w)}</span><small>${n}件</small></button></li>`).join("") : "");
   suggAt = -1; $("#sugg").hidden = false; $("#q").setAttribute("aria-expanded", "true");
 }
 function moveSugg(d) {
-  const bs = [...document.querySelectorAll("#sugg button")]; if (!bs.length) return;
+  const bs = [...document.querySelectorAll("#sugg button[role=option]")]; if (!bs.length) return;
   suggAt = (suggAt + 1 + d + bs.length + 1) % (bs.length + 1) - 1;  // -1 は入力欄に戻る
   bs.forEach((b, i) => b.classList.toggle("on", i === suggAt));
   if (suggAt >= 0) bs[suggAt].scrollIntoView({ block:"nearest" });
@@ -1298,14 +1306,26 @@ $("#q").addEventListener("keydown", e => {
   if ($("#sugg").hidden) return;
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); moveSugg(e.key === "ArrowDown" ? 1 : -1); }
   else if (e.key === "Escape") hideSugg();
-  else if (e.key === "Enter" && suggAt >= 0) { e.preventDefault(); e.stopImmediatePropagation(); document.querySelectorAll("#sugg button")[suggAt].click(); }
+  else if (e.key === "Enter" && suggAt >= 0) { e.preventDefault(); e.stopImmediatePropagation(); document.querySelectorAll("#sugg button[role=option]")[suggAt].click(); }
+});
+// 最近検索した語：Enter・候補やキーワードを押したとき・入力欄から離れたときの語を覚える（同じ語は先頭へ、最大5件）
+function addRecent(q) {
+  q = (q || "").normalize("NFKC").trim().replace(/\s+/g, " ");
+  if (!q || q.length > 60) return;
+  recentQ = [q, ...recentQ.filter(x => nz(x) !== nz(q))].slice(0, 5); store.set("recentQ", recentQ);
+}
+$("#q").addEventListener("blur", () => setTimeout(() => addRecent($("#q").value), 150));
+$("#sugg").addEventListener("click", e => {
+  const x = e.target.closest("[data-unrecent]"); if (!x) return;
+  e.stopPropagation(); recentQ = recentQ.filter(q => q !== x.dataset.unrecent); store.set("recentQ", recentQ);
+  showSugg(); if ($("#sugg").hidden) $("#q").focus();
 });
 
 // ---------- 操作 ----------
 let timer;
 const resetFilters = () => { srcFilter = ""; shown = 30; clusterView = null; };
 $("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { resetFilters(); if (tab === "picks") tab = "all"; render(); }, 250); });
-$("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(timer); resetFilters(); render(); $("#q").blur(); } });
+$("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(timer); resetFilters(); addRecent($("#q").value); render(); $("#q").blur(); } });
 $("#clr").addEventListener("click", () => { $("#q").value = ""; period = "all"; resetFilters(); render(); });
 $("#home").addEventListener("click", () => { savePos(); delete tabPos.all; $("#q").value = ""; period = "all"; resetFilters(); markSeen(tab); tab = "all"; markSeen(tab); kind = "all"; hotOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); });
 for (const id of ["en", "hideRead"]) $("#" + id).addEventListener("change", e => { store.set(id, e.target.checked); render(); });
@@ -1355,7 +1375,7 @@ document.addEventListener("click", e => {
     if (same || !browsing() || !restorePos()) { render(); window.scrollTo(0, 0); } return; }
   const q = e.target.closest("[data-q]");
   if (q) { if (q.closest("#sugg")) { hideSugg(); $("#q").blur(); }
-    $("#q").value = q.dataset.q; period = "all"; resetFilters(); if (tab === "picks") tab = "all"; render(); window.scrollTo(0, 0); return; }
+    $("#q").value = q.dataset.q; addRecent(q.dataset.q); period = "all"; resetFilters(); if (tab === "picks") tab = "all"; render(); window.scrollTo(0, 0); return; }
   const sv = e.target.closest("[data-save]");
   if (sv) { const w = sv.dataset.save;
     saved = saved.some(s => s.q === w) ? saved.filter(s => s.q !== w) : [{ q:w, seen:newestD() }, ...saved];

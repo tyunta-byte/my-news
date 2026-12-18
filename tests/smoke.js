@@ -226,7 +226,7 @@ const shots = process.argv[3];
     await p.locator('#ttsStop').click(); await p.waitForTimeout(100);
     if (!await p.locator('#ttsbar').isHidden() || await p.locator('main article.speaking').count()) { errors++; console.log(`[${name}] NG: tts stop`); }
     // 検索ワードの候補：入力欄に触れると候補が出て、文字を打つと絞られ、選ぶとその語で検索する
-    await p.evaluate(() => localStorage.setItem('savedSearches', JSON.stringify([{ q: '雇用保険 高齢者' }, { q: 'enzyme', seen: '2000-01-01T00:00:00Z' }])));
+    await p.evaluate(() => { localStorage.setItem('savedSearches', JSON.stringify([{ q: '雇用保険 高齢者' }, { q: 'enzyme', seen: '2000-01-01T00:00:00Z' }])); localStorage.removeItem('recentQ'); });
     await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
     // 保存した検索の新着件数：前回開いた後の記事があれば「新着N」が出る
     const nw0 = await p.locator('#saved li:has([data-q="enzyme"]) .nw').textContent().catch(() => '');
@@ -247,6 +247,17 @@ const shots = process.argv[3];
     const hidden = await p.locator('#sugg').isHidden(), qv = await p.inputValue('#q');
     if (!hidden || qv !== pickQ || !(await p.locator('.sbox').count())) { errors++; console.log(`[${name}] NG: choosing suggestion did not search (${qv})`); }
     await p.fill('#q', ''); await p.waitForTimeout(300);
+    // 最近の検索：選んだ語が入力欄が空のときの候補の先頭に「最近の検索」として出て、× で消せる
+    await p.locator('#q').click(); await p.waitForTimeout(150);
+    const rq0 = await p.locator('#sugg li.rq button[role=option]').first().getAttribute('data-q').catch(() => null);
+    const gh0 = await p.locator('#sugg .gh').first().textContent().catch(() => '');
+    console.log(`[${name}] recent search:`, gh0, rq0);
+    if (shots) await p.screenshot({ path: `${shots}/${name}-recent.png` });
+    if (gh0 !== '最近の検索' || rq0 !== pickQ) { errors++; console.log(`[${name}] NG: recent search not shown`); }
+    await p.locator('#sugg li.rq .rqx').first().click(); await p.waitForTimeout(150);
+    const rq1 = await p.locator('#sugg li.rq').count(), rqs = await p.evaluate(() => JSON.parse(localStorage.getItem('recentQ') || '[]'));
+    if (rq1 !== 0 || rqs.length !== 0) { errors++; console.log(`[${name}] NG: recent search not removed (${rq1}, ${rqs})`); }
+    await p.keyboard.press('Escape'); await p.locator('#q').blur(); await p.waitForTimeout(200);
     await p.fill('#q', '雇用保険 高齢者'); await p.waitForTimeout(1200);
     const n = await p.locator('.sbox .small').first().textContent();
     console.log(`[${name}] search:`, n);
