@@ -457,6 +457,20 @@ const shots = process.argv[3];
     if (name === 'mobile') await p.locator('#quick [data-compactnext]').click(); else await p.locator('#compact').uncheck();
     if (!(await p.locator('#main .row .thumb:visible').count())) { errors++; console.log(`[${name}] NG: compact view did not turn off`); }
     await p.evaluate(() => localStorage.removeItem('compact'));
+    // 写真を小さく：写真が小さめの正方形になり見出しが広がる。再読み込みしても保たれ、戻すと元の大きさ
+    const tw = () => p.locator('#main .feed .row .thumb').first().evaluate(e => { const r = e.getBoundingClientRect(); return [r.width, r.height]; });
+    const hw = () => p.locator('#main .feed .row .txt').first().evaluate(e => e.getBoundingClientRect().width);
+    const [w0] = await tw(), sh0 = await hw();
+    if (name === 'mobile') await p.locator('#quick [data-stnext]').click(); else await p.locator('#smallThumb').check();
+    await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
+    const [w1, ht1] = await tw(), sh1 = await hw();
+    console.log(`[${name}] small thumb:`, w0, '->', w1, 'x', ht1, 'headline width', sh0, '->', sh1);
+    if (!(w1 < w0) || Math.abs(w1 - ht1) > 1 || !(sh1 > sh0)) { errors++; console.log(`[${name}] NG: small thumbnails not applied`); }
+    if (await p.evaluate(() => document.documentElement.scrollWidth - innerWidth) > 1) { errors++; console.log(`[${name}] NG: small thumbnails overflow`); }
+    if (shots) await p.screenshot({ path: `${shots}/${name}-smallthumb.png` });
+    if (name === 'mobile') await p.locator('#quick [data-stnext]').click(); else await p.locator('#smallThumb').uncheck();
+    if (!((await tw())[0] >= w0 - 1)) { errors++; console.log(`[${name}] NG: small thumbnails did not turn off`); }
+    await p.evaluate(() => localStorage.removeItem('smallThumb'));
     // 配色：ダークにすると背景が暗くなり、再読み込みしても保たれる。ライトに戻すと明るくなる
     const bg = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
     const lum = c => c.match(/\d+/g).slice(0, 3).reduce((a, x) => a + +x, 0);

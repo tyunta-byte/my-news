@@ -14,7 +14,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script>/* 画面がちらつかないよう、配色の設定を最初に反映 */
 try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
-      if (JSON.parse(localStorage.getItem("compact")) === true) document.documentElement.dataset.compact = ""; } catch {}</script>
+      if (JSON.parse(localStorage.getItem("compact")) === true) document.documentElement.dataset.compact = "";
+      if (JSON.parse(localStorage.getItem("smallThumb")) === true) document.documentElement.dataset.smallthumb = ""; } catch {}</script>
 <style>
   :root {
     --bg:#f3f3f1; --card:#fff; --text:#141414; --sub:#7a7a7a; --line:#e4e4e0;
@@ -323,6 +324,17 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   :root[data-compact] .hero a.t .body { padding-top:12px; }
   :root[data-compact] .hero h2 { font-size:calc(18px * var(--fs)); }
   :root[data-compact] .row .meta .srcname { display:inline; }
+  /* 写真を小さく：一覧の写真を小さめの正方形にして見出しの幅を広げる（data-smallthumb） */
+  :root[data-smallthumb] .row .thumb { width:64px; height:64px; }
+  :root[data-smallthumb] .row .thumb .em { font-size:22px; }
+  :root[data-smallthumb] .row .thumb .src { display:none; }
+  :root[data-smallthumb] .row .meta .srcname { display:inline; }
+  :root[data-smallthumb] .hero .thumb { height:130px; }
+  @media (max-width:600px) {
+    :root[data-smallthumb] .row .thumb { width:52px; height:52px; }
+    :root[data-smallthumb] .row .thumb .em { font-size:18px; }
+    :root[data-smallthumb] .hero .thumb { height:110px; }
+  }
   /* コンパクト表示の説明の先読み（パソコンは見出しにマウスを乗せる、スマホは ⋯ メニューから） */
   .peek { position:fixed; z-index:55; max-width:min(420px, calc(100vw - 24px)); background:var(--card); color:var(--ink);
           border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.2);
@@ -473,6 +485,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
       <div class="fsz" id="fsz"></div>
       <div class="fsz" id="thm"></div>
       <label><input type="checkbox" id="compact"> コンパクト表示（写真・説明を省く）</label>
+      <label><input type="checkbox" id="smallThumb"> 写真を小さく（見出しを広く）</label>
     </div>
     <div class="box" data-fold="about">
       <p class="sec-title"><span>このサイトについて</span></p>
@@ -586,6 +599,11 @@ let compact = store.get("compact", false) === true;
 const applyCompact = () => { if (compact) document.documentElement.dataset.compact = ""; else delete document.documentElement.dataset.compact;
   $("#compact").checked = compact; };
 applyCompact();
+// 写真を小さく：一覧の写真を小さめの正方形にして見出しの幅を広げる（ブラウザに保存）
+let smallThumb = store.get("smallThumb", false) === true;
+const applySmallThumb = () => { if (smallThumb) document.documentElement.dataset.smallthumb = ""; else delete document.documentElement.dataset.smallthumb;
+  $("#smallThumb").checked = smallThumb; };
+applySmallThumb();
 const THEMES = { auto:"自動", light:"ライト", dark:"ダーク" };
 const THEME_ICON = { auto:"🌗", light:"☀️", dark:"🌙" };
 let theme = store.get("theme", "auto"); if (!THEMES[theme]) theme = "auto";
@@ -787,7 +805,7 @@ async function copyText(text, okMsg) {
 }
 // 設定の引っ越し：ブラウザに保存した設定を JSON にまとめてコピー／貼り付けた JSON を読み込んで再読み込み
 const BK_KEYS = ["picks", "muteWords", "muteSources", "savedSearches", "recentQ", "hiddenArts", "history", "read", "tabSeen", "tabOrder", "tabHidden",
-  "theme", "fontSize", "compact", "en", "hideRead", "folded", "pickView", "pickSort", "searchView", "browseSort"];
+  "theme", "fontSize", "compact", "smallThumb", "en", "hideRead", "folded", "pickView", "pickSort", "searchView", "browseSort"];
 function exportSettings() {
   const data = {};
   for (const k of BK_KEYS) { try { const v = localStorage.getItem(k); if (v !== null) data[k] = JSON.parse(v); } catch (e) {} }
@@ -870,6 +888,7 @@ function renderQuick(browse) {
     (hist.length ? `<button data-gohist>🕘 履歴</button>` : "") +
     `<button class="${muteN() ? "on" : ""}" data-gomute>🔇 ミュート${muteN() ? `（${muteN()}）` : ""}</button>` +
     `<button class="${compact ? "on" : ""}" data-compactnext aria-pressed="${compact}">☰ コンパクト</button>` +
+    (compact ? "" : `<button class="${smallThumb ? "on" : ""}" data-stnext aria-pressed="${smallThumb}">🖼 写真小</button>`) +
     `<button data-fsnext aria-label="文字サイズを切り替え（いま${FS[fontSize]}）">Aa 文字${FS[fontSize]}</button>` +
     `<button data-thnext aria-label="配色を切り替え（いま${THEMES[theme]}）">${THEME_ICON[theme]} ${THEMES[theme]}</button>`;
 }
@@ -1346,6 +1365,7 @@ $("#clr").addEventListener("click", () => { $("#q").value = ""; period = "all"; 
 $("#home").addEventListener("click", () => { savePos(); delete tabPos.all; $("#q").value = ""; period = "all"; resetFilters(); markSeen(tab); tab = "all"; markSeen(tab); kind = "all"; hotOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); });
 for (const id of ["en", "hideRead"]) $("#" + id).addEventListener("change", e => { store.set(id, e.target.checked); render(); });
 $("#compact").addEventListener("change", e => { compact = e.target.checked; store.set("compact", compact); applyCompact(); render(); });
+$("#smallThumb").addEventListener("change", e => { smallThumb = e.target.checked; store.set("smallThumb", smallThumb); applySmallThumb(); render(); });
 
 $("#muteForm").addEventListener("submit", e => {
   e.preventDefault();
@@ -1423,6 +1443,7 @@ document.addEventListener("click", e => {
   if (e.target.closest("[data-godigest]")) { setFold($("#digestBox"), false); $("#digestBox").scrollIntoView({ behavior:"smooth", block:"start" }); return; }
   if (e.target.closest("[data-gomute]")) { e.preventDefault(); setFold($("#muteBox"), false); $("#muteBox").scrollIntoView({ behavior:"smooth", block:"center" }); $("#muteIn").focus({ preventScroll:true }); return; }
   if (e.target.closest("[data-compactnext]")) { compact = !compact; store.set("compact", compact); applyCompact(); render(); return; }
+  if (e.target.closest("[data-stnext]")) { smallThumb = !smallThumb; store.set("smallThumb", smallThumb); applySmallThumb(); render(); return; }
   const fz = e.target.closest("[data-fsset]");
   if (fz || e.target.closest("[data-fsnext]")) { const ks = Object.keys(FS);
     fontSize = fz ? fz.dataset.fsset : ks[(ks.indexOf(fontSize) + 1) % ks.length];
