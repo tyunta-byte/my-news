@@ -45,6 +45,26 @@ const shots = process.argv[3];
     if (t1.includes(hideId) || t1.indexOf(mvId) !== t1.indexOf(mid[1]) - 1 || t1[0] !== 'all' || t1.at(-1) !== 'picks') { errors++; console.log(`[${name}] NG: tab order/hide not applied`); }
     await p.locator('#tabs .tabcfg').click(); await p.locator('#tabed [data-tedreset]').click(); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
     if ((await tabIds()).join() !== t0.join() || await p.locator('#tabed').isVisible()) { errors++; console.log(`[${name}] NG: tab reset/escape failed`); }
+    // 続報：同じニュースのまとめの古い記事を既読にすると、新しい未読の記事があるので「🔁 続報」が出る。全部読むと消える
+    // （ダミーデータは見出しが重なるだけでまとめができないので、まとめ2件を差し込んで確かめる）
+    const fuOld = 'https://example.com/fu-old', fuNew = 'https://example.com/fu-new';
+    await c.route('**/latest.json*', async r => { const res = await r.fetch(); const j = await res.json();
+      const now = Date.now(), at = h => new Date(now - h * 36e5).toISOString();
+      j.items.unshift({ t: '続報テスト：新しい報道', l: fuNew, s: 'テスト通信', d: at(1), g: ['ai'], c: 'futest', n: 2, r: 1, pop: 99 },
+                      { t: '続報テスト：最初の報道', l: fuOld, s: 'テスト新聞', d: at(5), g: ['ai'], c: 'futest', n: 2, pop: 99 });
+      await r.fulfill({ response: res, json: j }); });
+    const rd0 = await p.evaluate(() => localStorage.getItem('read'));
+    await p.evaluate(l => localStorage.setItem('read', JSON.stringify([l])), fuOld);
+    await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
+    const nfu = await p.locator('main .badge.fu').count(); console.log(`[${name}] follow-up badges:`, nfu);
+    if (nfu !== 1) { errors++; console.log(`[${name}] NG: follow-up badge count ${nfu}`); }
+    if (shots && nfu) { await p.locator('main .badge.fu').first().scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${name}-followup.png` }); }
+    await p.evaluate(ls => localStorage.setItem('read', JSON.stringify(ls)), [fuOld, fuNew]);
+    await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
+    if (await p.locator('main .badge.fu').count()) { errors++; console.log(`[${name}] NG: follow-up badge not cleared after reading all`); }
+    await c.unroute('**/latest.json*');
+    await p.evaluate(v => v === null ? localStorage.removeItem('read') : localStorage.setItem('read', v), rd0);
+    await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
     // 今日の帯：日付と天気（今日の分）が出る
     const td = await p.locator('#today').innerText();
     console.log(`[${name}] today band:`, td.replace(/\s+/g, ' '));

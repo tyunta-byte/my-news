@@ -201,6 +201,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .badge.rt { color:var(--sub); border:1px solid currentColor; font-weight:600; }
   .badge.hot { color:#fff; background:#e8590c; }
   .badge.up { color:#fff; background:#e03131; }
+  .badge.fu { color:#fff; background:#7048e8; }
   .badge.cov { color:#fff; background:#364fc7; border:0; cursor:pointer; font:inherit; font-size:11px; font-weight:700; }
   .badge.hb { color:#00a4de; border:1px solid #00a4de; }
   .badge.tp { color:#c92a2a; border:1px solid #c92a2a; }
@@ -755,11 +756,25 @@ const thumb = i => { const g = gOf(i);
     `<span class="src">${esc(i.s)}</span></div>`; };
 const isPicked = l => picks.some(p => p.l === l);
 
+// 続報：既読の記事がある「同じニュースのまとめ」に、読んだ記事より新しい未読の記事が加わったもの
+let fuKey = "", fuSet = new Set();
+function followUps() {
+  const key = `${latest.length}:${latest[0]?.d || ""}:${read.size}`;
+  if (key === fuKey) return fuSet;
+  const lastRead = new Map();
+  for (const i of latest) if (i.c && read.has(i.l) && !(lastRead.get(i.c) >= i.d)) lastRead.set(i.c, i.d);
+  fuSet = new Set();
+  for (const i of latest) if (i.c && !read.has(i.l) && lastRead.has(i.c) && i.d > lastRead.get(i.c)) fuSet.add(i.c);
+  fuKey = key; return fuSet;
+}
+const isFollowUp = i => !!i.c && !clusterView && followUps().has(i.c);
+
 function metaHtml(i, extra = "") {
   const g = gOf(i);
   return `<div class="meta">
     ${g.name ? `<span class="label ${gcls(g.id)}">${esc(g.name.split("・")[0])}</span>` : ""}
     ${i.up ? '<span class="badge up" title="ここ数時間で報じる媒体が急に増えています">📈 急上昇</span>' : ""}
+    ${isFollowUp(i) ? '<span class="badge fu" title="前に読んだニュースに新しい記事が加わりました（「N社が報道」から見られます）">🔁 続報</span>' : ""}
     ${i.p ? '<span class="badge paper">📄 論文</span>' : ""}${i.rt ? `<span class="badge rt" title="要旨を読む時間の目安">⏱ 要旨 約${i.rt}分</span>` : ""}${i.hot ? '<span class="badge hot">★ 注目誌</span>' : ""}
     ${i.n > 1 ? `<button class="badge cov" data-cluster="${esc(i.c)}" title="同じニュースを報じた記事を見る">📰 ${i.n}社が報道</button>` : ""}
     ${i.tp ? '<span class="badge tp">主要ニュース</span>' : ""}${i.hb >= 3 ? `<span class="badge hb">🔖 はてブ ${i.hb}</span>` : ""}${extra}
