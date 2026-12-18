@@ -304,6 +304,14 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   :root[data-compact] .hero a.t .body { padding-top:12px; }
   :root[data-compact] .hero h2 { font-size:calc(18px * var(--fs)); }
   :root[data-compact] .row .meta .srcname { display:inline; }
+  /* コンパクト表示の説明の先読み（パソコンは見出しにマウスを乗せる、スマホは ⋯ メニューから） */
+  .peek { position:fixed; z-index:55; max-width:min(420px, calc(100vw - 24px)); background:var(--card); color:var(--ink);
+          border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.2);
+          padding:9px 12px; font-size:calc(13px * var(--fs)); line-height:1.6; pointer-events:none; }
+  .peek[hidden] { display:none; }
+  .peek.tap { pointer-events:auto; }
+  .peek .px { display:-webkit-box; -webkit-line-clamp:6; -webkit-box-orient:vertical; overflow:hidden; margin:0; }
+  .peek .pm { margin-top:4px; font-size:11px; color:var(--sub); }
 
   /* スマホ用：表示設定をタブの下に出す */
   .quick { display:none; }
@@ -835,6 +843,7 @@ function renderTabs() {
 
 function render() {
   if (tts) queueMicrotask(ttsMark);  // 読み上げ中なら描き直した後も今の記事に印
+  const pkb = document.getElementById("peek"); if (pkb) pkb.hidden = true;  // 説明の先読みは描き直しで閉じる
   renderTabs();
   const q = $("#q").value.trim();
   renderQuick(!clusterView && tab !== "picks" && !q && period === "all");
@@ -1367,7 +1376,8 @@ function openIMenu(l, btn, x, y) {
   const stop = stopWords();
   const ws = [...new Set(titleWords(i.t))].filter(w => w.length >= 2 && !stop.has(w) && !stop.has(w.toLowerCase()))
     .sort((a, b) => b.length - a.length).slice(0, 3);
-  m.innerHTML = (ws.length ? '<div class="ih">この語で検索</div>' +
+  m.innerHTML = (compact && peekText(i) ? `<button role="menuitem" data-ipeek="${esc(i.l)}">📄 説明を見る</button><hr>` : "") +
+    (ws.length ? '<div class="ih">この語で検索</div>' +
       ws.map(w => `<button role="menuitem" data-q="${esc(w)}">🔍 ${esc(w)}</button>`).join("") + "<hr>" : "") +
     (mutedSrc.includes(i.s) ? `<div class="ih">${esc(i.s)} はミュート中</div>`
       : `<button role="menuitem" data-isrc="${esc(i.s)}">🗞 「${esc(i.s)}」の記事を一覧で見る</button>` +
@@ -1380,6 +1390,39 @@ function openIMenu(l, btn, x, y) {
   if (btn) { imenuBtn = btn; btn.setAttribute("aria-expanded", "true"); }
   m.querySelector("button")?.focus({ preventScroll:true });
 }
+// ---------- コンパクト表示の説明の先読み ----------
+// パソコンは見出しにマウスを0.45秒乗せると、スマホは ⋯ メニューの「📄 説明を見る」で、説明文を小さな枠で表示
+const peekText = i => { const x = (i.x || "").trim(); return x && x !== i.t.trim() ? x : ""; };
+const findItem = l => searchPool(archiveIndex || []).find(v => v.l === l) || picks.find(v => v.l === l);
+let peekTimer = 0, peekLink = null;
+function hidePeek() { clearTimeout(peekTimer); peekLink = null; const b = $("#peek"); if (b && !b.hidden) b.hidden = true; }
+function showPeek(l, anchor, tap) {
+  const i = findItem(l), x = i && peekText(i);
+  if (!x || !anchor.isConnected) return;
+  let b = $("#peek");
+  if (!b) { b = document.createElement("div"); b.id = "peek"; b.className = "peek"; b.setAttribute("role", "tooltip"); document.body.appendChild(b); }
+  b.innerHTML = `<p class="px">${esc(x.length > 300 ? x.slice(0, 300) + "…" : x)}</p><div class="pm">${esc(i.s || "")}${i.d ? "・" + ago(i.d) : ""}</div>`;
+  b.classList.toggle("tap", !!tap); b.hidden = false; peekLink = l;
+  const r = anchor.getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight;
+  b.style.left = Math.max(12, Math.min(r.left, vw - w - 12)) + "px";
+  b.style.top = (r.bottom + 6 + h > vh && r.top - 6 - h > 0 ? r.top - 6 - h : Math.min(r.bottom + 6, vh - h - 8)) + "px";
+}
+document.addEventListener("mouseover", e => {
+  if (!compact || !window.matchMedia("(hover:hover)").matches) return;
+  const a = e.target.closest && e.target.closest("#main article.row .txt > a.t");
+  if (!a) { if (peekLink && !$("#peek")?.classList.contains("tap")) hidePeek(); return; }
+  if (a.dataset.link === peekLink) return;
+  hidePeek(); peekLink = a.dataset.link;
+  peekTimer = setTimeout(() => { if (peekLink === a.dataset.link) showPeek(a.dataset.link, a.querySelector("h3") || a); }, 450);
+});
+document.addEventListener("click", e => {
+  const pk = e.target.closest("[data-ipeek]");
+  if (pk) { const l = pk.dataset.ipeek, a = [...document.querySelectorAll("#main article.row .txt > a.t")].find(v => v.dataset.link === l);
+    closeIMenu(); if (a) showPeek(l, a.querySelector("h3") || a, true); e.stopPropagation(); return; }
+  if (!e.target.closest("#peek")) hidePeek();
+}, true);
+window.addEventListener("scroll", hidePeek, { passive:true });
+document.addEventListener("keydown", e => { if (e.key === "Escape") hidePeek(); });
 document.addEventListener("contextmenu", e => {
   if (e.target.closest("a, input, textarea, select") || !window.matchMedia("(hover:hover)").matches) return;
   const b = e.target.closest("#main article")?.querySelector("[data-imenu]");

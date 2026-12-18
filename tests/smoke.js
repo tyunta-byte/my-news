@@ -377,6 +377,19 @@ const shots = process.argv[3];
     if (!(ch1 < ch0) || thumbs) { errors++; console.log(`[${name}] NG: compact view not applied`); }
     if (await p.evaluate(() => document.documentElement.scrollWidth - innerWidth) > 1) { errors++; console.log(`[${name}] NG: compact view overflows`); }
     if (shots) await p.screenshot({ path: `${shots}/${name}-compact.png` });
+    // 説明の先読み：パソコンは見出しにマウスを乗せる、スマホは ⋯ メニューの「説明を見る」で説明の枠が出る
+    const prow = p.locator('#main .feed .row').filter({ has: p.locator('[data-imenu]') }).first(); await prow.scrollIntoViewIfNeeded();
+    if (name === 'mobile') { await prow.locator('[data-imenu]').click(); await p.waitForTimeout(200);
+      if (await p.locator('#imenu [data-ipeek]').count()) await p.locator('#imenu [data-ipeek]').click(); }
+    else { await prow.locator('.txt > a.t h3').hover(); }
+    await p.waitForTimeout(800);
+    const peek = await p.evaluate(() => { const b = document.getElementById('peek'); if (!b || b.hidden) return null;
+      const r = b.getBoundingClientRect(); return { t: b.textContent, l: r.left, r: r.right }; });
+    console.log(`[${name}] compact peek:`, peek && peek.t.slice(0, 40));
+    if (!peek || !peek.t.trim()) { errors++; console.log(`[${name}] NG: description peek not shown`); }
+    else if (peek.l < 0 || peek.r > p.viewportSize().width) { errors++; console.log(`[${name}] NG: description peek overflows`); }
+    if (shots) await p.screenshot({ path: `${shots}/${name}-peek.png` });
+    await p.mouse.move(2, 2); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
     if (name === 'mobile') await p.locator('#quick [data-compactnext]').click(); else await p.locator('#compact').uncheck();
     if (!(await p.locator('#main .row .thumb:visible').count())) { errors++; console.log(`[${name}] NG: compact view did not turn off`); }
     await p.evaluate(() => localStorage.removeItem('compact'));
