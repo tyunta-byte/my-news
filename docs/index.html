@@ -463,6 +463,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
         <button class="btn" type="submit">媒体を追加</button></form>
       <div class="chips" id="muteSrcList"></div>
       <p class="small" id="muteNote"></p>
+      <p class="small" id="hiddenNote"></p>
     </div>
     <div class="box opts" data-fold="opts">
       <p class="sec-title"><span>表示設定</span></p>
@@ -568,6 +569,9 @@ let recentQ = store.get("recentQ", []);     // 最近検索した語（新しい
 let muted = store.get("muteWords", []);   // 見たくない語（含む記事を隠す）
 let mutedSrc = store.get("muteSources", []);  // 見たくない媒体（その媒体の記事を隠す）
 const muteN = () => muted.length + mutedSrc.length;
+let hiddenArts = store.get("hiddenArts", []);  // ⋯ メニューで隠した記事のリンク（新しい順・最大1000件）
+let hiddenSet = new Set(hiddenArts);
+function setHidden(list) { hiddenArts = list.slice(0, 1000); hiddenSet = new Set(hiddenArts); store.set("hiddenArts", hiddenArts); }
 let tabSeen = store.get("tabSeen", {});   // タブごとに最後に開いた時刻（未読件数バッジ用）
 let trendWords = [];                      // 話題のキーワード [語, 件数]（検索候補にも使う）
 const FS = { s:"小", m:"中", l:"大" };
@@ -670,7 +674,7 @@ const partsOf = w => partCache[w] ||= (w.match(/[一-龠々〆ヶ]+|[ァ-ヴー]
 const has = (h, w) => has1(h, w) || (partsOf(w).length > 1 && partsOf(w).every(x => has1(h, x)));
 const groupHits = (i, pq) => pq.groups.filter(g => g.some(w => has(i._h, w))).length;
 const excluded = (i, pq) => pq.exc.some(w => has(i._h, w));
-const isMuted = i => mutedSrc.includes(i.s) || muted.some(w => has(i._h, nz(w)));
+const isMuted = i => hiddenSet.has(i.l) || mutedSrc.includes(i.s) || muted.some(w => has(i._h, nz(w)));
 const matches = (i, pq) => !excluded(i, pq) && groupHits(i, pq) === pq.groups.length;
 function hl(text, words) {
   if (!words.length) return esc(text);
@@ -742,7 +746,7 @@ function metaHtml(i, extra = "") {
     ${i.tp ? '<span class="badge tp">主要ニュース</span>' : ""}${i.hb >= 3 ? `<span class="badge hb">🔖 はてブ ${i.hb}</span>` : ""}${extra}
     <span class="srcname">${esc(i.s)}</span><span>${ago(i.d)}</span>
     ${i.en ? '<span class="en">EN</span>' : ""}
-    <span class="acts"><button class="morebtn" data-imenu="${esc(i.l)}" title="その他の操作（この語で検索・媒体の記事・媒体をミュート）" aria-label="その他の操作" aria-haspopup="menu">⋯</button><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
+    <span class="acts"><button class="morebtn" data-imenu="${esc(i.l)}" title="その他の操作（この語で検索・媒体の記事・媒体をミュート・記事を隠す）" aria-label="その他の操作" aria-haspopup="menu">⋯</button><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
   </div>`;
 }
 function toast(msg, action) {
@@ -781,7 +785,7 @@ async function copyText(text, okMsg) {
   } catch (e) { toast("コピーできませんでした"); }
 }
 // 設定の引っ越し：ブラウザに保存した設定を JSON にまとめてコピー／貼り付けた JSON を読み込んで再読み込み
-const BK_KEYS = ["picks", "muteWords", "muteSources", "savedSearches", "recentQ", "history", "read", "tabSeen", "tabOrder", "tabHidden",
+const BK_KEYS = ["picks", "muteWords", "muteSources", "savedSearches", "recentQ", "hiddenArts", "history", "read", "tabSeen", "tabOrder", "tabHidden",
   "theme", "fontSize", "compact", "en", "hideRead", "folded", "pickView", "searchView", "browseSort"];
 function exportSettings() {
   const data = {};
@@ -1231,8 +1235,10 @@ function renderSide() {
   $("#muteSrcIn").innerHTML = '<option value="">媒体を選んでミュート…</option>' + msrc.map(s => `<option>${esc(s)}</option>`).join("");
   $("#muteSrcList").innerHTML = mutedSrc.map(s => `<button data-unmutesrc="${esc(s)}" aria-label="${esc(s)} のミュートを解除">📰 ${esc(s)} <b>×</b></button>`).join("");
   const hidden = latest.filter(isMuted).length;
-  $("#muteNote").textContent = muteN() ? `直近の記事のうち ${hidden.toLocaleString()}件を非表示中（マイピックには表示されます）`
+  $("#muteNote").textContent = muteN() || hiddenArts.length ? `直近の記事のうち ${hidden.toLocaleString()}件を非表示中（マイピックには表示されます）`
     : "登録した語を含む記事や、選んだ媒体の記事は、一覧や検索結果に表示しません";
+  $("#hiddenNote").innerHTML = hiddenArts.length
+    ? `🙈 ⋯ メニューで隠した記事 ${hiddenArts.length.toLocaleString()}件 <button class="btn" data-unhideall>すべて元に戻す</button>` : "";
 
   renderHist();
   $("#pickCount").textContent = picks.length ? `${picks.length}件` : "";
@@ -1363,6 +1369,15 @@ document.addEventListener("click", e => {
       toast(`${s} をミュートしました`, { label:"元に戻す", fn: () => {
         mutedSrc = mutedSrc.filter(x => x !== s); store.set("muteSources", mutedSrc); render(); renderSide(); } }); }
     return; }
+  // この記事を隠す：その記事だけ一覧・検索から消す（マイピックは対象外）。トーストの「元に戻す」で取り消し
+  const ihd = e.target.closest("[data-ihide]");
+  if (ihd) { const l = ihd.dataset.ihide;
+    if (!hiddenSet.has(l)) { setHidden([l, ...hiddenArts]); render(); renderSide();
+      toast("この記事を隠しました", { label:"元に戻す", fn: () => { setHidden(hiddenArts.filter(x => x !== l)); render(); renderSide(); } }); }
+    return; }
+  if (e.target.closest("[data-unhideall]")) { const prev = hiddenArts; setHidden([]); render(); renderSide();
+    toast(`隠した記事 ${prev.length}件を元に戻しました`, { label:"取り消す", fn: () => { setHidden(prev); render(); renderSide(); } });
+    return; }
   // この媒体の記事を一覧で：全ジャンル・30日分の「すべての記事」をその媒体に絞り込んで表示
   const isr = e.target.closest("[data-isrc]");
   if (isr) { $("#q").value = ""; period = "30d"; resetFilters(); srcFilter = isr.dataset.isrc;
@@ -1471,7 +1486,8 @@ function openIMenu(l, btn, x, y) {
       ws.map(w => `<button role="menuitem" data-q="${esc(w)}">🔍 ${esc(w)}</button>`).join("") + "<hr>" : "") +
     (mutedSrc.includes(i.s) ? `<div class="ih">${esc(i.s)} はミュート中</div>`
       : `<button role="menuitem" data-isrc="${esc(i.s)}">🗞 「${esc(i.s)}」の記事を一覧で見る</button>` +
-        `<button role="menuitem" data-imutesrc="${esc(i.s)}">🔇 「${esc(i.s)}」をミュート</button>`);
+        `<button role="menuitem" data-imutesrc="${esc(i.s)}">🔇 「${esc(i.s)}」をミュート</button>`) +
+    (tab !== "picks" && !hiddenSet.has(i.l) ? `<button role="menuitem" data-ihide="${esc(i.l)}">🙈 この記事を隠す</button>` : "");
   m.hidden = false;
   const r = btn ? btn.getBoundingClientRect() : { left:x, right:x, top:y, bottom:y };
   const w = m.offsetWidth, h = m.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight;

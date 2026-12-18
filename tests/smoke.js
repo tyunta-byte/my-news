@@ -321,6 +321,19 @@ const shots = process.argv[3];
     if (mleft) { errors++; console.log(`[${name}] NG: muted source still shown`); }
     await p.locator('#toast button').click(); await p.waitForTimeout(300);
     if (await p.evaluate(() => JSON.parse(localStorage.getItem('muteSources') || '[]').length)) { errors++; console.log(`[${name}] NG: item menu undo failed`); }
+    // ⋯ メニューの「この記事を隠す」：その記事だけ消え、「元に戻す」で戻る
+    await p.waitForTimeout(300);
+    const hrow = p.locator('main .feed .row').filter({ has: p.locator('[data-imenu]') }).first(); await hrow.scrollIntoViewIfNeeded();
+    const hlink = await hrow.locator('[data-imenu]').getAttribute('data-imenu');
+    await hrow.locator('[data-imenu]').click(); await p.waitForTimeout(200);
+    await p.locator('#imenu [data-ihide]').click(); await p.waitForTimeout(300);
+    const hgone = !(await p.evaluate(l => [...document.querySelectorAll('main [data-imenu]')].some(b => b.dataset.imenu === l), hlink));
+    const hnote = await p.locator('#hiddenNote').textContent();
+    console.log(`[${name}] hide article:`, hgone, '|', hnote);
+    if (shots) await p.screenshot({ path: `${shots}/${name}-hide.png` });
+    if (!hgone || !hnote.includes('1件')) { errors++; console.log(`[${name}] NG: hide article failed`); }
+    await p.locator('#toast button').click(); await p.waitForTimeout(300);
+    if (await p.evaluate(() => JSON.parse(localStorage.getItem('hiddenArts') || '[]').length)) { errors++; console.log(`[${name}] NG: hide undo failed`); }
     if (mitems.length > 1) { await mb.click(); await p.waitForTimeout(200);
       const w = await p.locator('#imenu [data-q]').first().textContent(); await p.locator('#imenu [data-q]').first().click(); await p.waitForTimeout(1200);
       const qv = await p.inputValue('#q'); console.log(`[${name}] item menu search:`, qv);
