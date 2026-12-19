@@ -204,6 +204,11 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .badge.hot { color:#fff; background:#e8590c; }
   .badge.up { color:#fff; background:#e03131; }
   .badge.fu { color:#fff; background:#7048e8; }
+  .badge.fav { color:#e64980; background:transparent; border:1px solid #e64980; }
+  .opts .favh { margin:10px 0 6px; font-size:13px; font-weight:700; }
+  .opts .favh span { color:var(--sub); font-weight:400; font-size:12px; }
+  .chips.fav button { display:inline-flex; align-items:center; gap:4px; }
+  .chips.fav button b { color:var(--sub); font-weight:400; }
   .badge.cov { color:#fff; background:#364fc7; border:0; cursor:pointer; font:inherit; font-size:11px; font-weight:700; }
   .badge.hb { color:#00a4de; border:1px solid #00a4de; }
   .badge.tp { color:#c92a2a; border:1px solid #c92a2a; }
@@ -490,6 +495,9 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
       <label><input type="checkbox" id="compact"> コンパクト表示（写真・説明を省く）</label>
       <label><input type="checkbox" id="smallThumb"> 写真を小さく（見出しを広く）</label>
       <label><input type="checkbox" id="savedTabs"> 保存した検索をタブに並べる（🔖）</label>
+      <p class="favh">♥ お気に入りの媒体 <span id="favCount"></span></p>
+      <div class="chips fav" id="favSrcList"></div>
+      <p class="small" id="favNote"></p>
     </div>
     <div class="box" data-fold="about">
       <p class="sec-title"><span>このサイトについて</span></p>
@@ -585,6 +593,9 @@ function renderHist() {
 let saved = store.get("savedSearches", []);
 let recentQ = store.get("recentQ", []);     // 最近検索した語（新しい順・最大5件）
 let muted = store.get("muteWords", []);   // 見たくない語（含む記事を隠す）
+let favSrc = store.get("favSources", []);   // お気に入りの媒体（♥ の印をつけ、注目度順で少し上に）
+let favSet = new Set(favSrc);
+const setFav = a => { favSrc = a.slice(0, 50); favSet = new Set(favSrc); store.set("favSources", favSrc); };
 let mutedSrc = store.get("muteSources", []);  // 見たくない媒体（その媒体の記事を隠す）
 const muteN = () => muted.length + mutedSrc.length;
 let hiddenArts = store.get("hiddenArts", []);  // ⋯ メニューで隠した記事のリンク（新しい順・最大1000件）
@@ -710,7 +721,8 @@ function hl(text, words) {
 
 // ---------- 人気度 ----------
 // 人気度（複数媒体の報道・主要ニュース欄・はてなブックマーク・写真や説明の詳しさ）に、新しさを少し加味した並び順
-const rankOf = i => ((i.pop || 0) + 1) / Math.sqrt(1 + (Date.now() - new Date(i.d)) / 36e5 / 48);
+// お気に入りの媒体の記事は 1.5 倍（少しだけ上に）
+const rankOf = i => ((i.pop || 0) + 1) / Math.sqrt(1 + (Date.now() - new Date(i.d)) / 36e5 / 48) * (favSet.has(i.s) ? 1.5 : 1);
 const byRank = (a, b) => rankOf(b) - rankOf(a) || b.d.localeCompare(a.d);
 // 同じニュースは代表記事（写真付き・詳しい記事）1件にまとめる
 function collapse(items) {
@@ -783,10 +795,10 @@ function metaHtml(i, extra = "") {
     ${isFollowUp(i) ? '<span class="badge fu" title="前に読んだニュースに新しい記事が加わりました（「N社が報道」から見られます）">🔁 続報</span>' : ""}
     ${i.p ? '<span class="badge paper">📄 論文</span>' : ""}${i.rt ? `<span class="badge rt" title="要旨を読む時間の目安">⏱ 要旨 約${i.rt}分</span>` : ""}${i.hot ? '<span class="badge hot">★ 注目誌</span>' : ""}
     ${i.n > 1 ? `<button class="badge cov" data-cluster="${esc(i.c)}" title="同じニュースを報じた記事を見る">📰 ${i.n}社が報道</button>` : ""}
-    ${i.tp ? '<span class="badge tp">主要ニュース</span>' : ""}${i.hb >= 3 ? `<span class="badge hb">🔖 はてブ ${i.hb}</span>` : ""}${extra}
+    ${i.tp ? '<span class="badge tp">主要ニュース</span>' : ""}${i.hb >= 3 ? `<span class="badge hb">🔖 はてブ ${i.hb}</span>` : ""}${favSet.has(i.s) ? `<span class="badge fav" title="お気に入りの媒体（${esc(i.s)}）">♥</span>` : ""}${extra}
     <span class="srcname">${esc(i.s)}</span><span>${ago(i.d)}</span>
     ${i.en ? '<span class="en">EN</span>' : ""}
-    <span class="acts"><button class="morebtn" data-imenu="${esc(i.l)}" title="その他の操作（この語で検索・媒体の記事・媒体をミュート・記事を隠す）" aria-label="その他の操作" aria-haspopup="menu">⋯</button><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
+    <span class="acts"><button class="morebtn" data-imenu="${esc(i.l)}" title="その他の操作（この語で検索・媒体の記事・お気に入り・ミュート・記事を隠す）" aria-label="その他の操作" aria-haspopup="menu">⋯</button><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
   </div>`;
 }
 function toast(msg, action) {
@@ -825,7 +837,7 @@ async function copyText(text, okMsg) {
   } catch (e) { toast("コピーできませんでした"); }
 }
 // 設定の引っ越し：ブラウザに保存した設定を JSON にまとめてコピー／貼り付けた JSON を読み込んで再読み込み
-const BK_KEYS = ["picks", "muteWords", "muteSources", "savedSearches", "recentQ", "hiddenArts", "history", "read", "tabSeen", "tabOrder", "tabHidden",
+const BK_KEYS = ["picks", "muteWords", "muteSources", "favSources", "savedSearches", "recentQ", "hiddenArts", "history", "read", "tabSeen", "tabOrder", "tabHidden",
   "theme", "fontSize", "compact", "smallThumb", "savedTabs", "en", "hideRead", "folded", "pickView", "pickSort", "searchView", "browseSort"];
 function exportSettings() {
   const data = {};
@@ -1298,6 +1310,10 @@ function renderSide() {
   $("#muteList").innerHTML = muted.map(w => `<button data-unmute="${esc(w)}" aria-label="${esc(w)} のミュートを解除">${esc(w)} <b>×</b></button>`).join("");
   const msrc = [...new Set(latest.map(i => i.s))].filter(s => !mutedSrc.includes(s)).sort((a, b) => a.localeCompare(b, "ja"));
   $("#muteSrcIn").innerHTML = '<option value="">媒体を選んでミュート…</option>' + msrc.map(s => `<option>${esc(s)}</option>`).join("");
+  $("#favCount").textContent = favSrc.length ? `${favSrc.length}媒体` : "";
+  $("#favSrcList").innerHTML = favSrc.map(s => `<button data-unfav="${esc(s)}" aria-label="${esc(s)} をお気に入りから外す">♥ ${esc(s)} <b>×</b></button>`).join("");
+  $("#favNote").textContent = favSrc.length ? "この媒体の記事に ♥ をつけ、注目度順で少し上に出します"
+    : "記事の「⋯」から媒体をお気に入りにすると、その記事に ♥ をつけ注目度順で少し上に出します";
   $("#muteSrcList").innerHTML = mutedSrc.map(s => `<button data-unmutesrc="${esc(s)}" aria-label="${esc(s)} のミュートを解除">📰 ${esc(s)} <b>×</b></button>`).join("");
   const hidden = latest.filter(isMuted).length;
   $("#muteNote").textContent = muteN() || hiddenArts.length ? `直近の記事のうち ${hidden.toLocaleString()}件を非表示中（マイピックには表示されます）`
@@ -1431,6 +1447,15 @@ document.addEventListener("click", e => {
   const im = e.target.closest("[data-imenu]");
   if (im) { if ($("#imenu") && !$("#imenu").hidden && imenuBtn === im) closeIMenu(); else openIMenu(im.dataset.imenu, im); return; }
   closeIMenu();
+  // 媒体のお気に入り：登録・解除（トーストの「元に戻す」で取り消し）
+  const ifv = e.target.closest("[data-ifav]");
+  if (ifv) { const s = ifv.dataset.ifav, before = favSrc;
+    setFav(favSet.has(s) ? favSrc.filter(x => x !== s) : [...favSrc, s]); render(); renderSide();
+    toast(favSet.has(s) ? `♥ ${s} をお気に入りにしました` : `${s} をお気に入りから外しました`,
+      { label:"元に戻す", fn: () => { setFav(before); render(); renderSide(); } });
+    return; }
+  const ufv = e.target.closest("[data-unfav]");
+  if (ufv) { setFav(favSrc.filter(x => x !== ufv.dataset.unfav)); render(); renderSide(); return; }
   const ims = e.target.closest("[data-imutesrc]");
   if (ims) { const s = ims.dataset.imutesrc;
     if (!mutedSrc.includes(s)) { mutedSrc = [...mutedSrc, s].slice(0, 100); store.set("muteSources", mutedSrc); render(); renderSide();
@@ -1559,6 +1584,7 @@ function openIMenu(l, btn, x, y) {
       ws.map(w => `<button role="menuitem" data-q="${esc(w)}">🔍 ${esc(w)}</button>`).join("") + "<hr>" : "") +
     (mutedSrc.includes(i.s) ? `<div class="ih">${esc(i.s)} はミュート中</div>`
       : `<button role="menuitem" data-isrc="${esc(i.s)}">🗞 「${esc(i.s)}」の記事を一覧で見る</button>` +
+        `<button role="menuitem" data-ifav="${esc(i.s)}">${favSet.has(i.s) ? `♡ 「${esc(i.s)}」をお気に入りから外す` : `♥ 「${esc(i.s)}」をお気に入りに`}</button>` +
         `<button role="menuitem" data-imutesrc="${esc(i.s)}">🔇 「${esc(i.s)}」をミュート</button>`) +
     (tab !== "picks" && !hiddenSet.has(i.l) ? `<button role="menuitem" data-ihide="${esc(i.l)}">🙈 この記事を隠す</button>` : "");
   m.hidden = false;

@@ -368,6 +368,20 @@ const shots = process.argv[3];
     if (mleft) { errors++; console.log(`[${name}] NG: muted source still shown`); }
     await p.locator('#toast button').click(); await p.waitForTimeout(300);
     if (await p.evaluate(() => JSON.parse(localStorage.getItem('muteSources') || '[]').length)) { errors++; console.log(`[${name}] NG: item menu undo failed`); }
+    // ⋯ メニューの「お気に入りに」：その媒体の記事に ♥、表示設定に一覧、外すと消える
+    await p.waitForTimeout(300);
+    const frow = p.locator('main .feed .row').filter({ has: p.locator('[data-imenu]') }).first(); await frow.scrollIntoViewIfNeeded();
+    await frow.locator('[data-imenu]').click(); await p.waitForTimeout(200);
+    const fsrc = await p.locator('#imenu [data-ifav]').getAttribute('data-ifav');
+    await p.locator('#imenu [data-ifav]').click(); await p.waitForTimeout(300);
+    const fhearts = await p.locator('main .row .badge.fav').count();
+    const flist = await p.locator('#favSrcList').textContent();
+    console.log(`[${name}] fav source:`, fsrc, '| hearts', fhearts, '|', flist.trim());
+    if (shots) await p.screenshot({ path: `${shots}/${name}-fav.png` });
+    if (!fhearts || !flist.includes(fsrc)) { errors++; console.log(`[${name}] NG: fav source failed`); }
+    await p.locator('#toast button').click(); await p.waitForTimeout(300);
+    if (await p.locator('main .row .badge.fav').count() || await p.evaluate(() => JSON.parse(localStorage.getItem('favSources') || '[]').length)) {
+      errors++; console.log(`[${name}] NG: fav undo failed`); }
     // ⋯ メニューの「この記事を隠す」：その記事だけ消え、「元に戻す」で戻る
     await p.waitForTimeout(300);
     const hrow = p.locator('main .feed .row').filter({ has: p.locator('[data-imenu]') }).first(); await hrow.scrollIntoViewIfNeeded();
