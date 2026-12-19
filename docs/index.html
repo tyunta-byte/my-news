@@ -76,6 +76,8 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .tabs .nb { display:inline-block; min-width:18px; margin-left:4px; padding:0 5px; border-radius:999px; background:var(--pick);
               color:#fff; font-size:10px; line-height:16px; font-weight:700; text-align:center; vertical-align:2px; }
   .tabs .nb.pk { background:none; color:var(--pick); box-shadow:inset 0 0 0 1.5px var(--pick); }
+  /* 保存した検索のタブ（🔖 語）：ジャンルのタブと区別するため少し細く */
+  .tabs button.sq { font-weight:500; max-width:13em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .tabs .in:has(.tabcfg) { padding-right:0; }
   .tabs .tabcfg { margin-left:auto; position:sticky; right:0; padding-left:12px; padding-right:12px; font-size:15px;
                   background:var(--card); box-shadow:-8px 0 8px -4px var(--card); }
@@ -487,6 +489,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
       <div class="fsz" id="thm"></div>
       <label><input type="checkbox" id="compact"> コンパクト表示（写真・説明を省く）</label>
       <label><input type="checkbox" id="smallThumb"> 写真を小さく（見出しを広く）</label>
+      <label><input type="checkbox" id="savedTabs"> 保存した検索をタブに並べる（🔖）</label>
     </div>
     <div class="box" data-fold="about">
       <p class="sec-title"><span>このサイトについて</span></p>
@@ -605,6 +608,9 @@ let smallThumb = store.get("smallThumb", false) === true;
 const applySmallThumb = () => { if (smallThumb) document.documentElement.dataset.smallthumb = ""; else delete document.documentElement.dataset.smallthumb;
   $("#smallThumb").checked = smallThumb; };
 applySmallThumb();
+// 保存した検索をタブ列（マイピックの前）に「🔖 語」として並べる（最初はオン。ブラウザに保存）
+let savedTabs = store.get("savedTabs", true) !== false;
+$("#savedTabs").checked = savedTabs;
 const THEMES = { auto:"自動", light:"ライト", dark:"ダーク" };
 const THEME_ICON = { auto:"🌗", light:"☀️", dark:"🌙" };
 let theme = store.get("theme", "auto"); if (!THEMES[theme]) theme = "auto";
@@ -820,7 +826,7 @@ async function copyText(text, okMsg) {
 }
 // 設定の引っ越し：ブラウザに保存した設定を JSON にまとめてコピー／貼り付けた JSON を読み込んで再読み込み
 const BK_KEYS = ["picks", "muteWords", "muteSources", "savedSearches", "recentQ", "hiddenArts", "history", "read", "tabSeen", "tabOrder", "tabHidden",
-  "theme", "fontSize", "compact", "smallThumb", "en", "hideRead", "folded", "pickView", "pickSort", "searchView", "browseSort"];
+  "theme", "fontSize", "compact", "smallThumb", "savedTabs", "en", "hideRead", "folded", "pickView", "pickSort", "searchView", "browseSort"];
 function exportSettings() {
   const data = {};
   for (const k of BK_KEYS) { try { const v = localStorage.getItem(k); if (v !== null) data[k] = JSON.parse(v); } catch (e) {} }
@@ -930,12 +936,21 @@ function renderTabs() {
   const tabs = [{ id:"all", name:"総合" }, ...midTabs().filter(g => !tabHidden.includes(g.id) || g.id === tab), { id:"picks", name:"マイピック", emoji:"⭐" }];
   // マイピックは「まだ開いていないピック」の数を枠つきの丸で（後で読む用の目印。開くと減る）
   const pickUnread = picks.filter(p => !read.has(p.l)).length;
+  // 保存した検索のタブ：今その語で検索中なら、ジャンルのタブではなくこちらを選択中にする
+  const cq = $("#q").value.trim(), sqs = savedTabs ? saved : [], sqOn = tab === "all" && !clusterView && sqs.some(s => s.q === cq);
+  const sqHtml = sqs.map(s => { const on = sqOn && s.q === cq, n = on ? 0 : savedNew(s);
+    return `<button data-sqtab="${esc(s.q)}" class="sq ${on ? "on" : ""}" title="保存した検索「${esc(s.q)}」" aria-pressed="${on}">🔖 ${esc(s.q)}` +
+      (n ? `<span class="nb" title="前回この検索を開いた後に出た未読記事" aria-label="新着${n}件">${n > 99 ? "99+" : n}</span>` : "") + `</button>`; }).join("");
   $("#tabs").innerHTML = tabs.map(g => { const pk = g.id === "picks", n = pk ? pickUnread : unreadCount(g.id);
-    return `<button data-tab="${g.id}" class="${g.id === tab ? "on" : ""}">${g.emoji ? g.emoji + " " : ""}${esc(g.name)}` +
+    return (pk ? sqHtml : "") + `<button data-tab="${g.id}" class="${g.id === tab && !sqOn ? "on" : ""}">${g.emoji ? g.emoji + " " : ""}${esc(g.name)}` +
       (n ? (pk ? `<span class="nb pk" title="まだ開いていないピック" aria-label="未読のピック${n}件">`
                : `<span class="nb" title="前に開いてから新しく出た未読記事" aria-label="未読${n}件">`) + `${n > 99 ? "99+" : n}</span>` : "") + `</button>`; }).join("") +
     `<button class="tabcfg" data-tabcfg title="タブの並び替え・表示" aria-label="タブの並び替え・表示" aria-haspopup="dialog" aria-expanded="${!!$("#tabed") && !$("#tabed").hidden}">⚙</button>`;
-  $("#tabs .on")?.scrollIntoView({ block:"nearest", inline:"nearest" });
+  const on = $("#tabs .on"), cfg = $("#tabs .tabcfg");
+  if (on) { on.scrollIntoView({ block:"nearest", inline:"nearest" });
+    // 右端に固定した ⚙ に選択中のタブが隠れないよう、少し余分に送る
+    const over = cfg ? on.getBoundingClientRect().right - cfg.getBoundingClientRect().left : 0;
+    if (over > 0) on.parentElement.scrollLeft += over + 8; }
 }
 
 function render() {
@@ -1017,7 +1032,14 @@ const newestD = () => latest.reduce((m, i) => i.d > m ? i.d : m, "");
 function markSavedSeen(q) {
   const s = saved.find(x => x.q === q), d = newestD();
   if (!s || !d || s.seen === d) return;
-  s.seen = d; store.set("savedSearches", saved); renderSide();
+  s.seen = d; store.set("savedSearches", saved); renderSide(); renderTabs();
+}
+// 保存した検索の新着件数：前回開いた後に出た未読記事（ミュート以外・英語の設定に従う、同じニュースは1件）
+function savedNew(s, hits) {
+  if (!s.seen) return 0;
+  const en = $("#en").checked;
+  hits = hits || latest.filter(i => matches(i, parseQuery(s.q)));
+  return collapse(hits.filter(i => i.d > s.seen && !read.has(i.l) && (en || !i.en) && !isMuted(i))).length;
 }
 
 let searchSeq = 0, rerenderTimer = null;
@@ -1252,11 +1274,10 @@ function showRelated(art, l) {
 }
 
 function renderSide() {
-  const en = $("#en").checked;
   $("#saved").innerHTML = saved.length ? saved.map(s => {
     const pq = parseQuery(s.q), hits = latest.filter(i => matches(i, pq)), n = hits.length;
     // 前回この検索を開いた後に出た記事（未読・ミュート以外・英語の設定に従う、同じニュースは1件）
-    const nw = s.seen ? collapse(hits.filter(i => i.d > s.seen && !read.has(i.l) && (en || !i.en) && !isMuted(i))).length : 0;
+    const nw = savedNew(s, hits);
     return `<li><button class="go" data-q="${esc(s.q)}">🔍 ${esc(s.q)}</button>` +
       (nw ? `<span class="nw" title="前回この検索を開いた後に出た未読記事" aria-label="新着${nw}件">新着${nw > 99 ? "99+" : nw}</span>` : "") +
       `${n ? `<span class="n" title="直近の件数">${n}件</span>` : ""}<button class="x" data-unsave="${esc(s.q)}" aria-label="削除">×</button></li>`;
@@ -1380,6 +1401,7 @@ $("#clr").addEventListener("click", () => { $("#q").value = ""; period = "all"; 
 $("#home").addEventListener("click", () => { savePos(); delete tabPos.all; $("#q").value = ""; period = "all"; resetFilters(); markSeen(tab); tab = "all"; markSeen(tab); kind = "all"; hotOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); });
 for (const id of ["en", "hideRead"]) $("#" + id).addEventListener("change", e => { store.set(id, e.target.checked); render(); });
 $("#compact").addEventListener("change", e => { compact = e.target.checked; store.set("compact", compact); applyCompact(); render(); });
+$("#savedTabs").addEventListener("change", e => { savedTabs = e.target.checked; store.set("savedTabs", savedTabs); renderTabs(); });
 $("#smallThumb").addEventListener("change", e => { smallThumb = e.target.checked; store.set("smallThumb", smallThumb); applySmallThumb(); render(); });
 
 $("#muteForm").addEventListener("submit", e => {
@@ -1434,6 +1456,10 @@ document.addEventListener("click", e => {
     if (same) delete tabPos[tab]; else savePos();
     clusterView = null; markSeen(tab); tab = t.dataset.tab; markSeen(tab); shown = 30; kind = "all"; hotOnly = false; store.set("tab", tab);
     if (same || !browsing() || !restorePos()) { render(); window.scrollTo(0, 0); } return; }
+  const sqt = e.target.closest("[data-sqtab]");
+  if (sqt) { const w = sqt.dataset.sqtab;  // 保存した検索のタブ：総合の30日分からその語で検索（もう一度押すと先頭へ）
+    if (tab !== "all") { markSeen(tab); tab = "all"; markSeen(tab); store.set("tab", tab); }
+    clusterView = null; $("#q").value = w; addRecent(w); period = "all"; resetFilters(); render(); window.scrollTo(0, 0); return; }
   const q = e.target.closest("[data-q]");
   if (q) { if (q.closest("#sugg")) { hideSugg(); $("#q").blur(); }
     $("#q").value = q.dataset.q; addRecent(q.dataset.q); period = "all"; resetFilters(); if (tab === "picks") tab = "all"; render(); window.scrollTo(0, 0); return; }

@@ -268,6 +268,18 @@ const shots = process.argv[3];
     console.log(`[${name}] saved search new badge:`, nw0);
     if (shots) await p.locator('[data-fold="saved"]').screenshot({ path: `${shots}/${name}-savednew.png` });
     if (!/^新着\d/.test(nw0 || '')) { errors++; console.log(`[${name}] NG: saved search new badge missing`); }
+    // 保存した検索のタブ：タブ列に「🔖 語」が並び（新着の数つき）、押すとその語で検索して選択中になる。設定で消せる
+    const sqn = await p.locator('#tabs [data-sqtab]').count(), sqb = await p.locator('#tabs [data-sqtab="enzyme"] .nb').textContent().catch(() => '');
+    await p.locator('#tabs [data-sqtab="enzyme"]').click(); await p.waitForTimeout(800);
+    const sqq = await p.inputValue('#q'), sqOn = await p.locator('#tabs .on').getAttribute('data-sqtab'), sqBox = await p.locator('.sbox').count();
+    console.log(`[${name}] saved tabs:`, sqn, '| badge', sqb, '| clicked ->', sqq, sqOn, sqBox);
+    if (shots) await p.screenshot({ path: `${shots}/${name}-savedtabs.png` });
+    if (sqn !== 2 || !/^\d/.test(sqb || '') || sqq !== 'enzyme' || sqOn !== 'enzyme' || !sqBox) { errors++; console.log(`[${name}] NG: saved search tabs`); }
+    if (await p.evaluate(() => document.documentElement.scrollWidth - innerWidth) > 1) { errors++; console.log(`[${name}] NG: saved tabs overflow`); }
+    if (name === 'desktop') { await p.locator('#savedTabs').uncheck();
+      if (await p.locator('#tabs [data-sqtab]').count()) { errors++; console.log(`[${name}] NG: saved tabs did not turn off`); }
+      await p.locator('#savedTabs').check(); await p.evaluate(() => localStorage.removeItem('savedTabs')); }
+    await p.fill('#q', ''); await p.waitForTimeout(300);
     await p.locator('#q').click(); await p.waitForTimeout(100);
     const sg0 = await p.locator('#sugg button').count();
     await p.locator('#q').pressSequentially('enz'); await p.waitForTimeout(100);
