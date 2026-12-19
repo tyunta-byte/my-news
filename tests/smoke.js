@@ -609,7 +609,20 @@ const shots = process.argv[3];
       if (shots) await p.screenshot({ path: `${shots}/${name}-more.png` });
       await p.evaluate(() => scrollTo(0, 0));
     } else console.log(`[${name}] infinite scroll: skipped (${r0} rows only)`);
+    // タブを URL で開く：#tab=〇〇 で開くとそのタブ、タブを押すと URL も変わり、アドレスの書き換えでも切り替わる
+    { const gids = await p.locator('#tabs [data-tab]:not([data-tab=all]):not([data-tab=picks])').evaluateAll(es => es.map(e => e.dataset.tab));
+      const cur = () => p.locator('#tabs button.on').getAttribute('data-tab');
+      await p.goto(url + '#tab=' + gids[0]); await p.reload(); await p.waitForSelector('#tabs button.on', { timeout: 10000 }); await p.waitForTimeout(200);
+      if (await cur() !== gids[0]) { errors++; console.log(`[${name}] NG: #tab= did not open ${gids[0]}`); }
+      await p.locator(`#tabs [data-tab=${gids[1]}]`).click(); await p.waitForTimeout(150);
+      if (!(await p.evaluate(() => location.hash)).endsWith('#tab=' + gids[1])) { errors++; console.log(`[${name}] NG: hash not updated on tab click`); }
+      await p.evaluate(g => { location.hash = '#tab=' + g; }, gids[0]); await p.waitForTimeout(250);
+      if (await cur() !== gids[0]) { errors++; console.log(`[${name}] NG: hashchange did not switch tab`); }
+      await p.locator('#tabs [data-tab=all]').click(); await p.waitForTimeout(150);
+      if (await p.evaluate(() => location.hash)) { errors++; console.log(`[${name}] NG: hash remains on 総合`); }
+      console.log(`[${name}] tab url: ok (${gids[0]}, ${gids[1]})`); }
     const mf = await p.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
+    if (!mf.shortcuts?.length || !mf.shortcuts.every(x => /^\.\/#tab=/.test(x.url))) { errors++; console.log(`[${name}] NG: manifest shortcuts broken`); }
     if (!mf.icons?.length || !mf.start_url) { errors++; console.log(`[${name}] NG: manifest broken`); }
     await p.evaluate(() => navigator.serviceWorker.ready);
     await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 }); await p.waitForTimeout(500);  // 控えを作る

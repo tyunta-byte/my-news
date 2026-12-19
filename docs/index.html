@@ -982,7 +982,8 @@ function render() {
   const q = $("#q").value.trim();
   renderQuick(!clusterView && tab !== "picks" && !q && period === "all");
   $("#clr").style.display = q ? "block" : "none";
-  history.replaceState(null, "", q ? "#q=" + encodeURIComponent(q) : location.pathname);
+  // 開いているタブを URL に（#tab=ai など）。ブックマーク・共有・ホーム画面のショートカットからそのタブを直接開ける
+  history.replaceState(null, "", q ? "#q=" + encodeURIComponent(q) : tab !== "all" ? "#tab=" + tab : location.pathname);
   if (clusterView) return renderCluster();
   if (tab === "picks") return renderPicksTab();
   if (q || period !== "all") return renderSearch(q);
@@ -1953,10 +1954,24 @@ addEventListener("pagehide", keepPos);
 document.addEventListener("visibilitychange", () => { if (document.hidden) keepPos(); });
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";  // 記事の読み込み前にブラウザが勝手に戻して位置がずれないように
 
+// URL の #tab=〇〇 が実在するタブならその id
+function hashTab() {
+  const m = location.hash.match(/^#tab=([\w-]+)$/);
+  return m && ["all", "other", "picks", ...meta.genres.map(g => g.id)].includes(m[1]) ? m[1] : null;
+}
+// アドレス欄で #tab= を書き換えたりリンクから来たりしたときもそのタブへ
+addEventListener("hashchange", () => {
+  const ht = meta && hashTab(); if (!ht || ht === tab) return;
+  savePos(); clusterView = null; markSeen(tab); tab = ht; markSeen(tab); shown = 30; kind = "all"; hotOnly = false; fuOnly = false; favOnly = false;
+  $("#q").value = ""; period = "all"; resetFilters(); store.set("tab", tab); render(); window.scrollTo(0, 0);
+});
+
 // ---------- 起動 ----------
 (async () => {
   try { await loadLatest(); }
   catch { $("#main").innerHTML = '<div class="feed"><div class="empty">データを読み込めませんでした</div></div>'; return; }
+  const ht = hashTab();  // URL の #tab=ai で開いたらそのタブ（前回のタブより優先）
+  if (ht) { tab = ht; store.set("tab", tab); }
   if (!["all", "other", "picks", ...meta.genres.map(g => g.id)].includes(tab)) tab = "all";
   // 初めて見るタブは「いま」から数える（初回にいきなり大量の未読が出ないように）。開いているタブは既読扱い
   for (const id of ["all", "other", ...meta.genres.map(g => g.id)]) if (!tabSeen[id]) tabSeen[id] = meta.updated || new Date().toISOString();
