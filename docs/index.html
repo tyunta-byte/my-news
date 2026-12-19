@@ -236,6 +236,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .tdbtn.on { background:#f08c00; border-color:#f08c00; color:#fff; }
   .tdbtn.on:hover { color:#fff; border-color:#f08c00; }
   .daysep.tdsep { color:#e67700; }
+  .daysep.readsep { color:var(--sub); }
   .memo { margin:6px 0 0; padding:6px 10px; border-left:3px solid var(--pick); background:color-mix(in srgb, var(--pick) 8%, transparent);
           border-radius:0 6px 6px 0; font-size:13px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
   .memoed { margin:6px 0 0; display:flex; flex-direction:column; gap:6px; }
@@ -500,6 +501,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
       <p class="sec-title"><span>表示設定</span></p>
       <label><input type="checkbox" id="en"> 英語記事も表示</label>
       <label><input type="checkbox" id="hideRead"> 既読を隠す</label>
+      <label><input type="checkbox" id="readLast"> 既読の記事を一覧の下へ回す</label>
       <div class="fsz" id="fsz"></div>
       <div class="fsz" id="thm"></div>
       <label><input type="checkbox" id="compact"> コンパクト表示（写真・説明を省く）</label>
@@ -642,6 +644,7 @@ const applyTheme = () => {
 applyTheme();
 $("#en").checked = store.get("en", true);
 $("#hideRead").checked = store.get("hideRead", false);
+$("#readLast").checked = store.get("readLast", false);
 
 // ---------- データ ----------
 function prep(items) {
@@ -848,7 +851,7 @@ async function copyText(text, okMsg) {
 }
 // 設定の引っ越し：ブラウザに保存した設定を JSON にまとめてコピー／貼り付けた JSON を読み込んで再読み込み
 const BK_KEYS = ["picks", "muteWords", "muteSources", "favSources", "savedSearches", "recentQ", "hiddenArts", "history", "read", "tabSeen", "tabOrder", "tabHidden",
-  "theme", "fontSize", "compact", "smallThumb", "savedTabs", "en", "hideRead", "folded", "pickView", "pickSort", "searchView", "browseSort"];
+  "theme", "fontSize", "compact", "smallThumb", "savedTabs", "en", "hideRead", "readLast", "folded", "pickView", "pickSort", "searchView", "browseSort"];
 function exportSettings() {
   const data = {};
   for (const k of BK_KEYS) { try { const v = localStorage.getItem(k); if (v !== null) data[k] = JSON.parse(v); } catch (e) {} }
@@ -1024,6 +1027,9 @@ function renderBrowse() {
     (fuOnly ? `🔁 続報だけ表示中（${fuN}件） <span>✕ 解除</span>` : `🔁 続報 ${fuN}件 <span>押して絞り込む</span>`) + `</button>` : "";
   const fub = fub0 || favb ? `<div class="fubar">${fub0}${favb}</div>` : "";
   if (browseSort === "pop") items = collapse([...items].sort(byRank));
+  // 既読の記事を一覧の下へ：未読→既読の順に並べ直す（それぞれの中の順番はそのまま。開いた直後はその場に残し、次に描き直したとき下へ）
+  const readLast = $("#readLast").checked && !$("#hideRead").checked && !fuOnly;
+  if (readLast) items = [...items.filter(i => !read.has(i.l)), ...items.filter(i => read.has(i.l))];
   const sortbar = `<div class="sortbar"><button class="btn ${browseSort === "pop" ? "on" : ""}" data-bsort="pop">🔥 注目</button>
     <button class="btn ${browseSort === "new" ? "on" : ""}" data-bsort="new">🕒 新着</button></div>`;
   const span = g?.browse_days ? `ニュースは直近${meta.latest_hours || 48}時間・論文は直近${g.browse_days}日` : `直近${meta.latest_hours || 48}時間`;
@@ -1037,8 +1043,16 @@ function renderBrowse() {
     </article>
     <p class="sec-title"><span>${fuOnly ? "🔁 続報" : favOnly ? "♥ お気に入りの媒体" : browseSort === "pop" ? "注目のニュース" : "新着"}（${span}）</span><span class="cnt">${items.length.toLocaleString()}件${ttsBtn()}${items.some(i => !read.has(i.l))
       ? `<button class="allread" data-allread title="このタブで表示中の記事をまとめて既読にする">✓ すべて既読</button>` : ""}</span></p>
-    <div class="feed">${browseSort === "new" ? rowsWithDays(rest.slice(0, shown), []) : rest.slice(0, shown).map(i => rowHtml(i, [])).join("")}
+    <div class="feed">${browseRows(rest.slice(0, shown), readLast && !read.has(top.l))}
       ${rest.length > shown ? `<button class="more" data-more>もっと見る（残り${(rest.length - shown).toLocaleString()}件）</button>` : ""}</div>`;
+}
+
+// 一覧の行（新着は日付の区切りつき）。既読を下へ回しているときは未読と既読の境目に「✓ 既読の記事」の区切り
+function browseRows(list, split) {
+  const rows = l => browseSort === "new" ? rowsWithDays(l, []) : l.map(i => rowHtml(i, [])).join("");
+  const k = split ? list.findIndex(i => read.has(i.l)) : -1;
+  if (k < 0) return rows(list);
+  return rows(list.slice(0, k)) + `<div class="daysep readsep">✓ 既読の記事</div>` + rows(list.slice(k));
 }
 
 // 検索結果の「日別件数」ミニグラフ（日本時間の日付ごと。最初にヒットした日〜今日、最大30日）
@@ -1439,7 +1453,7 @@ $("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeou
 $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(timer); resetFilters(); addRecent($("#q").value); render(); $("#q").blur(); } });
 $("#clr").addEventListener("click", () => { $("#q").value = ""; period = "all"; resetFilters(); render(); });
 $("#home").addEventListener("click", () => { savePos(); delete tabPos.all; $("#q").value = ""; period = "all"; resetFilters(); markSeen(tab); tab = "all"; markSeen(tab); kind = "all"; hotOnly = false; fuOnly = false; favOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); });
-for (const id of ["en", "hideRead"]) $("#" + id).addEventListener("change", e => { store.set(id, e.target.checked); render(); });
+for (const id of ["en", "hideRead", "readLast"]) $("#" + id).addEventListener("change", e => { store.set(id, e.target.checked); render(); });
 $("#compact").addEventListener("change", e => { compact = e.target.checked; store.set("compact", compact); applyCompact(); render(); });
 $("#savedTabs").addEventListener("change", e => { savedTabs = e.target.checked; store.set("savedTabs", savedTabs); renderTabs(); });
 $("#smallThumb").addEventListener("change", e => { smallThumb = e.target.checked; store.set("smallThumb", smallThumb); applySmallThumb(); render(); });

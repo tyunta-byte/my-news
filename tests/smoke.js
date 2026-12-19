@@ -539,6 +539,27 @@ const shots = process.argv[3];
     if (name === 'mobile') await p.locator('#quick [data-stnext]').click(); else await p.locator('#smallThumb').uncheck();
     if (!((await tw())[0] >= w0 - 1)) { errors++; console.log(`[${name}] NG: small thumbnails did not turn off`); }
     await p.evaluate(() => localStorage.removeItem('smallThumb'));
+    // 既読を下へ：一覧の上の方の2件を既読にしてスイッチを入れると、「✓ 既読の記事」の区切りより後ろに既読だけが並ぶ
+    {
+      const before = await p.evaluate(() => [...document.querySelectorAll('#main .feed .row a.t[data-link]:not([tabindex])')].map(a => a.dataset.link));
+      const rd0 = await p.evaluate(() => localStorage.getItem('read'));
+      await p.evaluate(ls => { const r = JSON.parse(localStorage.getItem('read') || '[]'); localStorage.setItem('read', JSON.stringify([...r, ...ls])); }, before.slice(0, 2));
+      await p.evaluate(() => localStorage.setItem('readLast', 'true'));
+      await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
+      const chk = await p.evaluate(() => {
+        const rows = [...document.querySelectorAll('#main .feed > .row, #main .feed > .readsep')];
+        const k = rows.findIndex(e => e.classList.contains('readsep'));
+        return { k, checked: document.getElementById('readLast').checked,
+          ok: k > 0 && rows.slice(0, k).every(e => !e.classList.contains('read')) && rows.slice(k + 1).every(e => e.classList.contains('read')) };
+      });
+      console.log(`[${name}] read last:`, JSON.stringify(chk));
+      if (!chk.ok || !chk.checked) { errors++; console.log(`[${name}] NG: read articles not moved below`); }
+      if (shots) await p.locator('#main .readsep').scrollIntoViewIfNeeded().then(() => p.screenshot({ path: `${shots}/${name}-readlast.png` }));
+      await p.evaluate(() => { const c = document.getElementById('readLast'); c.checked = false; c.dispatchEvent(new Event('change')); });
+      if (await p.locator('#main .readsep').count()) { errors++; console.log(`[${name}] NG: read-last did not turn off`); }
+      await p.evaluate(rd => { localStorage.removeItem('readLast'); if (rd === null) localStorage.removeItem('read'); else localStorage.setItem('read', rd); }, rd0);
+      await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
+    }
     // 配色：ダークにすると背景が暗くなり、再読み込みしても保たれる。ライトに戻すと明るくなる
     const bg = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
     const lum = c => c.match(/\d+/g).slice(0, 3).reduce((a, x) => a + +x, 0);
