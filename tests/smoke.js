@@ -390,6 +390,17 @@ const shots = process.argv[3];
     console.log(`[${name}] fav source:`, fsrc, '| hearts', fhearts, '|', flist.trim());
     if (shots) await p.screenshot({ path: `${shots}/${name}-fav.png` });
     if (!fhearts || !flist.includes(fsrc)) { errors++; console.log(`[${name}] NG: fav source failed`); }
+    // お気に入りだけを見る：「♥ お気に入り N件」を押すとその媒体の記事だけ、もう一度押すと元に戻る
+    const favb = p.locator('main [data-favonly]');
+    if (!/お気に入り \d+件/.test(await favb.textContent().catch(() => ''))) { errors++; console.log(`[${name}] NG: fav filter button missing`); }
+    else { const nAll = await p.locator('main article').count();
+      await favb.click(); await p.waitForTimeout(150);
+      const nf = await p.locator('main article').count(), nh = await p.locator('main article:has(.badge.fav)').count();
+      console.log(`[${name}] fav only:`, nf, 'of', nAll);
+      if (!nf || nf !== nh) { errors++; console.log(`[${name}] NG: fav filter wrong (${nh}/${nf})`); }
+      if (shots) await p.screenshot({ path: `${shots}/${name}-favonly.png` });
+      await p.locator('main [data-favonly]').click(); await p.waitForTimeout(150);
+      if (await p.locator('main article').count() !== nAll) { errors++; console.log(`[${name}] NG: fav filter not cleared`); } }
     await p.locator('#toast button').click(); await p.waitForTimeout(300);
     if (await p.locator('main .row .badge.fav').count() || await p.evaluate(() => JSON.parse(localStorage.getItem('favSources') || '[]').length)) {
       errors++; console.log(`[${name}] NG: fav undo failed`); }
