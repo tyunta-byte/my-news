@@ -126,6 +126,13 @@ const shots = process.argv[3];
       const cur = await p.locator('#tabs button.on').getAttribute('data-tab');
       if (cur !== gid || await p.locator('#main .gbars').count()) { errors++; console.log(`[${name}] NG: genre bar did not switch tab (${gid} -> ${cur})`); }
       await p.locator('#tabs [data-tab=all]').click(); await p.waitForTimeout(200); await p.evaluate(() => { sessionStorage.removeItem('tabPos'); scrollTo(0, 0); }); }
+    // 今日よく報じている媒体：上位の媒体を押すとその媒体の記事だけの一覧になる
+    const rk = p.locator('#main .gbars .gsrc button'); const rkn = await rk.count(); console.log(`[${name}] source ranking:`, rkn);
+    if (rkn < 2) { errors++; console.log(`[${name}] NG: source ranking missing`); }
+    else { const rs = await rk.first().getAttribute('data-isrc'); await rk.first().click(); await p.waitForTimeout(1500);
+      const rl = await p.locator('main .feed .row .srcname').allTextContents();
+      if (!rl.length || rl.some(t => t !== rs)) { errors++; console.log(`[${name}] NG: source ranking click failed (${rs})`); }
+      await p.click('#home'); await p.waitForTimeout(400); await p.evaluate(() => { sessionStorage.removeItem('tabPos'); scrollTo(0, 0); }); }
     // スワイプでタブ切り替え（スマホ）：左へ大きく動かすと次のタブ、右へで戻る。縦に動かしたときは変わらない
     if (name === 'mobile') {
       const swipe = (x0, y0, x1, y1) => p.evaluate(([x0, y0, x1, y1]) => {

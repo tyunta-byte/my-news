@@ -259,6 +259,12 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .gbars .bar { height:5px; border-radius:3px; background:var(--line); overflow:hidden; }
   .gbars .bar i { display:block; height:100%; background:var(--pick); border-radius:3px; }
   .gbars .z .lb { color:var(--sub); }
+  .gbars .gsrc { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; margin-top:4px; padding-top:7px; border-top:1px dashed var(--line); min-width:0; }
+  .gbars .gst { font-size:11px; color:var(--sub); font-weight:700; margin-right:2px; }
+  .gbars .gsrc button { flex-direction:row; align-items:baseline; gap:4px; max-width:100%; padding:2px 8px; border:1px solid var(--line); border-radius:999px; font-size:12px; line-height:1.5; }
+  .gbars .gsrc em { font-style:normal; font-size:10px; font-weight:700; color:var(--pick); }
+  .gbars .gsrc span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .gbars .gsrc b { flex:none; font-size:11px; color:var(--sub); font-variant-numeric:tabular-nums; }
   @media (max-width:420px) { .gbars { gap:2px 8px; padding:6px 8px 8px; } .gbars .lb { font-size:11px; } .gbars .lb b { font-size:11px; } }
   .subf { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
   .en { border:1px solid var(--line); border-radius:3px; padding:0 4px; font-size:10px; }
@@ -1006,7 +1012,18 @@ function genreBarsHtml() {
     gs.map(g => { const n = cnt[g.id];
       return `<button data-tab="${g.id}" class="${n ? "" : "z"}" title="${esc(g.name)}：今日 ${n}件" aria-label="${esc(g.name)} 今日${n}件">` +
         `<span class="lb"><span>${g.emoji ? g.emoji + " " : ""}${esc(g.name)}</span><b>${n.toLocaleString()}</b></span>` +
-        `<span class="bar"><i style="width:${n ? Math.max(4, Math.round(n / max * 100)) : 0}%"></i></span></button>`; }).join("") + `</nav>`;
+        `<span class="bar"><i style="width:${n ? Math.max(4, Math.round(n / max * 100)) : 0}%"></i></span></button>`; }).join("") + srcRankHtml(today, en) + `</nav>`;
+}
+
+// 今日よく報じている媒体の上位5つ（記事数、英語・ミュートの設定に従う）。押すとその媒体の記事一覧へ
+function srcRankHtml(today, en) {
+  const cnt = new Map();
+  for (const i of latest) if (i.s && jstDay(i.d) === today && (en || !i.en) && !isMuted(i)) cnt.set(i.s, (cnt.get(i.s) || 0) + 1);
+  const top = [...cnt].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ja")).slice(0, 5);
+  if (top.length < 2) return "";
+  return `<div class="gsrc"><span class="gst">🗞 今日よく報じている媒体</span>` +
+    top.map(([s, n], k) => `<button data-isrc="${esc(s)}" title="「${esc(s)}」の記事を一覧で見る" aria-label="${k + 1}位 ${esc(s)} 今日${n}件">` +
+      `<em>${k + 1}</em><span>${esc(s)}</span><b>${n.toLocaleString()}</b></button>`).join("") + `</div>`;
 }
 
 function renderBrowse() {
