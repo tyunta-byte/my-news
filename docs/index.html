@@ -178,6 +178,10 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   @keyframes swr { from { opacity:.35; transform:translateX(-36px); } to { opacity:1; transform:none; } }
   #main.swl { animation:swl .22s ease-out; } #main.swr { animation:swr .22s ease-out; }
   @media (prefers-reduced-motion: reduce) { #main.swl, #main.swr { animation:none; } }
+  /* 記事を開いて戻ってきたとき、直前に開いた記事を一瞬光らせて位置を見失わないように */
+  @keyframes backflash { 0%,35% { box-shadow:inset 0 0 0 2px var(--accent); background:color-mix(in srgb, var(--accent) 12%, transparent); } 100% { box-shadow:inset 0 0 0 2px transparent; background:transparent; } }
+  #main article.backflash { animation:backflash 1.8s ease-out; border-radius:6px; }
+  @media (prefers-reduced-motion: reduce) { #main article.backflash { animation:none; box-shadow:inset 0 0 0 2px var(--accent); } }
   .kbhelp kbd { font:11px ui-monospace,monospace; border:1px solid var(--line); border-bottom-width:2px; border-radius:3px; padding:0 4px; }
 
   .meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; font-size:calc(12px * var(--fs)); color:var(--sub); margin-top:auto; padding-top:8px; }
@@ -1613,7 +1617,7 @@ document.addEventListener("click", e => {
   if (e.target.closest("[data-histclear]")) { const old = hist; hist = []; histAll = false; store.set("history", hist); renderHist(); render();
     toast("履歴を消しました", { label:"元に戻す", fn: () => { hist = old; store.set("history", hist); renderHist(); render(); } }); return; }
   if (e.target.closest("[data-gohist]")) { setFold($("#histBox"), false); $("#histBox").scrollIntoView({ behavior:"smooth", block:"start" }); return; }
-  if (a) { addHist(a.dataset.link); read.add(a.dataset.link); saveRead(); (a.closest("article") || a.closest("li"))?.classList.add("read");
+  if (a) { noteOpened(a.dataset.link); addHist(a.dataset.link); read.add(a.dataset.link); saveRead(); (a.closest("article") || a.closest("li"))?.classList.add("read");
     if (isPicked(a.dataset.link)) renderTabs();
     const art = a.closest("#main article");
     if (tab === "picks") { if (pickView !== "unread") setTimeout(render, 0); }
@@ -1997,6 +2001,27 @@ addEventListener("hashchange", () => {
   $("#q").value = ""; period = "all"; resetFilters(); store.set("tab", tab); render(); window.scrollTo(0, 0);
 });
 
+// ---------- 戻ってきたとき、直前に開いた記事を一瞬光らせる ----------
+// 一覧の記事を開いて別タブ・別アプリから戻ると、その記事に青い枠と薄い色をふわっと出して消す（30分以内）
+let lastOpen = null;
+function noteOpened(l) {
+  lastOpen = { l, t: Date.now() };
+  try { sessionStorage.setItem("lastOpen", JSON.stringify(lastOpen)); } catch {}
+}
+function flashBack(scroll = true) {
+  if (!lastOpen || Date.now() - lastOpen.t > 30 * 60000) return;
+  const l = lastOpen.l; lastOpen = null;
+  try { sessionStorage.removeItem("lastOpen"); } catch {}
+  const a = [...document.querySelectorAll("#main article a[data-link]")].find(x => x.dataset.link === l);
+  const art = a && a.closest("article"); if (!art) return;
+  const r = art.getBoundingClientRect();
+  if (scroll && (r.bottom < 0 || r.top > innerHeight)) art.scrollIntoView({ block:"center" });  // 画面外なら見える位置へ
+  art.classList.remove("backflash"); void art.offsetWidth; art.classList.add("backflash");
+  setTimeout(() => art.classList.remove("backflash"), 2600);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(flashBack, 120); });
+try { lastOpen = JSON.parse(sessionStorage.getItem("lastOpen")); } catch {}
+
 // ---------- 起動 ----------
 (async () => {
   try { await loadLatest(); }
@@ -2016,6 +2041,7 @@ addEventListener("hashchange", () => {
   renderSide(); renderToday();
   if (restored) window.scrollTo(0, Math.min(tabPos[tab].y, document.documentElement.scrollHeight - innerHeight));  // 上の帯が出た分を合わせ直す
   loadIndex().then(renderSide);
+  setTimeout(() => flashBack(false), 150);  // 同じタブで記事へ移って「戻る」で読み込み直したとき（位置は記憶から戻すので動かさない）
 })();
 
 // ---------- ホーム画面に追加・オフライン ----------

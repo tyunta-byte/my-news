@@ -210,6 +210,13 @@ const shots = process.argv[3];
     const pkb2 = await p.locator('#tabs [data-tab=picks] .nb').count();
     console.log(`[${name}] pick tab badge:`, pkb, '->', pkb2);
     if (pkb2) { errors++; console.log(`[${name}] NG: pick tab badge remains after opening`); }
+    // 戻ってきたとき直前に開いた記事を光らせる：開いた記事に backflash が付き、少しして外れる
+    const opened = await p.evaluate(() => sessionStorage.getItem('lastOpen'));
+    await p.evaluate(() => flashBack());
+    const fl = await p.locator('main article.backflash').count();
+    console.log(`[${name}] back flash:`, !!opened, fl);
+    if (!opened || fl !== 1) { errors++; console.log(`[${name}] NG: back flash`); }
+    if (shots) await p.screenshot({ path: `${shots}/${name}-backflash.png` });
     // ピックの一言メモ：「📝 メモ」で入力欄 → 保存で記事の下に表示（ブラウザに保存）、Esc でやめる
     await p.locator('main [data-memo]').first().click(); await p.waitForTimeout(100);
     await p.locator('main [data-memoinput]').fill('あとで<b>詳しく</b>読む'); await p.locator('main [data-memosave]').click(); await p.waitForTimeout(150);
