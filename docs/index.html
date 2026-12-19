@@ -204,6 +204,12 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .badge.hot { color:#fff; background:#e8590c; }
   .badge.up { color:#fff; background:#e03131; }
   .badge.fu { color:#fff; background:#7048e8; }
+  /* 続報だけを見る：一覧の上の紫のボタン */
+  .fubar { margin:0 0 10px; }
+  .fubtn { border:1px solid #7048e8; background:var(--card); color:#7048e8; border-radius:999px; padding:5px 12px;
+           font-size:13px; font-weight:700; cursor:pointer; max-width:100%; }
+  .fubtn.on { background:#7048e8; color:#fff; }
+  .fubtn span { font-weight:400; opacity:.85; }
   .badge.fav { color:#e64980; background:transparent; border:1px solid #e64980; }
   .opts .favh { margin:10px 0 6px; font-size:13px; font-weight:700; }
   .opts .favh span { color:var(--sub); font-weight:400; font-size:12px; }
@@ -557,7 +563,7 @@ const dayLoading = {};            // date -> Promise
 let tab = store.get("tab", "all"), shown = 30;
 // タブの並び順・隠したタブ（ジャンルと「その他」だけ。総合とマイピックは固定。ブラウザに保存）
 let tabOrder = store.get("tabOrder", []), tabHidden = store.get("tabHidden", []);
-let period = "all", srcFilter = "", sortBy = "pop", kind = "all", hotOnly = false, clusterView = null;
+let period = "all", srcFilter = "", sortBy = "pop", kind = "all", hotOnly = false, fuOnly = false, clusterView = null;
 let browseSort = store.get("browseSort", "pop");
 let searchView = store.get("searchView", "list");  // 検索結果の見せ方：list（一覧）／src（媒体ごと）
 const read = new Set(store.get("read", []));
@@ -999,11 +1005,17 @@ function renderBrowse() {
   const g = meta.genres.find(g => g.id === tab);
   const sub = subFilterHtml(latest);
   let items = baseFilter(latest);
+  // 続報だけを見る：このタブに続報があるときだけボタンを出し、押すと続報の未読記事だけに絞る
+  const fuN = new Set(items.filter(i => isFollowUp(i) && !read.has(i.l)).map(i => i.c)).size;
+  if (!fuN) fuOnly = false;
+  if (fuOnly) items = items.filter(i => isFollowUp(i) && !read.has(i.l));
+  const fub = fuN ? `<div class="fubar"><button class="fubtn ${fuOnly ? "on" : ""}" data-fuonly aria-pressed="${fuOnly}" title="前に読んだニュースに新しい記事が加わったものだけを表示">` +
+    (fuOnly ? `🔁 続報だけ表示中（${fuN}件） <span>✕ 解除</span>` : `🔁 続報 ${fuN}件 <span>押して絞り込む</span>`) + `</button></div>` : "";
   if (browseSort === "pop") items = collapse([...items].sort(byRank));
   const sortbar = `<div class="sortbar"><button class="btn ${browseSort === "pop" ? "on" : ""}" data-bsort="pop">🔥 注目</button>
     <button class="btn ${browseSort === "new" ? "on" : ""}" data-bsort="new">🕒 新着</button></div>`;
   const span = g?.browse_days ? `ニュースは直近${meta.latest_hours || 48}時間・論文は直近${g.browse_days}日` : `直近${meta.latest_hours || 48}時間`;
-  const gb = tab === "all" ? genreBarsHtml() : "";
+  const gb = (tab === "all" && !fuOnly ? genreBarsHtml() : "") + fub;
   if (!items.length) { $("#main").innerHTML = `${sortbar}${gb}${sub}<div class="feed"><div class="empty">該当する記事はありません</div></div>`; return; }
   const [top, ...rest] = items;
   $("#main").innerHTML = `${sortbar}${gb}${sub}
@@ -1011,7 +1023,7 @@ function renderBrowse() {
       <a class="t" href="${esc(top.l)}" target="_blank" rel="noopener" data-link="${esc(top.l)}">${thumb(top)}<div class="body" style="padding-bottom:0"><h2>${esc(top.t)}</h2></div></a>
       <div class="body" style="padding-top:0">${metaHtml(top)}</div>
     </article>
-    <p class="sec-title"><span>${browseSort === "pop" ? "注目のニュース" : "新着"}（${span}）</span><span class="cnt">${items.length.toLocaleString()}件${ttsBtn()}${items.some(i => !read.has(i.l))
+    <p class="sec-title"><span>${fuOnly ? "🔁 続報" : browseSort === "pop" ? "注目のニュース" : "新着"}（${span}）</span><span class="cnt">${items.length.toLocaleString()}件${ttsBtn()}${items.some(i => !read.has(i.l))
       ? `<button class="allread" data-allread title="このタブで表示中の記事をまとめて既読にする">✓ すべて既読</button>` : ""}</span></p>
     <div class="feed">${browseSort === "new" ? rowsWithDays(rest.slice(0, shown), []) : rest.slice(0, shown).map(i => rowHtml(i, [])).join("")}
       ${rest.length > shown ? `<button class="more" data-more>もっと見る（残り${(rest.length - shown).toLocaleString()}件）</button>` : ""}</div>`;
@@ -1414,7 +1426,7 @@ const resetFilters = () => { srcFilter = ""; shown = 30; clusterView = null; };
 $("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { resetFilters(); if (tab === "picks") tab = "all"; render(); }, 250); });
 $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(timer); resetFilters(); addRecent($("#q").value); render(); $("#q").blur(); } });
 $("#clr").addEventListener("click", () => { $("#q").value = ""; period = "all"; resetFilters(); render(); });
-$("#home").addEventListener("click", () => { savePos(); delete tabPos.all; $("#q").value = ""; period = "all"; resetFilters(); markSeen(tab); tab = "all"; markSeen(tab); kind = "all"; hotOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); });
+$("#home").addEventListener("click", () => { savePos(); delete tabPos.all; $("#q").value = ""; period = "all"; resetFilters(); markSeen(tab); tab = "all"; markSeen(tab); kind = "all"; hotOnly = false; fuOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); });
 for (const id of ["en", "hideRead"]) $("#" + id).addEventListener("change", e => { store.set(id, e.target.checked); render(); });
 $("#compact").addEventListener("change", e => { compact = e.target.checked; store.set("compact", compact); applyCompact(); render(); });
 $("#savedTabs").addEventListener("change", e => { savedTabs = e.target.checked; store.set("savedTabs", savedTabs); renderTabs(); });
@@ -1475,11 +1487,11 @@ document.addEventListener("click", e => {
   const isr = e.target.closest("[data-isrc]");
   if (isr) { $("#q").value = ""; period = "30d"; resetFilters(); srcFilter = isr.dataset.isrc;
     if (tab !== "all") { markSeen(tab); tab = "all"; markSeen(tab); store.set("tab", tab); }
-    kind = "all"; hotOnly = false; render(); window.scrollTo(0, 0); return; }
+    kind = "all"; hotOnly = false; fuOnly = false; render(); window.scrollTo(0, 0); return; }
   const t = e.target.closest("[data-tab]");
   if (t) { const same = t.dataset.tab === tab;  // 開いているタブをもう一度押したら先頭へ。別のタブなら前に見ていた位置へ戻す
     if (same) delete tabPos[tab]; else savePos();
-    clusterView = null; markSeen(tab); tab = t.dataset.tab; markSeen(tab); shown = 30; kind = "all"; hotOnly = false; store.set("tab", tab);
+    clusterView = null; markSeen(tab); tab = t.dataset.tab; markSeen(tab); shown = 30; kind = "all"; hotOnly = false; fuOnly = false; store.set("tab", tab);
     if (same || !browsing() || !restorePos()) { render(); window.scrollTo(0, 0); } return; }
   const sqt = e.target.closest("[data-sqtab]");
   if (sqt) { const w = sqt.dataset.sqtab;  // 保存した検索のタブ：総合の30日分からその語で検索（もう一度押すと先頭へ）
@@ -1542,6 +1554,7 @@ document.addEventListener("click", e => {
   if (md) { saveMemo(md.dataset.memodel, ""); return; }
   if (e.target.closest("[data-memocancel]")) { memoEdit = null; render(); return; }
   if (kd) { kind = kd.dataset.kind; shown = 30; render(); return; }
+  if (e.target.closest("[data-fuonly]")) { fuOnly = !fuOnly; shown = 30; render(); return; }
   if (e.target.closest("[data-hot]")) { hotOnly = !hotOnly; shown = 30; render(); return; }
   const sv2 = e.target.closest("[data-sview]");
   if (sv2) { searchView = sv2.dataset.sview; store.set("searchView", searchView); shown = 30; render(); return; }

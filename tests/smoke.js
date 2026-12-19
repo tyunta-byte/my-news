@@ -59,6 +59,17 @@ const shots = process.argv[3];
     const nfu = await p.locator('main .badge.fu').count(); console.log(`[${name}] follow-up badges:`, nfu);
     if (nfu !== 1) { errors++; console.log(`[${name}] NG: follow-up badge count ${nfu}`); }
     if (shots && nfu) { await p.locator('main .badge.fu').first().scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${name}-followup.png` }); }
+    // 続報だけを見る：「🔁 続報 1件」を押すと続報の記事だけになり、もう一度押すと元に戻る
+    const fub = p.locator('main [data-fuonly]');
+    if (!/続報 1件/.test(await fub.textContent().catch(() => ''))) { errors++; console.log(`[${name}] NG: follow-up filter button missing`); }
+    else { const nAll = await p.locator('main article').count();
+      await fub.click(); await p.waitForTimeout(150);
+      const arts = await p.locator('main article').allInnerTexts();
+      console.log(`[${name}] follow-up only:`, arts.length, 'of', nAll);
+      if (arts.length !== 1 || !arts[0].includes('続報テスト：新しい報道')) { errors++; console.log(`[${name}] NG: follow-up filter wrong`); }
+      if (shots) await p.screenshot({ path: `${shots}/${name}-fuonly.png` });
+      await p.locator('main [data-fuonly]').click(); await p.waitForTimeout(150);
+      if (await p.locator('main article').count() !== nAll) { errors++; console.log(`[${name}] NG: follow-up filter not cleared`); } }
     await p.evaluate(ls => localStorage.setItem('read', JSON.stringify(ls)), [fuOld, fuNew]);
     await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
     if (await p.locator('main .badge.fu').count()) { errors++; console.log(`[${name}] NG: follow-up badge not cleared after reading all`); }
