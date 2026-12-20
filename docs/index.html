@@ -231,6 +231,8 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .badge.done { color:var(--pick); border:1px solid var(--pick); }
   .pickview { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 10px; }
   .pickview .exp { margin-left:auto; }
+  .pickview .clean { margin-left:auto; }
+  .pickview .clean + .exp { margin-left:0; }
   .pickview select { background:var(--bg); color:inherit; border:1px solid var(--line); border-radius:6px; padding:5px 6px; font-size:13px; }
   .pickq { display:flex; gap:6px; margin:0 0 10px; }
   .pickq input { flex:1; min-width:0; box-sizing:border-box; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:6px;
@@ -1296,6 +1298,18 @@ function pickQueryFilter(list) {
   const ws = pickWords();
   return ws.length ? list.filter(i => { const h = nz(`${i.t} ${i.s || ""} ${i.m || ""}`); return ws.every(w => h.includes(w)); }) : list;
 }
+// 古い読了ピックの整理：開いたことがあり、記事の日付が30日以上前（履歴で最近開いたもの・メモつき・今日中に読むは残す）
+const OLD_PICK_MS = 30 * 864e5;
+function oldDonePicks() {
+  const now = Date.now(), recent = new Set(hist.filter(h => now - new Date(h.at) < OLD_PICK_MS).map(h => h.l));
+  return picks.filter(p => read.has(p.l) && !p.m && !isTodayPick(p) && !recent.has(p.l) && p.d && now - new Date(p.d) >= OLD_PICK_MS);
+}
+function cleanOldPicks() {
+  const gone = new Set(oldDonePicks().map(p => p.l)); if (!gone.size) return;
+  const old = picks; picks = picks.filter(p => !gone.has(p.l));
+  store.set("picks", picks); render(); renderSide();
+  toast(`古い読了ピック ${gone.size}件を外しました`, { label:"元に戻す", fn: () => { picks = old; store.set("picks", picks); render(); renderSide(); } });
+}
 function renderPicksTab() {
   const n = picks.length;
   $("#main").innerHTML = `<p class="sec-title"><span>保存した記事</span><span>${n}件</span></p>
@@ -1319,7 +1333,7 @@ function renderPickBody() {
     : !all.length ? `「${esc(pickQ.trim())}」に一致するピックはありません`
     : pickView === "unread" ? "未読のピックはありません 🎉" : "まだ読み終えたピックはありません";
   const memo = i => { const h = memoHtml(i); return ws.length && memoEdit !== i.l && i.m ? `<p class="memo" title="メモ">📝 ${hl(i.m, ws)}</p>` : h; };
-  box.innerHTML = `${picks.length ? `<div class="filters pickview">${b("all", "すべて", all.length)}${b("unread", "未読", nNew)}${b("done", "読了", nDone)}${all.length >= 2 ? `<select data-picksort aria-label="ピックの並び順" title="ピックの並び順">${Object.entries(PICK_SORTS).map(([k, l]) => `<option value="${k}"${pickSort === k ? " selected" : ""}>↕ ${l}</option>`).join("")}</select>` : ""}${items.length ? `<button class="btn exp" data-exportpicks title="表示中のピックの見出しとリンクをまとめてコピー（メモやメールに貼れます）">📋 書き出し</button>` : ""}</div>` : ""}
+  box.innerHTML = `${picks.length ? `<div class="filters pickview">${b("all", "すべて", all.length)}${b("unread", "未読", nNew)}${b("done", "読了", nDone)}${all.length >= 2 ? `<select data-picksort aria-label="ピックの並び順" title="ピックの並び順">${Object.entries(PICK_SORTS).map(([k, l]) => `<option value="${k}"${pickSort === k ? " selected" : ""}>↕ ${l}</option>`).join("")}</select>` : ""}${(nOld => nOld ? `<button class="btn clean" data-cleanpicks title="開いたことがあり、記事の日付が30日以上前のピックをまとめて外します（メモつき・今日中に読む・最近開いたものは残します。外した後に元に戻せます）">🧹 古い読了 ${nOld}件を整理</button>` : "")(oldDonePicks().length)}${items.length ? `<button class="btn exp" data-exportpicks title="表示中のピックの見出しとリンクをまとめてコピー（メモやメールに貼れます）">📋 書き出し</button>` : ""}</div>` : ""}
     <div class="feed">${items.length ? items.map((i, k) => sep(i, k) + rowHtml(i, ws, (read.has(i.l) ? done : "") +
         `<button class="memobtn tdbtn ${isTodayPick(i) ? "on" : ""}" data-today="${esc(i.l)}" aria-pressed="${isTodayPick(i)}" title="${isTodayPick(i) ? "「今日中に読む」を外す" : "今日中に読むピックとして上にまとめる（日付が変わると外れます）"}">⏰<span class="lbl"> 今日中</span></button>` +
         `<button class="memobtn" data-memo="${esc(i.l)}" title="このピックに一言メモを付ける">📝 ${i.m ? "メモを編集" : "メモ"}</button>`, memo(i))).join("")
@@ -1609,6 +1623,7 @@ document.addEventListener("click", e => {
   if (pv) { pickView = pv.dataset.pickview; store.set("pickView", pickView); renderPickBody(); return; }
   if (e.target.closest("[data-pickqclear]")) { pickQ = ""; render(); $("main [data-pickq]")?.focus(); return; }
   if (e.target.closest("[data-exportpicks]")) { exportPicks(); return; }
+  if (e.target.closest("[data-cleanpicks]")) { cleanOldPicks(); return; }
   const td = e.target.closest("[data-today]");
   if (td) { toggleToday(td.dataset.today); return; }
   const me = e.target.closest("[data-memo]");

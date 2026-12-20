@@ -202,6 +202,18 @@ const shots = process.argv[3];
       if (h0 === h1 || !srcTxt.includes('あ媒体') || ps !== '"src"' || h2 !== h1) { errors++; console.log(`[${name}] NG: pick sort`); }
       if (shots) await p.screenshot({ path: `${shots}/${name}-picksort.png` });
       await p.locator('main [data-picksort]').selectOption('picked'); await p.waitForTimeout(100); }
+    // 古い読了ピックの整理：30日以上前の読了ピックだけを「🧹 古い読了 N件を整理」で外し、トーストで元に戻せる
+    { await p.evaluate(() => { const l = 'https://example.com/oldpick-test'; picks.push({ t: 'テスト記事 古い', l, s: 'テスト', d: new Date(Date.now() - 40 * 864e5).toISOString(), g: [] });
+        read.add(l); store.set('picks', picks); render(); });
+      const cb = await p.locator('main [data-cleanpicks]').textContent().catch(() => '');
+      if (shots) await p.screenshot({ path: `${shots}/${name}-cleanpicks.png` });
+      await p.locator('main [data-cleanpicks]').click(); await p.waitForTimeout(150);
+      const n1 = await p.evaluate(() => JSON.parse(localStorage.getItem('picks')).length), cb1 = await p.locator('main [data-cleanpicks]').count();
+      await p.locator('#toast button').click(); await p.waitForTimeout(150);
+      const n2 = await p.evaluate(() => JSON.parse(localStorage.getItem('picks')).length);
+      console.log(`[${name}] clean old picks:`, JSON.stringify(cb), n1, cb1, '-> undo', n2);
+      if (!cb.includes('1件') || n1 !== 2 || cb1 || n2 !== 3) { errors++; console.log(`[${name}] NG: clean old picks`); }
+      await p.evaluate(() => { picks = picks.filter(x => x.l !== 'https://example.com/oldpick-test'); read.delete('https://example.com/oldpick-test'); saveRead(); store.set('picks', picks); render(); renderSide(); }); }
     // 未読のピックを開くとタブの数が消える（開いたタブは popup になるので閉じる）
     const pop = p.context().waitForEvent('page', { timeout: 3000 }).catch(() => null);
     await p.locator('main article:not(.read) a[data-link]').first().click({ modifiers: [] });
