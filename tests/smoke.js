@@ -430,6 +430,15 @@ const shots = process.argv[3];
     if (mleft) { errors++; console.log(`[${name}] NG: muted source still shown`); }
     await p.locator('#toast button').click(); await p.waitForTimeout(300);
     if (await p.evaluate(() => JSON.parse(localStorage.getItem('muteSources') || '[]').length)) { errors++; console.log(`[${name}] NG: item menu undo failed`); }
+    // ⋯ メニューの「見出しとリンクをコピー」：見出し＋リンクがクリップボードに入り、お知らせが出る
+    await p.waitForTimeout(300);
+    await p.evaluate(() => { window.__copied = null; window.__shared = null; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied = t; } } }); } catch (e) {} });
+    await p.locator('main .row [data-imenu]').first().click(); await p.waitForTimeout(200);
+    await p.locator('#imenu [data-icopy]').click(); await p.waitForTimeout(300);
+    const icopied = await p.evaluate(() => window.__copied || (window.__shared && window.__shared.text)), ictoast = await p.evaluate(() => document.querySelector('#toast')?.textContent || '');
+    console.log(`[${name}] menu copy:`, JSON.stringify(icopied || '').slice(0, 80), '|', ictoast);
+    if (!icopied || !/\nhttps?:/.test(icopied) || !ictoast.includes('コピーしました')) { errors++; console.log(`[${name}] NG: menu copy failed`); }
+    if (await p.locator('#imenu:not([hidden])').count()) { errors++; console.log(`[${name}] NG: item menu stays open after copy`); }
     // ⋯ メニューの「お気に入りに」：その媒体の記事に ♥、表示設定に一覧、外すと消える
     await p.waitForTimeout(300);
     const frow = p.locator('main .feed .row').filter({ has: p.locator('[data-imenu]') }).first(); await frow.scrollIntoViewIfNeeded();

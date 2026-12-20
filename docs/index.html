@@ -839,7 +839,7 @@ function metaHtml(i, extra = "") {
     ${i.tp ? '<span class="badge tp">主要ニュース</span>' : ""}${i.hb >= 3 ? `<span class="badge hb">🔖 はてブ ${i.hb}</span>` : ""}${favSet.has(i.s) ? `<span class="badge fav" title="お気に入りの媒体（${esc(i.s)}）">♥</span>` : ""}${extra}
     <span class="srcname">${esc(i.s)}</span><span>${ago(i.d)}</span>
     ${i.en ? '<span class="en">EN</span>' : ""}
-    <span class="acts"><button class="morebtn" data-imenu="${esc(i.l)}" title="その他の操作（この語で検索・媒体の記事・お気に入り・ミュート・記事を隠す）" aria-label="その他の操作" aria-haspopup="menu">⋯</button><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
+    <span class="acts"><button class="morebtn" data-imenu="${esc(i.l)}" title="その他の操作（見出しとリンクのコピー・この語で検索・媒体の記事・お気に入り・ミュート・記事を隠す）" aria-label="その他の操作" aria-haspopup="menu">⋯</button><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
   </div>`;
 }
 function toast(msg, action) {
@@ -1569,6 +1569,11 @@ document.addEventListener("click", e => {
       toast(`${s} をミュートしました`, { label:"元に戻す", fn: () => {
         mutedSrc = mutedSrc.filter(x => x !== s); store.set("muteSources", mutedSrc); render(); renderSide(); } }); }
     return; }
+  // 見出しとリンクをコピー：共有シートを使わずにすぐクリップボードへ
+  const icp = e.target.closest("[data-icopy]");
+  if (icp) { const i = findItem(icp.dataset.icopy);
+    if (i) copyText(`${i.t}\n${i.l}`, "📋 見出しとリンクをコピーしました");
+    return; }
   // この記事を隠す：その記事だけ一覧・検索から消す（マイピックは対象外）。トーストの「元に戻す」で取り消し
   const ihd = e.target.closest("[data-ihide]");
   if (ihd) { const l = ihd.dataset.ihide;
@@ -1690,7 +1695,8 @@ function openIMenu(l, btn, x, y) {
   const stop = stopWords();
   const ws = [...new Set(titleWords(i.t))].filter(w => w.length >= 2 && !stop.has(w) && !stop.has(w.toLowerCase()))
     .sort((a, b) => b.length - a.length).slice(0, 3);
-  m.innerHTML = (compact && peekText(i) ? `<button role="menuitem" data-ipeek="${esc(i.l)}">📄 説明を見る</button><hr>` : "") +
+  m.innerHTML = (compact && peekText(i) ? `<button role="menuitem" data-ipeek="${esc(i.l)}">📄 説明を見る</button>` : "") +
+    `<button role="menuitem" data-icopy="${esc(i.l)}">📋 見出しとリンクをコピー</button><hr>` +
     (ws.length ? '<div class="ih">この語で検索</div>' +
       ws.map(w => `<button role="menuitem" data-q="${esc(w)}">🔍 ${esc(w)}</button>`).join("") + "<hr>" : "") +
     (mutedSrc.includes(i.s) ? `<div class="ih">${esc(i.s)} はミュート中</div>`
