@@ -126,9 +126,16 @@ const shots = process.argv[3];
       const cur = await p.locator('#tabs button.on').getAttribute('data-tab');
       if (cur !== gid || await p.locator('#main .gbars').count()) { errors++; console.log(`[${name}] NG: genre bar did not switch tab (${gid} -> ${cur})`); }
       await p.locator('#tabs [data-tab=all]').click(); await p.waitForTimeout(200); await p.evaluate(() => { sessionStorage.removeItem('tabPos'); scrollTo(0, 0); }); }
+    // 時刻にマウスを乗せると正確な日時（「12月20日（日） 14:32」の形）
+    const exT = await p.locator('main .feed .row .meta time').first().getAttribute('title').catch(() => null);
+    console.log(`[${name}] exact time title:`, exT);
+    if (!exT || !/^\d{1,2}月\d{1,2}日（.） \d{2}:\d{2}$/.test(exT)) { errors++; console.log(`[${name}] NG: exact time title missing`); }
     // 今日よく報じている媒体：上位の媒体を押すとその媒体の記事だけの一覧になる
     const rk = p.locator('#main .gbars .gsrc button'); const rkn = await rk.count(); console.log(`[${name}] source ranking:`, rkn);
-    if (rkn < 2) { errors++; console.log(`[${name}] NG: source ranking missing`); }
+    // 日本時間の深夜0〜3時は「今日」の記事がまだ少なく札が出ないことがあるので、その時間帯だけは確認を省く
+    const earlyJst = (new Date().getUTCHours() + 9) % 24 < 3;
+    if (rkn < 2 && earlyJst) console.log(`[${name}] source ranking: skipped (just after midnight JST)`);
+    else if (rkn < 2) { errors++; console.log(`[${name}] NG: source ranking missing`); }
     else { const rs = await rk.first().getAttribute('data-isrc'); await rk.first().click(); await p.waitForTimeout(1500);
       const rl = await p.locator('main .feed .row .srcname').allTextContents();
       if (!rl.length || rl.some(t => t !== rs)) { errors++; console.log(`[${name}] NG: source ranking click failed (${rs})`); }

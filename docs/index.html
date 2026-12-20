@@ -186,6 +186,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
 
   .meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; font-size:calc(12px * var(--fs)); color:var(--sub); margin-top:auto; padding-top:8px; }
   .meta > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  time[title] { cursor:help; }
   .label { font-weight:700; font-size:11px; padding:1px 6px; border-radius:3px; color:#fff; flex:none; }
   .label.ai { background:#5c4dd6; } .label.war { background:#b02a2a; } .label.stocks { background:#0b7a5a; } .label.bio { background:#0b7285; }
   .label.politics { background:#1c3d6e; } .label.life { background:#d9480f; } .label.ent { background:#c2255c; } .label.sports { background:#2b8a3e; }
@@ -626,7 +627,7 @@ function renderHist() {
   const list = histAll ? hist : hist.slice(0, 8);
   $("#hist").innerHTML = list.length
     ? list.map(h => `<li><div><a href="${esc(h.l)}" target="_blank" rel="noopener" data-link="${esc(h.l)}">${esc(h.t)}</a>` +
-        `<span class="ds">${esc(h.s)}・${ago(h.at)}</span></div></li>`).join("")
+        `<span class="ds">${esc(h.s)}・<time datetime="${esc(h.at)}" title="開いた日時：${esc(fullDate(h.at))}">${ago(h.at)}</time></span></div></li>`).join("")
     : '<li class="small">記事を開くと、ここに新しい順で残ります（直近50件・このブラウザだけに保存）</li>';
   $("#histActs").innerHTML = hist.length ? (hist.length > 8
       ? `<button class="btn" data-histall>${histAll ? "閉じる" : `すべて見る（${hist.length}件）`}</button>` : "") +
@@ -796,7 +797,7 @@ function renderDigest() {
   $("#digestSpan").textContent = `${s.from}〜いま`;
   $("#digest").innerHTML = items.length ? items.map(i => `<li class="${read.has(i.l) ? "read" : ""}"><div>` +
       `<a href="${esc(i.l)}" target="_blank" rel="noopener" data-link="${esc(i.l)}">${esc(i.t)}</a>` +
-      `<span class="ds">${esc(i.s)}${i.n > 1 ? `・${i.n}社が報道` : ""}・${ago(i.d)}</span></div></li>`).join("")
+      `<span class="ds">${esc(i.s)}${i.n > 1 ? `・${i.n}社が報道` : ""}・${agoT(i.d)}</span></div></li>`).join("")
     : '<li class="small">この時間帯の記事はまだありません</li>';
   digestProgress();
   return s;
@@ -817,6 +818,14 @@ function ago(iso) {
   if (m < 1440 * 7) return `${Math.round(m / 1440)}日前`;
   return new Date(iso).toLocaleDateString("ja-JP", { month:"numeric", day:"numeric" });
 }
+// 正確な日時（日本時間「12月20日（日） 14:32」）。相対時刻に重ねて、マウスを乗せると見える
+function fullDate(iso) {
+  const d = new Date(iso); if (isNaN(d)) return "";
+  const p = Object.fromEntries(new Intl.DateTimeFormat("ja-JP", { timeZone:"Asia/Tokyo", month:"numeric", day:"numeric",
+    weekday:"short", hour:"2-digit", minute:"2-digit", hourCycle:"h23" }).formatToParts(d).map(x => [x.type, x.value]));
+  return `${p.month}月${p.day}日（${p.weekday}） ${p.hour}:${p.minute}`;
+}
+const agoT = iso => `<time datetime="${esc(iso)}" title="${esc(fullDate(iso))}">${ago(iso)}</time>`;
 const gOf = i => meta.genres.find(g => g.id === i.g[0]) || { id:"other", name:"", emoji:"📰" };
 const gcls = id => GCLS.includes(id) ? id : "other";
 const thumb = i => { const g = gOf(i);
@@ -847,7 +856,7 @@ function metaHtml(i, extra = "") {
     ${i.p ? '<span class="badge paper">📄 論文</span>' : ""}${i.rt ? `<span class="badge rt" title="要旨を読む時間の目安">⏱ 要旨 約${i.rt}分</span>` : ""}${i.hot ? '<span class="badge hot">★ 注目誌</span>' : ""}
     ${i.n > 1 ? `<button class="badge cov" data-cluster="${esc(i.c)}" title="同じニュースを報じた記事を見る">📰 ${i.n}社が報道</button>` : ""}
     ${i.tp ? '<span class="badge tp">主要ニュース</span>' : ""}${i.hb >= 3 ? `<span class="badge hb">🔖 はてブ ${i.hb}</span>` : ""}${favSet.has(i.s) ? `<span class="badge fav" title="お気に入りの媒体（${esc(i.s)}）">♥</span>` : ""}${extra}
-    <span class="srcname">${esc(i.s)}</span><span>${ago(i.d)}</span>
+    <span class="srcname">${esc(i.s)}</span><span>${agoT(i.d)}</span>
     ${i.en ? '<span class="en">EN</span>' : ""}
     <span class="acts"><button class="morebtn" data-imenu="${esc(i.l)}" title="その他の操作（見出しとリンクのコピー・この語で検索・媒体の記事・お気に入り・ミュート・記事を隠す）" aria-label="その他の操作" aria-haspopup="menu">⋯</button><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
   </div>`;
@@ -1409,7 +1418,7 @@ function showRelated(art, l) {
   box.className = "related";
   box.innerHTML = `<div class="rh"><span>🔗 関連する記事</span><button data-closerel aria-label="関連する記事を閉じる">×</button></div><ul>` +
     items.map(i => `<li class="${read.has(i.l) ? "read" : ""}"><a href="${esc(i.l)}" target="_blank" rel="noopener" data-link="${esc(i.l)}">${esc(i.t)}</a>` +
-      `<span class="ds">${esc(i.s)}${i.n > 1 ? `・${i.n}社が報道` : ""}・${ago(i.d)}</span></li>`).join("") + "</ul>";
+      `<span class="ds">${esc(i.s)}${i.n > 1 ? `・${i.n}社が報道` : ""}・${agoT(i.d)}</span></li>`).join("") + "</ul>";
   art.after(box);
 }
 
