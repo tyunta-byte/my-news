@@ -212,6 +212,11 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .badge.nw { color:#fff; background:#2b8a3e; letter-spacing:.03em; }
   .nwhint { display:flex; align-items:center; gap:6px; }
   /* 検索結果の上の「この語を多く報じた媒体」上位3つの札 */
+  .qper { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; margin:8px 0 2px; }
+  .qper .qst { font-size:11px; color:var(--sub); font-weight:700; margin-right:2px; }
+  .qper button { padding:3px 11px; border:1px solid var(--line); border-radius:999px; background:var(--card); color:inherit; font-size:12px; cursor:pointer; min-height:28px; }
+  .qper button:hover { border-color:var(--pick); }
+  .qper button.on { border-color:var(--pick); background:var(--pick); color:#fff; font-weight:700; }
   .qsrc { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; margin:6px 0 2px; min-width:0; }
   .qsrc .qst { font-size:11px; color:var(--sub); font-weight:700; margin-right:2px; }
   .qsrc button { display:inline-flex; align-items:baseline; gap:4px; max-width:100%; padding:2px 9px; border:1px solid var(--line); border-radius:999px;
@@ -592,7 +597,7 @@ document.querySelectorAll("aside .box[data-fold]").forEach(box => {
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const nz = s => String(s ?? "").normalize("NFKC").toLowerCase();
 const GCLS = ["ai", "war", "stocks", "bio", "politics", "life", "ent", "sports"];
-const PERIODS = { "1d":1, "3d":3, "7d":7, "30d":30, "all":null };
+const PERIODS = { "today":1, "1d":1, "3d":3, "7d":7, "30d":30, "all":null };
 
 // ---------- 状態 ----------
 let meta = null, latest = [], aliases = {}, aliasRaw = {};
@@ -717,6 +722,13 @@ function loadDay(date) {
   if (dayCache[date]) return Promise.resolve(dayCache[date]);
   return dayLoading[date] ||= fetch(`archive/${date}.json?t=` + Date.now()).then(r => r.json())
     .then(items => (dayCache[date] = prep(items))).catch(() => (dayCache[date] = []));
+}
+// 検索欄の期間ボタン：押すとその期間に、選択中のボタンをもう一度押すと全期間に戻す
+const QPER = [["today", "今日"], ["1d", "24時間"], ["7d", "1週間"]];
+function qPerHtml() {
+  return `<div class="qper" role="group" aria-label="期間をすぐ選ぶ"><span class="qst">⏱ 期間</span>` +
+    QPER.map(([v, l]) => { const on = period === v;
+      return `<button data-qper="${v}" class="${on ? "on" : ""}" aria-pressed="${on}" title="${on ? "全期間に戻す" : `${l}の記事だけを見る`}">${l}</button>`; }).join("") + `</div>`;
 }
 function daysFor(p) {
   if (!archiveIndex) return [];
@@ -1193,7 +1205,9 @@ async function renderSearch(q) {
 
   const pq = parseQuery(q);
   const since = PERIODS[period];
-  const cut = since ? new Date(Date.now() - since * 864e5).toISOString() : "";
+  // 「今日」は日本時間の0時から、ほかは今からさかのぼった時間
+  const cut = period === "today" ? new Date(Date.parse(jstDay(Date.now()) + "T00:00:00+09:00")).toISOString()
+    : since ? new Date(Date.now() - since * 864e5).toISOString() : "";
   const pool = searchPool(days).filter(i => !cut || i.d >= cut);
   const base = baseFilter(pool);
   const noQuery = !pq.groups.length && !pq.exc.length;
@@ -1240,7 +1254,7 @@ async function renderSearch(q) {
       </div>
       <div class="filters">
         <select id="period">
-          ${[["all","全期間（最大30日）"],["1d","24時間以内"],["3d","3日以内"],["7d","1週間以内"],["30d","30日以内"]]
+          ${[["all","全期間（最大30日）"],["today","今日（0時から）"],["1d","24時間以内"],["3d","3日以内"],["7d","1週間以内"],["30d","30日以内"]]
             .map(([v, l]) => `<option value="${v}" ${v === period ? "selected" : ""}>${l}</option>`).join("")}
         </select>
         <select id="src">
@@ -1256,6 +1270,7 @@ async function renderSearch(q) {
           <button class="btn ${searchView === "list" ? "on" : ""}" data-sview="list" aria-pressed="${searchView === "list"}">📋 一覧</button>
           <button class="btn ${searchView === "src" ? "on" : ""}" data-sview="src" aria-pressed="${searchView === "src"}">🗞 媒体ごと</button></span>` : ""}
       </div>
+      ${qPerHtml()}
       ${q ? qSrcHtml(srcCounts) : ""}
       ${spark}
       ${nwN ? `<p class="hint nwhint"><span class="badge nw">NEW</span> 前回この語で検索した後に出た記事 ${nwN.toLocaleString()}件</p>` : ""}
@@ -1616,6 +1631,8 @@ document.addEventListener("click", e => {
     toast(`隠した記事 ${prev.length}件を元に戻しました`, { label:"取り消す", fn: () => { setHidden(prev); render(); renderSide(); } });
     return; }
   // この媒体の記事を一覧で：全ジャンル・30日分の「すべての記事」をその媒体に絞り込んで表示
+  const qp = e.target.closest("[data-qper]");
+  if (qp) { period = period === qp.dataset.qper ? "all" : qp.dataset.qper; shown = 30; render(); return; }
   const isr = e.target.closest("[data-isrc]");
   if (isr) { $("#q").value = ""; period = "30d"; resetFilters(); srcFilter = isr.dataset.isrc;
     if (tab !== "all") { markSeen(tab); tab = "all"; markSeen(tab); store.set("tab", tab); }

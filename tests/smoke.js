@@ -401,6 +401,19 @@ const shots = process.argv[3];
         await p.locator('main .qsrc button.on').click(); await p.waitForTimeout(300);
         if (await p.inputValue('#src') !== '') { errors++; console.log(`[${name}] NG: chip did not clear filter`); } }
     }
+    // 期間ボタン：「今日」を押すと期間の選択欄も「今日」になり、件数が全期間以下。もう一度押すと全期間に戻る
+    {
+      const per = p.locator('main .qper [data-qper="today"]');
+      if (!(await per.count())) { errors++; console.log(`[${name}] NG: no period buttons`); }
+      else { const cnt = async () => parseInt((await p.locator('main .sbox .head .small').first().textContent()).replace(/,/g, ''));
+        const n0 = await cnt(); await per.click(); await p.waitForTimeout(300);
+        const n1 = await cnt(), v = await p.inputValue('#period');
+        console.log(`[${name}] period today:`, n0, '->', n1);
+        if (shots) await p.screenshot({ path: `${shots}/${name}-qper.png` });
+        if (v !== 'today' || n1 > n0 || !(await p.locator('main .qper button.on').count())) { errors++; console.log(`[${name}] NG: period button did not filter`); }
+        await p.locator('main .qper button.on').click(); await p.waitForTimeout(300);
+        if (await p.inputValue('#period') !== 'all') { errors++; console.log(`[${name}] NG: period button did not reset`); } }
+    }
     // 日付の区切り：新しい順の一覧には「今日」などの見出しが入り、注目度順には入らない
     const seps = await p.locator('main .daysep').allTextContents();
     console.log(`[${name}] day separators:`, seps.slice(0, 4).join(' / '));
