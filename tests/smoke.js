@@ -172,7 +172,18 @@ const shots = process.argv[3];
       if (!st || !st.includes('kw')) { errors++; console.log(`[${name}] NG: fold not saved (${st})`); }
       await kwBox.locator('.fold-btn').click(); await p.waitForTimeout(100);
       if (await kwBox.evaluate(e => e.classList.contains('folded') || getComputedStyle(e.querySelector('#kw')).display === 'none')) { errors++; console.log(`[${name}] NG: unfold did not show keywords`); } }
-    if (shots) { await p.locator('#digestBox').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${name}-digest.png` }); await p.evaluate(() => scrollTo(0, 0)); }
+    // ダイジェストの読了：開いた記事に ✓、全部読むと「すべて読みました」
+    { const links = await p.locator('#digest li a').evaluateAll(as => as.map(a => a.dataset.link));
+      await p.evaluate(ls => { ls.forEach(l => read.add(l)); renderDigest(); }, links);
+      if (!(await p.locator('#digestDone').isVisible())) { errors++; console.log(`[${name}] NG: digest done message not shown`); }
+      const span = await p.locator('#digestSpan').textContent();
+      if (!span.includes(`${links.length}/${links.length}`)) { errors++; console.log(`[${name}] NG: digest progress (${span})`); }
+      await p.evaluate(ls => { ls.forEach(l => read.delete(l)); ls.slice(0, ls.length - 1).forEach(l => read.add(l)); renderDigest(); }, links);
+      if (await p.locator('#digestDone').isVisible()) { errors++; console.log(`[${name}] NG: digest done shown while unread remain`); }
+      if (shots) { await p.locator('#digestBox').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${name}-digest.png` }); await p.evaluate(() => scrollTo(0, 0)); }
+      await p.evaluate(ls => { ls.forEach(l => read.delete(l)); renderDigest(); }, links);
+      if (shots) { await p.evaluate(ls => { ls.forEach(l => read.add(l)); renderDigest(); }, links); await p.locator('#digestBox').scrollIntoViewIfNeeded();
+        await p.screenshot({ path: `${shots}/${name}-digest-done.png` }); await p.evaluate(ls => { ls.forEach(l => read.delete(l)); renderDigest(); scrollTo(0, 0); }, links); } }
     // マイピックの読了印：開いたピックに「✓ 読了」、未読／読了で絞り込める
     await p.evaluate(() => { const ls = [...document.querySelectorAll('main a[data-link]')].map(a => a.dataset.link).filter((v, i, a) => a.indexOf(v) === i).slice(0, 2);
       localStorage.setItem('picks', JSON.stringify(ls.map(l => ({ t: 'テスト記事 ' + l.slice(-6), l, s: 'テスト', d: new Date().toISOString(), g: [] }))));

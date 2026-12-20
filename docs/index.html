@@ -421,6 +421,11 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   aside .box.folded > .sec-title { margin-bottom:0; }
   .rank li .ds { display:block; font-size:11px; color:var(--sub); margin-top:2px; }
   .rank li.read a { color:var(--read); }
+  #digestTitle { white-space:nowrap; } #digestSpan { font-size:12px; text-align:right; }
+  #digest li.read { opacity:.6; }
+  #digest li.read::before { content:"✓"; color:var(--accent); }
+  .digest-done { margin:8px 0 0; padding:8px 10px; border-radius:8px; background:color-mix(in srgb, var(--accent) 12%, transparent); color:var(--accent); font-size:12px; font-weight:700; text-align:center; }
+  .digest-done[hidden] { display:none; }
   .hist li::before { content:none; }
   .hist li > div { min-width:0; }
   .histacts { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
@@ -482,6 +487,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     <div class="box" id="digestBox" data-fold="digest">
       <p class="sec-title"><span id="digestTitle">ダイジェスト</span><span id="digestSpan"></span></p>
       <ol class="rank" id="digest"></ol>
+      <p class="digest-done" id="digestDone" hidden>✓ この時間帯のまとめをすべて読みました</p>
     </div>
     <div class="box" data-fold="saved">
       <p class="sec-title"><span>保存した検索ワード</span></p>
@@ -782,7 +788,15 @@ function renderDigest() {
       `<a href="${esc(i.l)}" target="_blank" rel="noopener" data-link="${esc(i.l)}">${esc(i.t)}</a>` +
       `<span class="ds">${esc(i.s)}${i.n > 1 ? `・${i.n}社が報道` : ""}・${ago(i.d)}</span></div></li>`).join("")
     : '<li class="small">この時間帯の記事はまだありません</li>';
+  digestProgress();
   return s;
+}
+// 開いた記事の数を見出しの横に、全部読んだら「すべて読みました」を出す
+function digestProgress() {
+  const lis = [...$("#digest").querySelectorAll("li")].filter(li => li.querySelector("a"));
+  const n = lis.filter(li => li.classList.contains("read")).length, s = digestSlot();
+  $("#digestSpan").textContent = `${s.from}〜いま` + (lis.length && n ? ` ✓${n}/${lis.length}` : "");
+  $("#digestDone").hidden = !(lis.length && n === lis.length);
 }
 
 // ---------- 表示 ----------
@@ -1653,6 +1667,7 @@ document.addEventListener("click", e => {
     toast("履歴を消しました", { label:"元に戻す", fn: () => { hist = old; store.set("history", hist); renderHist(); render(); } }); return; }
   if (e.target.closest("[data-gohist]")) { setFold($("#histBox"), false); $("#histBox").scrollIntoView({ behavior:"smooth", block:"start" }); return; }
   if (a) { noteOpened(a.dataset.link); addHist(a.dataset.link); read.add(a.dataset.link); saveRead(); (a.closest("article") || a.closest("li"))?.classList.add("read");
+    if (a.closest("#digest")) digestProgress();
     if (isPicked(a.dataset.link)) renderTabs();
     const art = a.closest("#main article");
     if (tab === "picks") { if (pickView !== "unread") setTimeout(render, 0); }
