@@ -208,6 +208,8 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .badge.hot { color:#fff; background:#e8590c; }
   .badge.up { color:#fff; background:#e03131; }
   .badge.fu { color:#fff; background:#7048e8; }
+  .badge.nw { color:#fff; background:#2b8a3e; letter-spacing:.03em; }
+  .nwhint { display:flex; align-items:center; gap:6px; }
   /* 続報だけを見る：一覧の上の紫のボタン */
   .fubar { margin:0 0 10px; }
   .fubtn { border:1px solid #7048e8; background:var(--card); color:#7048e8; border-radius:999px; padding:5px 12px;
@@ -860,7 +862,7 @@ async function copyText(text, okMsg) {
   } catch (e) { toast("コピーできませんでした"); }
 }
 // 設定の引っ越し：ブラウザに保存した設定を JSON にまとめてコピー／貼り付けた JSON を読み込んで再読み込み
-const BK_KEYS = ["picks", "muteWords", "muteSources", "favSources", "savedSearches", "recentQ", "hiddenArts", "history", "read", "tabSeen", "tabOrder", "tabHidden",
+const BK_KEYS = ["picks", "muteWords", "muteSources", "favSources", "savedSearches", "recentQ", "qSeen", "hiddenArts", "history", "read", "tabSeen", "tabOrder", "tabHidden",
   "theme", "fontSize", "compact", "smallThumb", "savedTabs", "en", "hideRead", "readLast", "folded", "pickView", "pickSort", "searchView", "browseSort"];
 function exportSettings() {
   const data = {};
@@ -900,10 +902,10 @@ function dayLabel(k) {
   const d = new Date(k + "T00:00:00Z");
   return `${d.getUTCMonth() + 1}月${d.getUTCDate()}日（${"日月火水木金土"[d.getUTCDay()]}）`;
 }
-function rowsWithDays(items, words) {
+function rowsWithDays(items, words, extraOf) {
   let prev = "";
   return items.map(i => { const k = jstDay(i.d), sep = k !== prev ? `<div class="daysep">${dayLabel(k)}</div>` : "";
-    prev = k; return sep + rowHtml(i, words); }).join("");
+    prev = k; return sep + rowHtml(i, words, extraOf ? extraOf(i) : ""); }).join("");
 }
 function rowHtml(i, words, extra, after = "") {
   return `<article class="row ${read.has(i.l) ? "read" : ""}">
@@ -1113,6 +1115,21 @@ function savedNew(s, hits) {
   return collapse(hits.filter(i => i.d > s.seen && !read.has(i.l) && (en || !i.en) && !isMuted(i))).length;
 }
 
+// 検索の NEW 印：語ごとに「前回検索したときの最新記事の時刻」を覚え（最大50語）、
+// 新しい順・古い順で見るとき、それより後に出た未読記事に「NEW」をつける
+let qSeen = store.get("qSeen", {}), newMark = { q: "", since: "" };
+function updateNewMark(q) {
+  if (!q || newMark.q === q) return;
+  const k = nz(q).trim(), d = newestD();
+  newMark = { q, since: qSeen[k] || "" };
+  if (!d) return;
+  delete qSeen[k]; qSeen[k] = d;
+  const ks = Object.keys(qSeen); for (const x of ks.slice(0, Math.max(0, ks.length - 50))) delete qSeen[x];
+  store.set("qSeen", qSeen);
+}
+const isNewHit = i => !!newMark.since && i.d > newMark.since && !read.has(i.l);
+const newBadge = i => isNewHit(i) ? '<span class="badge nw" title="前回この語で検索した後に出た記事">NEW</span>' : "";
+
 let searchSeq = 0, rerenderTimer = null;
 async function renderSearch(q) {
   const seq = ++searchSeq;
@@ -1154,6 +1171,8 @@ async function renderSearch(q) {
 
   const isSaved = saved.some(s => s.q === q);
   if (isSaved) markSavedSeen(q);
+  updateNewMark(q);
+  const nwN = q && sortBy !== "pop" ? items.filter(isNewHit).length : 0;
   const topSrc = Object.entries(srcCounts).sort((a, b) => b[1] - a[1]).slice(0, 50);
   if (srcFilter && !topSrc.some(([s]) => s === srcFilter)) topSrc.push([srcFilter, srcCounts[srcFilter] || 0]);
   const gq = encodeURIComponent(q);
@@ -1191,6 +1210,7 @@ async function renderSearch(q) {
           <button class="btn ${searchView === "src" ? "on" : ""}" data-sview="src" aria-pressed="${searchView === "src"}">🗞 媒体ごと</button></span>` : ""}
       </div>
       ${spark}
+      ${nwN ? `<p class="hint nwhint"><span class="badge nw">NEW</span> 前回この語で検索した後に出た記事 ${nwN.toLocaleString()}件</p>` : ""}
       ${loadingNote}
       ${mutedN ? `<p class="hint">🔇 ミュート中の語・媒体の${mutedN.toLocaleString()}件を隠しています（<a href="#" data-gomute>ミュートを見直す</a>）</p>` : ""}
       ${aliasUsed.length ? `<p class="hint">言い換えも検索中：${esc(aliasUsed.join("、"))}</p>` : ""}
@@ -1203,7 +1223,7 @@ async function renderSearch(q) {
       ・ワードを減らす／言い換える（例：「週10時間」→「雇用保険」だけ）<br>
       ・最新の記事を直接探す → <a href="${gnews}" target="_blank" rel="noopener">Googleニュースで「${esc(q)}」を検索 ↗</a></div>` : ""}
     ${items.length && !srcFilter && searchView === "src" ? srcGroupsHtml(items, pq.words) : items.length ? `<div class="feed">
-      ${sortBy === "pop" ? items.slice(0, shown).map(i => rowHtml(i, pq.words)).join("") : rowsWithDays(items.slice(0, shown), pq.words)}
+      ${sortBy === "pop" ? items.slice(0, shown).map(i => rowHtml(i, pq.words)).join("") : rowsWithDays(items.slice(0, shown), pq.words, q ? newBadge : null)}
       ${items.length > shown ? `<button class="more" data-more>もっと見る（残り${(items.length - shown).toLocaleString()}件）</button>` : ""}
     </div>` : ""}
     ${partial.length ? `<p class="sec-title partial"><span>一部のワードに一致した記事</span><span>${partial.length}件</span></p>

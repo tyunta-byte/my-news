@@ -364,6 +364,20 @@ const shots = process.argv[3];
     console.log(`[${name}] day separators:`, seps.slice(0, 4).join(' / '));
     if (!seps.length) { errors++; console.log(`[${name}] NG: no day separators in newest-first list`); }
     if (shots) await p.screenshot({ path: `${shots}/${name}-daysep.png` });
+    // 検索の NEW 印：初めての語には出ない。前回の検索時刻を2日前にして同じ語を検索し直すと、その後の未読記事に NEW がつく
+    {
+      const nq = '発表 OR 雇用保険 OR 日経平均 OR 台風 OR 大谷翔平 OR 札幌';
+      const nw0 = await p.locator('main .row .badge.nw').count();
+      await p.evaluate(q => { const k = nz(q).trim(); qSeen[k] = new Date(Date.now() - 2 * 864e5).toISOString(); newMark = { q: "", since: "" }; }, nq);
+      await p.fill('#q', ''); await p.waitForTimeout(300); await p.fill('#q', nq); await p.waitForTimeout(800);
+      const nw1 = await p.locator('main .row .badge.nw').count(), hint = await p.locator('main .nwhint').count();
+      const saved2 = await p.evaluate(() => JSON.parse(localStorage.getItem('qSeen') || '{}'));
+      console.log(`[${name}] search NEW marks:`, nw0, '->', nw1, 'hint', hint);
+      if (nw0 || !nw1 || !hint || !Object.keys(saved2).length) { errors++; console.log(`[${name}] NG: search NEW marks`); }
+      if (shots) await p.screenshot({ path: `${shots}/${name}-searchnew.png` });
+      await p.selectOption('#sort', 'pop'); await p.waitForTimeout(300);
+      if (await p.locator('main .row .badge.nw').count()) { errors++; console.log(`[${name}] NG: NEW marks in popularity order`); }
+    }
     await p.selectOption('#sort', 'pop'); await p.waitForTimeout(300);
     if (await p.locator('main .daysep').count()) { errors++; console.log(`[${name}] NG: day separators in popularity order`); }
     await p.fill('#q', ''); await p.waitForTimeout(300);
