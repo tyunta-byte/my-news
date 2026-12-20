@@ -210,6 +210,16 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .badge.fu { color:#fff; background:#7048e8; }
   .badge.nw { color:#fff; background:#2b8a3e; letter-spacing:.03em; }
   .nwhint { display:flex; align-items:center; gap:6px; }
+  /* 検索結果の上の「この語を多く報じた媒体」上位3つの札 */
+  .qsrc { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; margin:6px 0 2px; min-width:0; }
+  .qsrc .qst { font-size:11px; color:var(--sub); font-weight:700; margin-right:2px; }
+  .qsrc button { display:inline-flex; align-items:baseline; gap:4px; max-width:100%; padding:2px 9px; border:1px solid var(--line); border-radius:999px;
+    background:var(--card); color:inherit; font:inherit; font-size:12px; line-height:1.6; cursor:pointer; min-width:0; }
+  .qsrc button:hover { border-color:var(--pick); }
+  .qsrc button.on { border-color:var(--pick); background:var(--pick); color:#fff; }
+  .qsrc button.on b { color:#fff; }
+  .qsrc span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .qsrc b { flex:none; font-size:11px; color:var(--sub); font-variant-numeric:tabular-nums; }
   /* 続報だけを見る：一覧の上の紫のボタン */
   .fubar { margin:0 0 10px; }
   .fubtn { border:1px solid #7048e8; background:var(--card); color:#7048e8; border-radius:999px; padding:5px 12px;
@@ -1144,6 +1154,16 @@ function updateNewMark(q) {
   store.set("qSeen", qSeen);
 }
 const isNewHit = i => !!newMark.since && i.d > newMark.since && !read.has(i.l);
+// 検索結果の上に、この語を含む記事が多い媒体の上位3つを札で出す。押すとその媒体に絞り込み、絞り込み中の札をもう一度押すと解除
+function qSrcHtml(srcCounts) {
+  const top = Object.entries(srcCounts).filter(([s]) => s).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ja")).slice(0, 3);
+  if (srcFilter && !top.some(([s]) => s === srcFilter)) top.push([srcFilter, srcCounts[srcFilter] || 0]);
+  if (top.length < 2 || top[0][1] < 2) return "";  // 1件ずつしかないときは出さない
+  return `<div class="qsrc" role="group" aria-label="この語を多く報じた媒体"><span class="qst">🗞 多く報じた媒体</span>` +
+    top.map(([s, n]) => { const on = s === srcFilter;
+      return `<button data-qsrc="${esc(s)}" class="${on ? "on" : ""}" aria-pressed="${on}" title="${on ? "絞り込みを解除" : `「${esc(s)}」の記事だけを見る`}">` +
+        `<span>${on ? "✓ " : ""}${esc(s)}</span><b>${n.toLocaleString()}</b></button>`; }).join("") + `</div>`;
+}
 const newBadge = i => isNewHit(i) ? '<span class="badge nw" title="前回この語で検索した後に出た記事">NEW</span>' : "";
 
 let searchSeq = 0, rerenderTimer = null;
@@ -1225,6 +1245,7 @@ async function renderSearch(q) {
           <button class="btn ${searchView === "list" ? "on" : ""}" data-sview="list" aria-pressed="${searchView === "list"}">📋 一覧</button>
           <button class="btn ${searchView === "src" ? "on" : ""}" data-sview="src" aria-pressed="${searchView === "src"}">🗞 媒体ごと</button></span>` : ""}
       </div>
+      ${q ? qSrcHtml(srcCounts) : ""}
       ${spark}
       ${nwN ? `<p class="hint nwhint"><span class="badge nw">NEW</span> 前回この語で検索した後に出た記事 ${nwN.toLocaleString()}件</p>` : ""}
       ${loadingNote}
@@ -1660,6 +1681,8 @@ document.addEventListener("click", e => {
   if (e.target.closest("[data-hot]")) { hotOnly = !hotOnly; shown = 30; render(); return; }
   const sv2 = e.target.closest("[data-sview]");
   if (sv2) { searchView = sv2.dataset.sview; store.set("searchView", searchView); shown = 30; render(); return; }
+  const qs = e.target.closest("[data-qsrc]");
+  if (qs) { srcFilter = srcFilter === qs.dataset.qsrc ? "" : qs.dataset.qsrc; shown = 30; render(); return; }
   const as = e.target.closest("[data-allsrc]");
   if (as) { srcFilter = as.dataset.allsrc; shown = 30; render(); $("#main").scrollIntoView({ block:"start" }); return; }
   if (e.target.closest("[data-more]")) { shown += 30; render(); return; }

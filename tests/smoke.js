@@ -382,6 +382,18 @@ const shots = process.argv[3];
     else { errors++; console.log(`[${name}] NG: no "see all" button`); }
     await p.locator('[data-sview="list"]').click(); await p.waitForTimeout(300);
     if (await p.locator('main .sgrp').count()) { errors++; console.log(`[${name}] NG: list view still grouped`); }
+    // 多く報じた媒体の札：上位の札を押すとその媒体に絞り込み、もう一度押すと解除
+    {
+      const chips = p.locator('main .qsrc [data-qsrc]'); const nc = await chips.count();
+      console.log(`[${name}] top source chips:`, nc);
+      if (nc < 2) { errors++; console.log(`[${name}] NG: no top source chips`); }
+      else { const s = await chips.first().getAttribute('data-qsrc'); await chips.first().click(); await p.waitForTimeout(300);
+        const v = await p.inputValue('#src'), srcs = await p.locator('main .row .srcname').allTextContents();
+        if (shots) await p.screenshot({ path: `${shots}/${name}-qsrc.png` });
+        if (v !== s || !srcs.length || srcs.some(t => t.trim() !== s) || !(await p.locator('main .qsrc button.on').count())) { errors++; console.log(`[${name}] NG: chip did not filter by source`); }
+        await p.locator('main .qsrc button.on').click(); await p.waitForTimeout(300);
+        if (await p.inputValue('#src') !== '') { errors++; console.log(`[${name}] NG: chip did not clear filter`); } }
+    }
     // 日付の区切り：新しい順の一覧には「今日」などの見出しが入り、注目度順には入らない
     const seps = await p.locator('main .daysep').allTextContents();
     console.log(`[${name}] day separators:`, seps.slice(0, 4).join(' / '));
