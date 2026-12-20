@@ -304,6 +304,8 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .imenu button { display:block; width:100%; text-align:left; background:none; border:0; color:inherit; font-size:14px;
                   padding:9px 14px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .imenu button:hover, .imenu button:focus-visible { background:var(--bg); outline:none; }
+  .imenu .idate { font-size:12.5px; color:var(--ink); padding:6px 14px 4px; }
+  .imenu .idate span { color:var(--sub); margin-left:2px; }
   .imenu hr { border:0; border-top:1px solid var(--line); margin:4px 0; }
   .offline { display:none; background:#5c4f00; color:#fff; font-size:13px; text-align:center; padding:6px 12px; }
   .offline.show { display:block; }
@@ -1727,7 +1729,9 @@ function openIMenu(l, btn, x, y) {
   const stop = stopWords();
   const ws = [...new Set(titleWords(i.t))].filter(w => w.length >= 2 && !stop.has(w) && !stop.has(w.toLowerCase()))
     .sort((a, b) => b.length - a.length).slice(0, 3);
-  m.innerHTML = (compact && peekText(i) ? `<button role="menuitem" data-ipeek="${esc(i.l)}">📄 説明を見る</button>` : "") +
+  const fd = i.d ? fullDate(i.d) : "";  // 正確な公開日時（スマホはマウスを乗せられないので、ここで確かめられる）
+  m.innerHTML = (fd ? `<div class="ih idate">🕒 ${esc(fd)} 公開<span>（${ago(i.d)}）</span></div><hr>` : "") +
+    (compact && peekText(i) ? `<button role="menuitem" data-ipeek="${esc(i.l)}">📄 説明を見る</button>` : "") +
     `<button role="menuitem" data-icopy="${esc(i.l)}">📋 見出しとリンクをコピー</button><hr>` +
     (ws.length ? '<div class="ih">この語で検索</div>' +
       ws.map(w => `<button role="menuitem" data-q="${esc(w)}">🔍 ${esc(w)}</button>`).join("") + "<hr>" : "") +

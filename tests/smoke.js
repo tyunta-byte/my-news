@@ -442,6 +442,9 @@ const shots = process.argv[3];
     console.log(`[${name}] item menu:`, mitems.join(' / '));
     if (shots) await p.screenshot({ path: `${shots}/${name}-imenu.png` });
     if (!mitems.some(t => t.includes(msrc))) { errors++; console.log(`[${name}] NG: item menu has no mute`); }
+    const mdate = await p.locator('#imenu:not([hidden]) .idate').textContent().catch(() => '');
+    console.log(`[${name}] item menu date:`, mdate);
+    if (!/\d+月\d+日（.）\s*\d\d:\d\d 公開/.test(mdate)) { errors++; console.log(`[${name}] NG: item menu has no exact date`); }
     const mbox = await p.locator('#imenu').boundingBox(), vw = p.viewportSize().width;
     if (!mbox || mbox.x < 0 || mbox.x + mbox.width > vw) { errors++; console.log(`[${name}] NG: item menu off screen`); }
     await p.locator('#imenu [data-imutesrc]').click(); await p.waitForTimeout(300);
