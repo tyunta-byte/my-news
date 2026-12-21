@@ -6,7 +6,8 @@ const shots = process.argv[3];
 (async () => {
   const b = await chromium.launch();
   let errors = 0;
-  for (const [name, ctxOpt] of [['desktop', { viewport: { width: 1280, height: 900 } }], ['mobile', { ...devices['iPhone 13'] }]]) {
+  // パソコンとスマホは別々のブラウザ環境なので、同時に進めて待ち時間を半分にする
+  await Promise.all([['desktop', { viewport: { width: 1280, height: 900 } }], ['mobile', { ...devices['iPhone 13'] }]].map(async ([name, ctxOpt]) => {
     const c = await b.newContext(ctxOpt); const p = await c.newPage();
     p.on('pageerror', e => { errors++; console.log(`[${name}] PAGE ERROR:`, e.message); });
     await p.goto(url); await p.waitForSelector('.hero', { timeout: 10000 });
@@ -457,11 +458,11 @@ const shots = process.argv[3];
     console.log(`[${name}] day separators:`, seps.slice(0, 4).join(' / '));
     if (!seps.length) { errors++; console.log(`[${name}] NG: no day separators in newest-first list`); }
     if (shots) await p.screenshot({ path: `${shots}/${name}-daysep.png` });
-    // 検索の NEW 印：初めての語には出ない。前回の検索時刻を2日前にして同じ語を検索し直すと、その後の未読記事に NEW がつく
+    // 検索の NEW 印：初めての語には出ない。前回の検索時刻を30日前にして（ダミー記事の日付の偏りに左右されないよう）同じ語を検索し直すと、その後の未読記事に NEW がつく
     {
       const nq = '発表 OR 雇用保険 OR 日経平均 OR 台風 OR 大谷翔平 OR 札幌';
       const nw0 = await p.locator('main .row .badge.nw').count(), qd0 = await p.locator('main .qsrc .qd').count();
-      await p.evaluate(q => { const k = nz(q).trim(); qSeen[k] = new Date(Date.now() - 2 * 864e5).toISOString(); newMark = { q: "", since: "" }; }, nq);
+      await p.evaluate(q => { const k = nz(q).trim(); qSeen[k] = new Date(Date.now() - 30 * 864e5).toISOString(); newMark = { q: "", since: "" }; }, nq);
       await p.fill('#q', ''); await p.waitForTimeout(300); await p.fill('#q', nq); await p.waitForTimeout(800);
       const nw1 = await p.locator('main .row .badge.nw').count(), hint = await p.locator('main .nwhint').count();
       const saved2 = await p.evaluate(() => JSON.parse(localStorage.getItem('qSeen') || '{}'));
@@ -587,6 +588,25 @@ const shots = process.argv[3];
     if (shots) await p.screenshot({ path: `${shots}/${name}-srclist.png` });
     if (!listSrc.length || listSrc.some(t => t !== msrc2) || !head.includes(msrc2)) { errors++; console.log(`[${name}] NG: source list failed`); }
     await p.click('#home'); await p.waitForTimeout(400);
+    // ⋯ メニューの「「ジャンル」のタブを開く」：総合からも検索結果からもそのタブが開き、検索は解除。開いたタブでは同じ項目を出さない
+    for (const from of ['home', 'search']) {
+      if (from === 'search') { await p.fill('#q', '雇用保険'); await p.waitForTimeout(1200); }
+      const gb = p.locator('main .row [data-imenu]').first(); await gb.scrollIntoViewIfNeeded();
+      await gb.click(); await p.waitForTimeout(200);
+      const gbtn = p.locator('#imenu [data-igenre]').first();
+      if (!await gbtn.count()) { errors++; console.log(`[${name}] NG: item menu has no genre (${from})`); await p.keyboard.press('Escape'); continue; }
+      const gid = await gbtn.getAttribute('data-igenre'), glabel = await gbtn.textContent();
+      if (shots && from === 'home') await p.screenshot({ path: `${shots}/${name}-igenre.png` });
+      await gbtn.click(); await p.waitForTimeout(500);
+      const gst = await p.evaluate(() => ({ on: document.querySelector('#tabs .on')?.dataset.tab, q: document.querySelector('#q').value, hash: location.hash, y: scrollY, arts: document.querySelectorAll('main [data-link]').length }));
+      console.log(`[${name}] item menu genre (${from}):`, glabel, JSON.stringify(gst));
+      if (gst.on !== gid || gst.q || gst.hash !== '#tab=' + gid || gst.y > 0 || !gst.arts) { errors++; console.log(`[${name}] NG: item menu genre failed (${from})`); }
+      const gb2 = p.locator('main .row [data-imenu]').first();
+      if (await gb2.count()) { await gb2.scrollIntoViewIfNeeded(); await gb2.click(); await p.waitForTimeout(200); }  // 記事が少ないタブは一覧の行がないこともある
+      if (await p.locator(`#imenu:not([hidden]) [data-igenre="${gid}"]`).count()) { errors++; console.log(`[${name}] NG: item menu offers current genre`); }
+      await p.keyboard.press('Escape');
+      await p.click('#home'); await p.waitForTimeout(400);
+    }
     // ミュートワード：登録するとその語の記事が検索結果から消え、解除すると戻る
     if (name === 'mobile') await p.locator('#quick [data-gomute]').click();  // スマホはタブ下のボタンから入力欄へ
     await p.fill('#muteIn', '雇用保険'); await p.press('#muteIn', 'Enter'); await p.waitForTimeout(200);
@@ -808,7 +828,7 @@ const shots = process.argv[3];
     if (shots) await p.screenshot({ path: `${shots}/${name}-offline.png` });
     await c.setOffline(false);
     await c.close();
-  }
+  }));
   await b.close();
   console.log(errors ? `NG: ${errors} page errors` : 'OK: no page errors');
   process.exit(errors ? 1 : 0);

@@ -888,7 +888,7 @@ function metaHtml(i, extra = "") {
     ${i.tp ? '<span class="badge tp">主要ニュース</span>' : ""}${i.hb >= 3 ? `<span class="badge hb">🔖 はてブ ${i.hb}</span>` : ""}${favSet.has(i.s) ? `<span class="badge fav" title="お気に入りの媒体（${esc(i.s)}）">♥</span>` : ""}${extra}
     <span class="srcname">${esc(i.s)}</span><span>${agoT(i.d)}</span>
     ${i.en ? '<span class="en">EN</span>' : ""}
-    <span class="acts"><button class="morebtn" data-imenu="${esc(i.l)}" title="その他の操作（見出しとリンクのコピー・この語で検索・媒体の記事・お気に入り・ミュート・記事を隠す）" aria-label="その他の操作" aria-haspopup="menu">⋯</button><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
+    <span class="acts"><button class="morebtn" data-imenu="${esc(i.l)}" title="その他の操作（見出しとリンクのコピー・この語で検索・ジャンルのタブ・媒体の記事・お気に入り・ミュート・記事を隠す）" aria-label="その他の操作" aria-haspopup="menu">⋯</button><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
   </div>`;
 }
 function toast(msg, action) {
@@ -1718,6 +1718,11 @@ document.addEventListener("click", e => {
   if (isr) { $("#q").value = ""; period = "30d"; resetFilters(); srcFilter = isr.dataset.isrc;
     if (tab !== "all") { markSeen(tab); tab = "all"; markSeen(tab); store.set("tab", tab); }
     kind = "all"; hotOnly = false; fuOnly = false; favOnly = false; render(); window.scrollTo(0, 0); return; }
+  // この記事のジャンルのタブを開く：検索や絞り込みは解除して、そのタブの先頭から表示（隠したタブも開いている間は出る）
+  const ign = e.target.closest("[data-igenre]");
+  if (ign) { savePos(); $("#q").value = ""; period = "all"; resetFilters();
+    markSeen(tab); tab = ign.dataset.igenre; markSeen(tab); store.set("tab", tab);
+    kind = "all"; hotOnly = false; fuOnly = false; favOnly = false; render(); window.scrollTo(0, 0); return; }
   const t = e.target.closest("[data-tab]");
   if (t) { const same = t.dataset.tab === tab;  // 開いているタブをもう一度押したら先頭へ。別のタブなら前に見ていた位置へ戻す
     if (same) delete tabPos[tab]; else savePos();
@@ -1830,6 +1835,9 @@ function openIMenu(l, btn, x, y) {
   const ws = [...new Set(titleWords(i.t))].filter(w => w.length >= 2 && !stop.has(w) && !stop.has(w.toLowerCase()))
     .sort((a, b) => b.length - a.length).slice(0, 3);
   const fd = i.d ? fullDate(i.d) : "";  // 正確な公開日時（スマホはマウスを乗せられないので、ここで確かめられる）
+  // この記事のジャンル（複数あればそれぞれ、なければ「その他」）。いま見ているそのジャンルの一覧では出さない
+  const gs = meta.genres.filter(g => (i.g || []).includes(g.id));
+  const gl = (gs.length ? gs : [{ id:"other", name:"その他", emoji:"📰" }]).filter(g => g.id !== tab || !browsing());
   m.innerHTML = (fd ? `<div class="ih idate">🕒 ${esc(fd)} 公開<span>（${ago(i.d)}）</span></div><hr>` : "") +
     (compact && peekText(i) ? `<button role="menuitem" data-ipeek="${esc(i.l)}">📄 説明を見る</button>` : "") +
     `<button role="menuitem" data-icopy="${esc(i.l)}">📋 見出しとリンクをコピー</button><hr>` +
@@ -1837,6 +1845,7 @@ function openIMenu(l, btn, x, y) {
       ws.map(w => `<div class="iq"><button role="menuitem" data-q="${esc(w)}">🔍 ${esc(w)}</button>` +
         (muted.some(m => nz(m) === nz(w)) ? "" : `<button role="menuitem" class="imw" data-imuteword="${esc(w)}" title="「${esc(w)}」をミュート（含む記事を隠す）" aria-label="「${esc(w)}」をミュート">🔇</button>`) +
         "</div>").join("") + "<hr>" : "") +
+    gl.map(g => `<button role="menuitem" data-igenre="${esc(g.id)}">${g.emoji ? esc(g.emoji) + " " : ""}「${esc(g.name)}」のタブを開く</button>`).join("") + (gl.length ? "<hr>" : "") +
     (mutedSrc.includes(i.s) ? `<div class="ih">${esc(i.s)} はミュート中</div>`
       : `<button role="menuitem" data-isrc="${esc(i.s)}">🗞 「${esc(i.s)}」の記事を一覧で見る</button>` +
         `<button role="menuitem" data-ifav="${esc(i.s)}">${favSet.has(i.s) ? `♡ 「${esc(i.s)}」をお気に入りから外す` : `♥ 「${esc(i.s)}」をお気に入りに`}</button>` +
