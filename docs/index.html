@@ -950,6 +950,17 @@ function exportPicks() {
   copyText([head, "", ...items.map(i => `・${i.t}${i.s ? `（${i.s}）` : ""}\n  ${i.l}${i.m ? `\n  メモ：${i.m.replace(/\s*\n\s*/g, " ／ ")}` : ""}`)].join("\n"),
     `${items.length}件の見出しとリンクをコピーしました`);
 }
+// 検索結果の書き出し：表示中の検索結果（期間・媒体・並び順に従う）を「・見出し（媒体・日付）＋リンク」で最大100件コピー
+function exportSearch() {
+  const r = lastSearch; if (!r || !r.items.length) return;
+  const items = r.items.slice(0, 100);
+  const md = d => { const t = new Date(new Date(d).getTime() + 9 * 36e5); return isNaN(t) ? "" : `${t.getUTCMonth() + 1}/${t.getUTCDate()}`; };
+  const pl = { today:"今日", "1d":"24時間以内", "3d":"3日以内", "7d":"1週間以内", "30d":"30日以内" }[r.period];
+  const cond = [r.src && `媒体：${r.src}`, pl].filter(Boolean).join("・");
+  const head = `${r.q ? `「${r.q}」の検索結果` : r.src ? `${r.src} の記事` : "すべての記事"}（${r.items.length > 100 ? `${r.items.length}件中 上位100件` : `${r.items.length}件`}${cond ? `・${cond}` : ""}・${new Date().toLocaleDateString("ja-JP")}）`;
+  copyText([head, "", ...items.map(i => { const m = [i.s, md(i.d)].filter(Boolean).join("・"); return `・${i.t}${m ? `（${m}）` : ""}\n  ${i.l}`; })].join("\n"),
+    `${items.length}件の見出しとリンクをコピーしました`);
+}
 // 新着・古い順の一覧に「今日」「昨日」「12月14日（月）」の日付の区切り（日本時間）
 function dayLabel(k) {
   const today = jstDay(Date.now()), yest = jstDay(Date.now() - 864e5);
@@ -1197,6 +1208,7 @@ function qSrcHtml(srcCounts) {
 const newBadge = i => isNewHit(i) ? '<span class="badge nw" title="前回この語で検索した後に出た記事">NEW</span>' : "";
 
 let searchSeq = 0, rerenderTimer = null;
+let lastSearch = null;  // 書き出し用：直近に描いた検索結果（絞り込み・並び順を反映済み）
 async function renderSearch(q) {
   const seq = ++searchSeq;
   await loadIndex();
@@ -1237,6 +1249,7 @@ async function renderSearch(q) {
   if (sortBy === "old") items = [...items].reverse();
   if (sortBy === "pop") items = collapse([...items].sort(byRank));
 
+  lastSearch = { q, src: srcFilter, period, items };
   const isSaved = saved.some(s => s.q === q);
   if (isSaved) markSavedSeen(q);
   updateNewMark(q);
@@ -1257,6 +1270,7 @@ async function renderSearch(q) {
         <strong>${q ? `「${esc(q)}」` : srcFilter ? `🗞 ${esc(srcFilter)} の記事` : "すべての記事"}</strong>
         <span class="small">${items.length.toLocaleString()}件 ／ ${totalSearched.toLocaleString()}件中</span>
         ${items.length ? ttsBtn("btn") : ""}
+        ${items.length ? `<button class="btn" data-exportsearch title="この検索結果の見出しとリンクを並び順のまま最大100件まとめてコピー（メモやメールに貼れます）">📋 書き出し</button>` : ""}
         ${q ? `<button class="btn ${isSaved ? "on" : ""}" data-save="${esc(q)}">${isSaved ? "★ 保存済み" : "☆ ワードを保存"}</button>` : ""}
       </div>
       <div class="filters">
@@ -1705,6 +1719,7 @@ document.addEventListener("click", e => {
   if (pv) { pickView = pv.dataset.pickview; store.set("pickView", pickView); renderPickBody(); return; }
   if (e.target.closest("[data-pickqclear]")) { pickQ = ""; render(); $("main [data-pickq]")?.focus(); return; }
   if (e.target.closest("[data-exportpicks]")) { exportPicks(); return; }
+  if (e.target.closest("[data-exportsearch]")) { exportSearch(); return; }
   if (e.target.closest("[data-cleanpicks]")) { cleanOldPicks(); return; }
   const td = e.target.closest("[data-today]");
   if (td) { toggleToday(td.dataset.today); return; }

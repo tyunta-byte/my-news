@@ -378,6 +378,15 @@ const shots = process.argv[3];
     console.log(`[${name}] spark bars:`, bars, '|', bars ? await p.locator('#spark .ax').textContent() : '');
     if (bars < 2) { errors++; console.log(`[${name}] NG: no daily chart`); }
     if (shots) await p.screenshot({ path: `${shots}/${name}-spark.png` });
+    // 検索結果の書き出し：見出し・媒体・日付・リンクが件数どおりコピーされる
+    {
+      await p.evaluate(() => { window.__copied = null; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied = t; } } }); } catch (e) {} });
+      await p.locator('main [data-exportsearch]').click(); await p.waitForTimeout(150);
+      const sc = await p.evaluate(() => window.__copied || ''), hits = parseInt((await p.locator('.sbox .small').first().textContent()).replace(/,/g, ''), 10);
+      const nl = (sc.match(/\n  http/g) || []).length;
+      console.log(`[${name}] export search:`, JSON.stringify(sc.split('\n').slice(0, 3)), '| links', nl, '/', hits);
+      if (!sc.startsWith('「enzyme」の検索結果（') || nl !== Math.min(hits, 100) || !/^・.+（.+・\d+\/\d+）$/m.test(sc)) { errors++; console.log(`[${name}] NG: export search`); }
+    }
     // 媒体ごとに見る：切り替えると媒体の見出しごとにまとまり、媒体名（や「すべて見る」）でその媒体に絞り込む。一覧に戻す
     await p.fill('#q', '発表 OR 雇用保険 OR 日経平均 OR 台風 OR 大谷翔平 OR 札幌'); await p.waitForTimeout(1200);
     await p.selectOption('#sort', 'new'); await p.waitForTimeout(300);
