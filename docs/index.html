@@ -294,7 +294,11 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .gbars .gsrc em { font-style:normal; font-size:10px; font-weight:700; color:var(--pick); }
   .gbars .gsrc span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   .gbars .gsrc b { flex:none; font-size:11px; color:var(--sub); font-variant-numeric:tabular-nums; }
-  @media (max-width:420px) { .gbars { gap:2px 8px; padding:6px 8px 8px; } .gbars .lb { font-size:11px; } .gbars .lb b { font-size:11px; } .gbars .lb .dd.eq { display:none; } }
+  .gbars .gsrc .dd { flex:none; font-style:normal; font-size:10px; font-weight:700; font-variant-numeric:tabular-nums; margin-left:-1px; }
+  .gbars .gsrc .dd.up { color:#c0392b; } .gbars .gsrc .dd.dn { color:#2471a3; } .gbars .gsrc .dd.eq { color:var(--sub); font-weight:400; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .gbars .gsrc .dd.up { color:#ff8a80; } :root:not([data-theme=light]) .gbars .gsrc .dd.dn { color:#82b1ff; } }
+  :root[data-theme=dark] .gbars .gsrc .dd.up { color:#ff8a80; } :root[data-theme=dark] .gbars .gsrc .dd.dn { color:#82b1ff; }
+  @media (max-width:420px) { .gbars { gap:2px 8px; padding:6px 8px 8px; } .gbars .lb { font-size:11px; } .gbars .lb b { font-size:11px; } .gbars .lb .dd.eq, .gbars .gsrc .dd.eq { display:none; } }
   .subf { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
   .en { border:1px solid var(--line); border-radius:3px; padding:0 4px; font-size:10px; }
   .pickbtn { margin-left:auto; flex:none; background:none; border:1px solid var(--line); border-radius:999px; padding:2px 10px;
@@ -1112,14 +1116,24 @@ function genreBarsHtml() {
 }
 
 // 今日よく報じている媒体の上位5つ（記事数、英語・ミュートの設定に従う）。押すとその媒体の記事一覧へ
+// 前日比：昨日（日本時間）の0時から「24時間前の今」までのその媒体の記事数と比べる（ジャンル別件数と同じ考え方）
 function srcRankHtml(today, en) {
-  const cnt = new Map();
-  for (const i of latest) if (i.s && jstDay(i.d) === today && (en || !i.en) && !isMuted(i)) cnt.set(i.s, (cnt.get(i.s) || 0) + 1);
+  const now = Date.now(), yday = jstDay(now - 864e5), cnt = new Map(), ycnt = new Map();
+  let hasY = false;
+  for (const i of latest) { if (!i.s) continue; const day = jstDay(i.d);
+    if (day === yday) hasY = true;
+    if (!((en || !i.en) && !isMuted(i))) continue;
+    if (day === today) cnt.set(i.s, (cnt.get(i.s) || 0) + 1);
+    else if (day === yday && new Date(i.d).getTime() <= now - 864e5) ycnt.set(i.s, (ycnt.get(i.s) || 0) + 1); }
   const top = [...cnt].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ja")).slice(0, 5);
   if (top.length < 2) return "";
+  const diff = (s, n) => { if (!hasY) return ["", ""]; const y = ycnt.get(s) || 0, d = n - y;
+    return [`<i class="dd ${d > 0 ? "up" : d < 0 ? "dn" : "eq"}" aria-hidden="true">${d > 0 ? "↑" + d : d < 0 ? "↓" + -d : "±0"}</i>`,
+      `（前日の同じ時刻まで ${y}件）`]; };
   return `<div class="gsrc"><span class="gst">🗞 今日よく報じている媒体</span>` +
-    top.map(([s, n], k) => `<button data-isrc="${esc(s)}" title="「${esc(s)}」の記事を一覧で見る" aria-label="${k + 1}位 ${esc(s)} 今日${n}件">` +
-      `<em>${k + 1}</em><span>${esc(s)}</span><b>${n.toLocaleString()}</b></button>`).join("") + `</div>`;
+    top.map(([s, n], k) => { const [dh, dt] = diff(s, n);
+      return `<button data-isrc="${esc(s)}" title="「${esc(s)}」の記事を一覧で見る：今日 ${n}件${dt}" aria-label="${k + 1}位 ${esc(s)} 今日${n}件${dt}">` +
+        `<em>${k + 1}</em><span>${esc(s)}</span><b>${n.toLocaleString()}</b>${dh}</button>`; }).join("") + `</div>`;
 }
 
 function renderBrowse() {

@@ -123,14 +123,21 @@ const shots = process.argv[3];
     if (!gbn) { errors++; console.log(`[${name}] NG: genre bars missing on all tab`); }
     // 前日比（↑↓）：昨日の記事があれば各ジャンルに1つずつ添える
     // ダミーデータには昨日の記事がないので、昨日（25時間前）の記事を1件差し込んで確かめ、後で取り除く
+    // 深夜0時直後でも確かめられるよう、今日の記事も2媒体分差し込む（「昨日の記事がもともとある」ときは after を問わない）
     const dd = await p.evaluate(() => { const src = latest.find(i => i.g.length && !i.en && !isMuted(i));
-      const y = { ...src, l: src.l + '#yday', t: 'テスト 昨日の記事', d: new Date(Date.now() - 25 * 36e5).toISOString() };
-      latest.push(y); render();
+      const hadY = latest.some(i => jstDay(i.d) === jstDay(Date.now() - 864e5));
+      const now = new Date().toISOString(), y = { ...src, l: src.l + '#yday', t: 'テスト 昨日の記事', d: new Date(Date.now() - 25 * 36e5).toISOString() };
+      const add = [y, { ...src, l: src.l + '#t1', t: 'テスト 今日の記事1', s: 'テスト媒体A', c: src.l + '#t1', d: now },
+        { ...src, l: src.l + '#t2', t: 'テスト 今日の記事2', s: 'テスト媒体B', c: src.l + '#t2', d: now }];
+      latest.push(...add); render();
       const b = document.querySelectorAll('#main .gbars > button'), d = document.querySelectorAll('#main .gbars > button .dd');
       const t = document.querySelector(`#main .gbars > button[data-tab="${src.g[0]}"]`)?.title || '';
-      latest.pop(); render(); return { b: b.length, d: d.length, t, after: document.querySelectorAll('#main .gbars .dd').length }; });
+      // 今日よく報じている媒体の札にも前日比（札が出ているときだけ）
+      const sb = document.querySelectorAll('#main .gbars .gsrc button'), sd = document.querySelectorAll('#main .gbars .gsrc button .dd');
+      const st = sb[0]?.title || '';
+      latest.splice(-add.length); render(); return { b: b.length, d: d.length, t, sb: sb.length, sd: sd.length, st, after: hadY ? 0 : document.querySelectorAll('#main .gbars .dd').length }; });
     console.log(`[${name}] genre day-over-day:`, JSON.stringify(dd));
-    if (dd.d !== dd.b || dd.after || !/前日の同じ時刻まで \d+件/.test(dd.t)) { errors++; console.log(`[${name}] NG: day-over-day badge missing`); }
+    if (dd.d !== dd.b || dd.after || !/前日の同じ時刻まで \d+件/.test(dd.t) || dd.sb < 2 || dd.sd !== dd.sb || !/前日の同じ時刻まで \d+件/.test(dd.st)) { errors++; console.log(`[${name}] NG: day-over-day badge missing`); }
     else { const gb = p.locator('#main .gbars button:not(.z)').first(); const gid = await gb.getAttribute('data-tab');
       await gb.click(); await p.waitForTimeout(200);
       const cur = await p.locator('#tabs button.on').getAttribute('data-tab');
