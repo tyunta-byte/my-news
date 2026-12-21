@@ -281,6 +281,10 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .gbars .lb { display:flex; gap:4px; font-size:12px; line-height:1.3; min-width:0; }
   .gbars .lb span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .gbars .lb b { margin-left:auto; flex:none; font-size:12px; color:var(--sub); font-variant-numeric:tabular-nums; }
+  .gbars .lb .dd { flex:none; font-style:normal; font-size:10px; font-weight:700; font-variant-numeric:tabular-nums; align-self:center; }
+  .gbars .lb .dd.up { color:#c0392b; } .gbars .lb .dd.dn { color:#2471a3; } .gbars .lb .dd.eq { color:var(--sub); font-weight:400; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .gbars .lb .dd.up { color:#ff8a80; } :root:not([data-theme=light]) .gbars .lb .dd.dn { color:#82b1ff; } }
+  :root[data-theme=dark] .gbars .lb .dd.up { color:#ff8a80; } :root[data-theme=dark] .gbars .lb .dd.dn { color:#82b1ff; }
   .gbars .bar { height:5px; border-radius:3px; background:var(--line); overflow:hidden; }
   .gbars .bar i { display:block; height:100%; background:var(--pick); border-radius:3px; }
   .gbars .z .lb { color:var(--sub); }
@@ -290,7 +294,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .gbars .gsrc em { font-style:normal; font-size:10px; font-weight:700; color:var(--pick); }
   .gbars .gsrc span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   .gbars .gsrc b { flex:none; font-size:11px; color:var(--sub); font-variant-numeric:tabular-nums; }
-  @media (max-width:420px) { .gbars { gap:2px 8px; padding:6px 8px 8px; } .gbars .lb { font-size:11px; } .gbars .lb b { font-size:11px; } }
+  @media (max-width:420px) { .gbars { gap:2px 8px; padding:6px 8px 8px; } .gbars .lb { font-size:11px; } .gbars .lb b { font-size:11px; } .gbars .lb .dd.eq { display:none; } }
   .subf { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
   .en { border:1px solid var(--line); border-radius:3px; padding:0 4px; font-size:10px; }
   .pickbtn { margin-left:auto; flex:none; background:none; border:1px solid var(--line); border-radius:999px; padding:2px 10px;
@@ -1077,17 +1081,26 @@ function render() {
 
 // 総合タブの上：ジャンル別の「今日（日本時間）」の件数を小さな横棒で（同じニュースは1件、英語・ミュートの設定に従う。押すとそのタブへ）
 function genreBarsHtml() {
-  const en = $("#en").checked, today = jstDay(Date.now());
-  const items = collapse(latest.filter(i => jstDay(i.d) === today && (en || !i.en) && !isMuted(i)));
+  const en = $("#en").checked, now = Date.now(), today = jstDay(now), yday = jstDay(now - 864e5);
+  const ok = i => (en || !i.en) && !isMuted(i);
+  const items = collapse(latest.filter(i => jstDay(i.d) === today && ok(i)));
+  // 前日比：昨日（日本時間）の0時から「24時間前の今」までの件数と比べる（同じ時刻どうしで公平に）
+  const hasY = latest.some(i => jstDay(i.d) === yday);
+  const yItems = hasY ? collapse(latest.filter(i => jstDay(i.d) === yday && new Date(i.d).getTime() <= now - 864e5 && ok(i))) : [];
   const gs = midTabs().filter(g => !tabHidden.includes(g.id));
-  const cnt = Object.fromEntries(gs.map(g => [g.id, 0]));
-  for (const i of items) { if (!i.g.length) { if ("other" in cnt) cnt.other++; } else for (const id of i.g) if (id in cnt) cnt[id]++; }
+  const tally = list => { const c = Object.fromEntries(gs.map(g => [g.id, 0]));
+    for (const i of list) { if (!i.g.length) { if ("other" in c) c.other++; } else for (const id of i.g) if (id in c) c[id]++; }
+    return c; };
+  const cnt = tally(items), ycnt = tally(yItems);
   const max = Math.max(1, ...Object.values(cnt));
   if (!items.length || !gs.length) return "";
-  return `<nav class="gbars" aria-label="ジャンル別の今日の件数"><div class="gt"><span>📊 今日のジャンル別件数</span><span>押すとそのタブへ</span></div>` +
-    gs.map(g => { const n = cnt[g.id];
-      return `<button data-tab="${g.id}" class="${n ? "" : "z"}" title="${esc(g.name)}：今日 ${n}件" aria-label="${esc(g.name)} 今日${n}件">` +
-        `<span class="lb"><span>${g.emoji ? g.emoji + " " : ""}${esc(g.name)}</span><b>${n.toLocaleString()}</b></span>` +
+  const diff = id => { if (!hasY) return ["", ""]; const d = cnt[id] - ycnt[id];
+    return [`<em class="dd ${d > 0 ? "up" : d < 0 ? "dn" : "eq"}" aria-hidden="true">${d > 0 ? "↑" + d : d < 0 ? "↓" + -d : "±0"}</em>`,
+      `（前日の同じ時刻まで ${ycnt[id]}件）`]; };
+  return `<nav class="gbars" aria-label="ジャンル別の今日の件数"><div class="gt"><span>📊 今日のジャンル別件数</span><span>${hasY ? "↑↓ 前日同時刻比・" : ""}押すとそのタブへ</span></div>` +
+    gs.map(g => { const n = cnt[g.id], [dh, dt] = diff(g.id);
+      return `<button data-tab="${g.id}" class="${n ? "" : "z"}" title="${esc(g.name)}：今日 ${n}件${dt}" aria-label="${esc(g.name)} 今日${n}件${dt}">` +
+        `<span class="lb"><span>${g.emoji ? g.emoji + " " : ""}${esc(g.name)}</span><b>${n.toLocaleString()}</b>${dh}</span>` +
         `<span class="bar"><i style="width:${n ? Math.max(4, Math.round(n / max * 100)) : 0}%"></i></span></button>`; }).join("") + srcRankHtml(today, en) + `</nav>`;
 }
 

@@ -121,6 +121,16 @@ const shots = process.argv[3];
     // 総合タブのジャンル別「今日の件数」：棒を押すとそのタブへ
     const gbn = await p.locator('#main .gbars button').count(); console.log(`[${name}] genre bars:`, gbn);
     if (!gbn) { errors++; console.log(`[${name}] NG: genre bars missing on all tab`); }
+    // 前日比（↑↓）：昨日の記事があれば各ジャンルに1つずつ添える
+    // ダミーデータには昨日の記事がないので、昨日（25時間前）の記事を1件差し込んで確かめ、後で取り除く
+    const dd = await p.evaluate(() => { const src = latest.find(i => i.g.length && !i.en && !isMuted(i));
+      const y = { ...src, l: src.l + '#yday', t: 'テスト 昨日の記事', d: new Date(Date.now() - 25 * 36e5).toISOString() };
+      latest.push(y); render();
+      const b = document.querySelectorAll('#main .gbars > button'), d = document.querySelectorAll('#main .gbars > button .dd');
+      const t = document.querySelector(`#main .gbars > button[data-tab="${src.g[0]}"]`)?.title || '';
+      latest.pop(); render(); return { b: b.length, d: d.length, t, after: document.querySelectorAll('#main .gbars .dd').length }; });
+    console.log(`[${name}] genre day-over-day:`, JSON.stringify(dd));
+    if (dd.d !== dd.b || dd.after || !/前日の同じ時刻まで \d+件/.test(dd.t)) { errors++; console.log(`[${name}] NG: day-over-day badge missing`); }
     else { const gb = p.locator('#main .gbars button:not(.z)').first(); const gid = await gb.getAttribute('data-tab');
       await gb.click(); await p.waitForTimeout(200);
       const cur = await p.locator('#tabs button.on').getAttribute('data-tab');
