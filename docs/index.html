@@ -223,6 +223,10 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     background:var(--card); color:inherit; font:inherit; font-size:12px; line-height:1.6; cursor:pointer; min-width:0; }
   .qsrc button:hover { border-color:var(--pick); }
   .qsrc button.on { border-color:var(--pick); background:var(--pick); color:#fff; }
+  .qsrc .qd { font-style:normal; font-size:10px; font-weight:700; color:#2b8a3e; font-variant-numeric:tabular-nums; }
+  .qsrc button.on .qd { color:#fff; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .qsrc .qd { color:#69db7c; } }
+  :root[data-theme=dark] .qsrc .qd { color:#69db7c; }
   .qsrc button.on b { color:#fff; }
   .qsrc span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   .qsrc b { flex:none; font-size:11px; color:var(--sub); font-variant-numeric:tabular-nums; }
@@ -1233,14 +1237,16 @@ function updateNewMark(q) {
 }
 const isNewHit = i => !!newMark.since && i.d > newMark.since && !read.has(i.l);
 // 検索結果の上に、この語を含む記事が多い媒体の上位3つを札で出す。押すとその媒体に絞り込み、絞り込み中の札をもう一度押すと解除
-function qSrcHtml(srcCounts) {
+// 前回この語で検索したことがあれば、その後に増えた件数を「+N」で添える（newCounts）
+function qSrcHtml(srcCounts, newCounts) {
   const top = Object.entries(srcCounts).filter(([s]) => s).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ja")).slice(0, 3);
   if (srcFilter && !top.some(([s]) => s === srcFilter)) top.push([srcFilter, srcCounts[srcFilter] || 0]);
   if (top.length < 2 || top[0][1] < 2) return "";  // 1件ずつしかないときは出さない
   return `<div class="qsrc" role="group" aria-label="この語を多く報じた媒体"><span class="qst">🗞 多く報じた媒体</span>` +
     top.map(([s, n]) => { const on = s === srcFilter;
       return `<button data-qsrc="${esc(s)}" class="${on ? "on" : ""}" aria-pressed="${on}" title="${on ? "絞り込みを解除" : `「${esc(s)}」の記事だけを見る`}">` +
-        `<span>${on ? "✓ " : ""}${esc(s)}</span><b>${n.toLocaleString()}</b></button>`; }).join("") + `</div>`;
+        `<span>${on ? "✓ " : ""}${esc(s)}</span><b>${n.toLocaleString()}</b>` +
+        (newCounts && newCounts[s] ? `<i class="qd" title="前回この語で検索した後に ${newCounts[s]}件増えました">+${newCounts[s].toLocaleString()}</i>` : "") + `</button>`; }).join("") + `</div>`;
 }
 const newBadge = i => isNewHit(i) ? '<span class="badge nw" title="前回この語で検索した後に出た記事">NEW</span>' : "";
 
@@ -1281,6 +1287,7 @@ async function renderSearch(q) {
 
   const srcCounts = {};
   for (const i of items) srcCounts[i.s] = (srcCounts[i.s] || 0) + 1;
+  const allHits = items;
   if (srcFilter) items = items.filter(i => i.s === srcFilter);
   const spark = q ? sparkHtml(items) : "";  // 並べ替え（まとめ）前の件数で数える
   if (sortBy === "old") items = [...items].reverse();
@@ -1290,6 +1297,8 @@ async function renderSearch(q) {
   const isSaved = saved.some(s => s.q === q);
   if (isSaved) markSavedSeen(q);
   updateNewMark(q);
+  const newCounts = {};  // 前回この語で検索した後に出た記事の数（媒体ごと、既読も含む）
+  if (q && newMark.since) for (const i of allHits) if (i.d > newMark.since) newCounts[i.s] = (newCounts[i.s] || 0) + 1;
   const nwN = q && sortBy !== "pop" ? items.filter(isNewHit).length : 0;
   const topSrc = Object.entries(srcCounts).sort((a, b) => b[1] - a[1]).slice(0, 50);
   if (srcFilter && !topSrc.some(([s]) => s === srcFilter)) topSrc.push([srcFilter, srcCounts[srcFilter] || 0]);
@@ -1329,7 +1338,7 @@ async function renderSearch(q) {
           <button class="btn ${searchView === "src" ? "on" : ""}" data-sview="src" aria-pressed="${searchView === "src"}">🗞 媒体ごと</button></span>` : ""}
       </div>
       ${qPerHtml()}
-      ${q ? qSrcHtml(srcCounts) : ""}
+      ${q ? qSrcHtml(srcCounts, newCounts) : ""}
       ${spark}
       ${nwN ? `<p class="hint nwhint"><span class="badge nw">NEW</span> 前回この語で検索した後に出た記事 ${nwN.toLocaleString()}件</p>` : ""}
       ${loadingNote}
