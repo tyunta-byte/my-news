@@ -261,6 +261,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .tdbtn.on:hover { color:#fff; border-color:#f08c00; }
   .daysep.tdsep { color:#e67700; }
   .daysep.readsep { color:var(--sub); }
+  .daysep.gsep small { color:var(--sub); font-weight:normal; margin-left:4px; }
   .memo { margin:6px 0 0; padding:6px 10px; border-left:3px solid var(--pick); background:color-mix(in srgb, var(--pick) 8%, transparent);
           border-radius:0 6px 6px 0; font-size:13px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
   .memoed { margin:6px 0 0; display:flex; flex-direction:column; gap:6px; }
@@ -940,6 +941,12 @@ function exportPicks() {
   const items = sortPicks(pickQueryFilter(picks).filter(i => pickView === "all" || (pickView === "done") === read.has(i.l)));
   if (!items.length) return;
   const head = `マイピック（${items.length}件・${new Date().toLocaleDateString("ja-JP")}）`;
+  const line = i => `・${i.t}${i.s ? `（${i.s}）` : ""}\n  ${i.l}${i.m ? `\n  メモ：${i.m.replace(/\s*\n\s*/g, " ／ ")}` : ""}`;
+  if (pickSort === "genre") { // ジャンルごとのときは【ジャンル名】の見出しで区切る
+    const out = [head]; let prev = null;
+    for (const i of items) { const r = pickGenreRank(i); if (r !== prev) { const g = gOf(i); out.push("", `【${g.id === "other" ? "その他" : g.name}】`); prev = r; } out.push(line(i)); }
+    copyText(out.join("\n"), `${items.length}件の見出しとリンクをジャンルごとにコピーしました`); return;
+  }
   copyText([head, "", ...items.map(i => `・${i.t}${i.s ? `（${i.s}）` : ""}\n  ${i.l}${i.m ? `\n  メモ：${i.m.replace(/\s*\n\s*/g, " ／ ")}` : ""}`)].join("\n"),
     `${items.length}件の見出しとリンクをコピーしました`);
 }
@@ -1319,12 +1326,15 @@ function renderCluster() {
 
 // マイピック：開いた（読了）ピックに印をつけ、「すべて／未読／読了」で絞り込む（ブラウザに保存）
 let pickView = store.get("pickView", "all");
-// マイピックの並び替え：ピックした順（新しくピックしたものが上）／記事の新しい順／媒体順（ブラウザに保存）
-const PICK_SORTS = { picked:"ピックした順", date:"記事の新しい順", src:"媒体順" };
+// マイピックの並び替え：ピックした順（新しくピックしたものが上）／記事の新しい順／媒体順／ジャンルごと（ブラウザに保存）
+const PICK_SORTS = { picked:"ピックした順", date:"記事の新しい順", src:"媒体順", genre:"ジャンルごと" };
+// ジャンルごと：タブと同じジャンルの並び（「その他」は最後）、同じジャンルの中はピックした順
+const pickGenreRank = i => { const k = meta.genres.findIndex(g => g.id === (i.g || [])[0]); return k < 0 ? meta.genres.length : k; };
 let pickSort = store.get("pickSort", "picked");
 function sortPicks(list) {
   if (pickSort === "date") return [...list].sort((a, b) => (b.d || "").localeCompare(a.d || ""));
   if (pickSort === "src") return [...list].sort((a, b) => (a.s || "").localeCompare(b.s || "", "ja") || (b.d || "").localeCompare(a.d || ""));
+  if (pickSort === "genre") return [...list].sort((a, b) => pickGenreRank(a) - pickGenreRank(b));
   return list;
 }
 // ピックの一言メモ（ピックに m として保存。書き出しにも含める）
@@ -1386,8 +1396,12 @@ function renderPickBody() {
   if (!PICK_SORTS[pickSort]) pickSort = "picked";
   const items = todayFirst(sortPicks(all).filter(i => pickView === "all" || (pickView === "done") === read.has(i.l)));
   const nToday = items.filter(isTodayPick).length;
-  const sep = (i, k) => !nToday ? "" : k === 0 ? `<div class="daysep tdsep">⏰ 今日中に読む ${nToday}件</div>`
-    : k === nToday ? '<div class="daysep">そのほかのピック</div>' : "";
+  const gName = i => { const g = gOf(i); return g.id === "other" ? "📰 その他" : `${g.emoji} ${g.name}`; };
+  const gCount = i => items.slice(nToday).filter(x => pickGenreRank(x) === pickGenreRank(i)).length;
+  const gsep = (i, k) => pickSort !== "genre" || k < nToday || (k > nToday && pickGenreRank(items[k - 1]) === pickGenreRank(i)) ? ""
+    : `<div class="daysep gsep">${esc(gName(i))} <small>${gCount(i)}件</small></div>`;
+  const sep = (i, k) => (!nToday ? "" : k === 0 ? `<div class="daysep tdsep">⏰ 今日中に読む ${nToday}件</div>`
+    : k === nToday && pickSort !== "genre" ? '<div class="daysep">そのほかのピック</div>' : "") + gsep(i, k);
   const b = (k, l, n) => `<button class="btn ${pickView === k ? "on" : ""}" data-pickview="${k}" aria-pressed="${pickView === k}">${l} ${n}</button>`;
   const done = '<span class="badge done" title="開いたことのある記事">✓ 読了</span>';
   const empty = !picks.length ? "気になる記事の「＋ ピック」を押すとここに保存されます"

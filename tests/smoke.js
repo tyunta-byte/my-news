@@ -219,6 +219,13 @@ const shots = process.argv[3];
       console.log(`[${name}] pick sort:`, JSON.stringify([h0, h1, h2]), ps);
       if (h0 === h1 || !srcTxt.includes('あ媒体') || ps !== '"src"' || h2 !== h1) { errors++; console.log(`[${name}] NG: pick sort`); }
       if (shots) await p.screenshot({ path: `${shots}/${name}-picksort.png` });
+      // ジャンルごと：ジャンルの見出し（件数つき）で区切って並ぶ
+      await p.evaluate(() => { picks[0].g = []; picks[1].g = [meta.genres[0].id]; store.set('picks', picks); render(); });
+      await p.locator('main [data-picksort]').selectOption('genre'); await p.waitForTimeout(100);
+      const gs = await p.locator('main .daysep.gsep').allTextContents(), g0 = await p.locator('main article h3').first().textContent();
+      console.log(`[${name}] pick genre:`, JSON.stringify(gs), g0);
+      if (gs.length < 2 || !gs[0].includes(await p.evaluate(() => meta.genres[0].name)) || !gs[gs.length - 1].includes('その他') || !g0.includes('乙')) { errors++; console.log(`[${name}] NG: pick genre`); }
+      if (shots) await p.screenshot({ path: `${shots}/${name}-pickgenre.png` });
       await p.locator('main [data-picksort]').selectOption('picked'); await p.waitForTimeout(100); }
     // 古い読了ピックの整理：30日以上前の読了ピックだけを「🧹 古い読了 N件を整理」で外し、トーストで元に戻せる
     { await p.evaluate(() => { const l = 'https://example.com/oldpick-test'; picks.push({ t: 'テスト記事 古い', l, s: 'テスト', d: new Date(Date.now() - 40 * 864e5).toISOString(), g: [] });
