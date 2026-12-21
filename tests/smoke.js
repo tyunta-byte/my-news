@@ -391,11 +391,16 @@ const shots = process.argv[3];
     // 検索結果の書き出し：見出し・媒体・日付・リンクが件数どおりコピーされる
     {
       await p.evaluate(() => { window.__copied = null; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied = t; } } }); } catch (e) {} });
-      await p.locator('main [data-exportsearch]').click(); await p.waitForTimeout(150);
+      await p.locator('main [data-exportsearch=""]').click(); await p.waitForTimeout(150);
       const sc = await p.evaluate(() => window.__copied || ''), hits = parseInt((await p.locator('.sbox .small').first().textContent()).replace(/,/g, ''), 10);
       const nl = (sc.match(/\n  http/g) || []).length;
       console.log(`[${name}] export search:`, JSON.stringify(sc.split('\n').slice(0, 3)), '| links', nl, '/', hits);
       if (!sc.startsWith('「enzyme」の検索結果（') || nl !== Math.min(hits, 100) || !/^・.+（.+・\d+\/\d+）$/m.test(sc)) { errors++; console.log(`[${name}] NG: export search`); }
+      // Markdown 形式：「## 見出し」と「- [見出し](リンク)（媒体・日付）」が同じ件数
+      await p.locator('main [data-exportsearch="md"]').click(); await p.waitForTimeout(150);
+      const mc = await p.evaluate(() => window.__copied || ''), ml = (mc.match(/^- \[.+\]\(https?:\/\/[^\s()]+\)/gm) || []).length;
+      console.log(`[${name}] export search md:`, JSON.stringify(mc.split('\n').slice(0, 3)), '| links', ml);
+      if (!mc.startsWith('## 「enzyme」の検索結果（') || ml !== Math.min(hits, 100)) { errors++; console.log(`[${name}] NG: export search markdown`); }
     }
     // 媒体ごとに見る：切り替えると媒体の見出しごとにまとまり、媒体名（や「すべて見る」）でその媒体に絞り込む。一覧に戻す
     await p.fill('#q', '発表 OR 雇用保険 OR 日経平均 OR 台風 OR 大谷翔平 OR 札幌'); await p.waitForTimeout(1200);

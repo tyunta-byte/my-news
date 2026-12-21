@@ -958,13 +958,20 @@ function exportPicks() {
     `${items.length}件の見出しとリンクをコピーしました`);
 }
 // 検索結果の書き出し：表示中の検索結果（期間・媒体・並び順に従う）を「・見出し（媒体・日付）＋リンク」で最大100件コピー
-function exportSearch() {
+// fmt が "md" のときは Markdown（見出し＋「- [見出し](リンク)（媒体・日付）」）
+function exportSearch(fmt) {
   const r = lastSearch; if (!r || !r.items.length) return;
   const items = r.items.slice(0, 100);
   const md = d => { const t = new Date(new Date(d).getTime() + 9 * 36e5); return isNaN(t) ? "" : `${t.getUTCMonth() + 1}/${t.getUTCDate()}`; };
   const pl = { today:"今日", "1d":"24時間以内", "3d":"3日以内", "7d":"1週間以内", "30d":"30日以内" }[r.period];
   const cond = [r.src && `媒体：${r.src}`, pl].filter(Boolean).join("・");
   const head = `${r.q ? `「${r.q}」の検索結果` : r.src ? `${r.src} の記事` : "すべての記事"}（${r.items.length > 100 ? `${r.items.length}件中 上位100件` : `${r.items.length}件`}${cond ? `・${cond}` : ""}・${new Date().toLocaleDateString("ja-JP")}）`;
+  if (fmt === "md") {
+    const mdEsc = t => String(t).replace(/([\\\[\]])/g, "\\$1"), mdUrl = u => String(u).replace(/[()\s]/g, c => encodeURIComponent(c));
+    copyText([`## ${head}`, "", ...items.map(i => { const m = [i.s, md(i.d)].filter(Boolean).join("・"); return `- [${mdEsc(i.t)}](${mdUrl(i.l)})${m ? `（${m}）` : ""}`; })].join("\n"),
+      `${items.length}件を Markdown 形式でコピーしました`);
+    return;
+  }
   copyText([head, "", ...items.map(i => { const m = [i.s, md(i.d)].filter(Boolean).join("・"); return `・${i.t}${m ? `（${m}）` : ""}\n  ${i.l}`; })].join("\n"),
     `${items.length}件の見出しとリンクをコピーしました`);
 }
@@ -1286,7 +1293,7 @@ async function renderSearch(q) {
         <strong>${q ? `「${esc(q)}」` : srcFilter ? `🗞 ${esc(srcFilter)} の記事` : "すべての記事"}</strong>
         <span class="small">${items.length.toLocaleString()}件 ／ ${totalSearched.toLocaleString()}件中</span>
         ${items.length ? ttsBtn("btn") : ""}
-        ${items.length ? `<button class="btn" data-exportsearch title="この検索結果の見出しとリンクを並び順のまま最大100件まとめてコピー（メモやメールに貼れます）">📋 書き出し</button>` : ""}
+        ${items.length ? `<button class="btn" data-exportsearch title="この検索結果の見出しとリンクを並び順のまま最大100件まとめてコピー（メモやメールに貼れます）">📋 書き出し</button><button class="btn" data-exportsearch="md" title="同じ内容を Markdown 形式（- [見出し](リンク)）でコピー（メモアプリやブログに貼るとリンクになります）">Ⓜ MD</button>` : ""}
         ${q ? `<button class="btn ${isSaved ? "on" : ""}" data-save="${esc(q)}">${isSaved ? "★ 保存済み" : "☆ ワードを保存"}</button>` : ""}
       </div>
       <div class="filters">
@@ -1742,7 +1749,8 @@ document.addEventListener("click", e => {
   if (pv) { pickView = pv.dataset.pickview; store.set("pickView", pickView); renderPickBody(); return; }
   if (e.target.closest("[data-pickqclear]")) { pickQ = ""; render(); $("main [data-pickq]")?.focus(); return; }
   if (e.target.closest("[data-exportpicks]")) { exportPicks(); return; }
-  if (e.target.closest("[data-exportsearch]")) { exportSearch(); return; }
+  const xs = e.target.closest("[data-exportsearch]");
+  if (xs) { exportSearch(xs.dataset.exportsearch); return; }
   if (e.target.closest("[data-cleanpicks]")) { cleanOldPicks(); return; }
   const td = e.target.closest("[data-today]");
   if (td) { toggleToday(td.dataset.today); return; }
