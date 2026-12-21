@@ -528,6 +528,22 @@ const shots = process.argv[3];
     if (!hgone || !hnote.includes('1件')) { errors++; console.log(`[${name}] NG: hide article failed`); }
     await p.locator('#toast button').click(); await p.waitForTimeout(300);
     if (await p.evaluate(() => JSON.parse(localStorage.getItem('hiddenArts') || '[]').length)) { errors++; console.log(`[${name}] NG: hide undo failed`); }
+    // ⋯ メニューの「🔇（この語をミュート）」：その語を含む記事が消え、「元に戻す」で戻る
+    await p.waitForTimeout(300);
+    const wrow = p.locator('main .feed .row').filter({ has: p.locator('[data-imenu]') }).first(); await wrow.scrollIntoViewIfNeeded();
+    await wrow.locator('[data-imenu]').click(); await p.waitForTimeout(200);
+    if (await p.locator('#imenu [data-imuteword]').count()) {
+      const mw = await p.locator('#imenu [data-imuteword]').first().getAttribute('data-imuteword');
+      const nBefore = await p.locator('main article').count();
+      await p.locator('#imenu [data-imuteword]').first().click(); await p.waitForTimeout(300);
+      const mws = await p.evaluate(() => JSON.parse(localStorage.getItem('muteWords') || '[]'));
+      const still = await p.evaluate(w => [...document.querySelectorAll('main .feed .row h3')].some(h => h.textContent.normalize('NFKC').toLowerCase().includes(w.normalize('NFKC').toLowerCase())), mw);
+      console.log(`[${name}] mute word:`, mw, '|', mws.join(','), '| rows', nBefore, '->', await p.locator('main article').count());
+      if (shots) await p.screenshot({ path: `${shots}/${name}-muteword.png` });
+      if (!mws.includes(mw) || still) { errors++; console.log(`[${name}] NG: mute word from menu failed`); }
+      await p.locator('#toast button').click(); await p.waitForTimeout(300);
+      if (await p.evaluate(() => JSON.parse(localStorage.getItem('muteWords') || '[]').length)) { errors++; console.log(`[${name}] NG: mute word undo failed`); }
+    } else { await p.keyboard.press('Escape'); console.log(`[${name}] mute word: no candidate`); }
     if (mitems.length > 1) { await mb.click(); await p.waitForTimeout(200);
       const w = await p.locator('#imenu [data-q]').first().textContent(); await p.locator('#imenu [data-q]').first().click(); await p.waitForTimeout(1200);
       const qv = await p.inputValue('#q'); console.log(`[${name}] item menu search:`, qv);
