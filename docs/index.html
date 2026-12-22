@@ -1665,13 +1665,16 @@ function showSugg() {
   const cur = nz(raw.trim());
   // 入力が空なら保存した検索と話題の上位、入力中なら最後の語を含む候補（前の語はそのまま残す）
   const rq = recentQ.filter(q => !cur || (nz(q).includes(cur) && nz(q) !== cur)).slice(0, 5);
-  const sv = saved.map(s => s.q).filter(q => !rq.includes(q) && (!cur || (nz(q).includes(cur) && nz(q) !== cur))).slice(0, 5);
+  // 保存した検索は新着のあるものを先に（それぞれの中では保存した順のまま）。件数は1回の表示につき語ごとに1度だけ数える
+  const nws = {}, nwOf = q => { if (!(q in nws)) { const s = saved.find(x => x.q === q); nws[q] = s ? savedNew(s) : 0; } return nws[q]; };
+  const sv = saved.map(s => s.q).filter(q => !rq.includes(q) && (!cur || (nz(q).includes(cur) && nz(q) !== cur)))
+    .sort((a, b) => (nwOf(b) > 0) - (nwOf(a) > 0)).slice(0, 5);
   const tw = trendWords.filter(([w]) => !head.some(h => nz(h) === nz(w)) && (!last || (nz(w).includes(last) && nz(w) !== last)))
     .sort((a, b) => !last ? 0 : (nz(b[0]).startsWith(last) - nz(a[0]).startsWith(last)) || b[1] - a[1])
     .slice(0, cur ? 6 : 8).map(([w, n]) => [[...head, w].join(" "), w, n]).filter(([q]) => !sv.includes(q) && !rq.includes(q));
   if (!rq.length && !sv.length && !tw.length) return hideSugg();
   // 保存した検索には新着の件数を添える（最近の検索のほうに出ている語も同じ）
-  const nb = q => { const s = saved.find(x => x.q === q), n = s ? savedNew(s) : 0;
+  const nb = q => { const n = nwOf(q);
     return n ? `<b class="nw" title="前回この検索を開いた後に出た未読記事" aria-label="新着${n}件">新着${n > 99 ? "99+" : n}</b>` : ""; };
   $("#sugg").innerHTML =
     (rq.length ? '<li class="gh">最近の検索</li>' + rq.map(q => `<li class="rq"><button type="button" role="option" data-q="${esc(q)}">🕘 <span>${esc(q)}</span>${nb(q)}</button>` +

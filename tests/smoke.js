@@ -388,6 +388,16 @@ const shots = process.argv[3];
     await p.locator('#sugg li.rq .rqx').first().click(); await p.locator('#q').blur(); await p.waitForTimeout(250);
     console.log(`[${name}] suggest new badge:`, sn1.join(), '| no record', sn2.length, '| recent', sn3.join());
     if (sn1.join() !== nw0 || sn2.length || sn3.join() !== nw0) { errors++; console.log(`[${name}] NG: suggest new badge`); }
+    // 保存した検索が6件以上でも、新着のある語が候補の先頭に来る（残りは保存した順のまま、最大5件。保存の順番は変えない）
+    const so = await p.evaluate(() => {
+      const keep = saved; saved = [..."abcdef"].map(x => ({ q: 'zzz' + x })).concat([{ q: 'enzyme', seen: '2000-01-01T00:00:00Z' }]);
+      const get = () => { showSugg(); return [...document.querySelectorAll('#sugg li:not(.rq) button[data-q]')].filter(b => b.textContent.startsWith('☆')).map(b => b.dataset.q).join(); };
+      const top = get(), order = saved.map(s => s.q).join();
+      saved[6].seen = newestD(); const none = get();
+      saved = keep; hideSugg(); return { top, order, none };
+    });
+    console.log(`[${name}] suggest new first:`, so.top, '| no new ->', so.none);
+    if (so.top !== 'enzyme,zzza,zzzb,zzzc,zzzd' || so.none !== 'zzza,zzzb,zzzc,zzzd,zzze' || !so.order.endsWith('zzzf,enzyme')) { errors++; console.log(`[${name}] NG: suggest new first`); }
     // 保存した検索のタブ：タブ列に「🔖 語」が並び（新着の数つき）、押すとその語で検索して選択中になる。設定で消せる
     const sqn = await p.locator('#tabs [data-sqtab]').count(), sqb = await p.locator('#tabs [data-sqtab="enzyme"] .nb').textContent().catch(() => '');
     await p.locator('#tabs [data-sqtab="enzyme"]').click(); await p.waitForTimeout(800);
