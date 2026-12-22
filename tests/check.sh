@@ -13,8 +13,11 @@ sleep 1
 # 互いに独立した画面テストは同時に走らせる（どちらかが NG なら全体も NG）
 node tests/below.js http://localhost:8765/ "${1:-}" > "$tmp/below.log" 2>&1 &
 below=$!
+node tests/history.js http://localhost:8765/ "${1:-}" > "$tmp/history.log" 2>&1 &
+history=$!
 rc=0
 node tests/smoke.js http://localhost:8765/ "${1:-}" || rc=1
 wait $below || rc=1
-cat "$tmp/below.log"
+wait $history || rc=1
+cat "$tmp/below.log" "$tmp/history.log"
 exit $rc

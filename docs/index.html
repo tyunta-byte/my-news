@@ -477,6 +477,9 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .hidlist .ds { display:block; font-size:11px; color:var(--sub); }
   .hidlist li .btn { flex:none; padding:6px 14px; }
   .hist li > div { min-width:0; }
+  .histq[hidden] { display:none; }
+  .histq input { background:var(--bg); }
+  .histq input::-webkit-search-cancel-button { display:none; }
   .histacts { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
   .histacts .btn { font-size:12px; }
   .opts label { display:flex; align-items:center; gap:8px; font-size:13px; padding:4px 0; cursor:pointer; }
@@ -552,6 +555,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     </div>
     <div class="box" id="histBox" data-fold="hist">
       <p class="sec-title"><span>🕘 最近開いた記事</span><span id="histCount"></span></p>
+      <div class="pickq histq" id="histQBox" hidden><input type="search" id="histQ" placeholder="🔎 履歴を絞り込む" aria-label="最近開いた記事を絞り込む（見出し・媒体）" enterkeyhint="search" autocomplete="off"><button class="btn" id="histQClear" title="絞り込みをやめる" aria-label="絞り込みをやめる" hidden>×</button></div>
       <ol class="rank hist" id="hist"></ol>
       <div class="histacts" id="histActs"></div>
     </div>
@@ -661,13 +665,19 @@ function ago(iso) {
   return new Date(iso).toLocaleDateString("ja-JP", { month:"numeric", day:"numeric" });
 }
 function renderHist() {
-  $("#histCount").textContent = hist.length ? `${hist.length}件` : "";
-  const list = histAll ? hist : hist.slice(0, 8);
+  // 9件以上あるときだけ絞り込み欄を出す（語があるときは50件すべてから探して全部見せる。語は保存しない）
+  const box = $("#histQBox"), inp = $("#histQ");
+  box.hidden = hist.length <= 8; if (box.hidden) inp.value = "";
+  const ws = nz(inp.value).split(/\s+/).filter(Boolean);
+  $("#histQClear").hidden = !inp.value;
+  const list = ws.length ? hist.filter(h => { const t = nz(`${h.t} ${h.s || ""}`); return ws.every(w => t.includes(w)); }) : histAll ? hist : hist.slice(0, 8);
+  $("#histCount").textContent = !hist.length ? "" : ws.length ? `${list.length}／${hist.length}件` : `${hist.length}件`;
   $("#hist").innerHTML = list.length
-    ? list.map(h => `<li><div><a href="${esc(h.l)}" target="_blank" rel="noopener" data-link="${esc(h.l)}">${esc(h.t)}</a>` +
-        `<span class="ds">${esc(h.s)}・<time datetime="${esc(h.at)}" title="開いた日時：${esc(fullDate(h.at))}">${ago(h.at)}</time></span></div></li>`).join("")
+    ? list.map(h => `<li><div><a href="${esc(h.l)}" target="_blank" rel="noopener" data-link="${esc(h.l)}">${hl(h.t, ws)}</a>` +
+        `<span class="ds">${hl(h.s || "", ws)}・<time datetime="${esc(h.at)}" title="開いた日時：${esc(fullDate(h.at))}">${ago(h.at)}</time></span></div></li>`).join("")
+    : ws.length ? `<li class="small">「${esc(inp.value.trim())}」に一致する記事は履歴にありません</li>`
     : '<li class="small">記事を開くと、ここに新しい順で残ります（直近50件・このブラウザだけに保存）</li>';
-  $("#histActs").innerHTML = hist.length ? (hist.length > 8
+  $("#histActs").innerHTML = hist.length && !ws.length ? (hist.length > 8
       ? `<button class="btn" data-histall>${histAll ? "閉じる" : `すべて見る（${hist.length}件）`}</button>` : "") +
       `<button class="btn" data-histclear>🗑 履歴を消す</button>` : "";
 }
@@ -2007,6 +2017,10 @@ document.addEventListener("input", e => { const q = e.target.closest && e.target
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !e.isComposing && e.target.closest && e.target.closest("[data-pickq]") && pickQ) { e.preventDefault(); e.stopPropagation(); pickQ = ""; e.target.value = ""; renderPickBody(); e.target.parentElement.querySelector("[data-pickqclear]")?.remove(); } }, true);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#imenu") && !$("#imenu").hidden) { const b = imenuBtn; closeIMenu(); b?.focus(); } });
 window.addEventListener("scroll", closeIMenu, { passive:true });
+// 「最近開いた記事」の絞り込み（Esc か × でやめる）
+$("#histQ").addEventListener("input", renderHist);
+$("#histQ").addEventListener("keydown", e => { if (e.key === "Escape" && !e.isComposing && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ""; renderHist(); } });
+$("#histQClear").addEventListener("click", () => { $("#histQ").value = ""; renderHist(); $("#histQ").focus(); });
 window.addEventListener("resize", closeIMenu);
 
 // ---------- タブの並び替え・表示切り替え（⚙） ----------
