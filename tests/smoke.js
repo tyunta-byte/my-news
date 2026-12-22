@@ -244,6 +244,19 @@ const shots = process.argv[3];
       console.log(`[${name}] pick genre:`, JSON.stringify(gs), g0);
       if (gs.length < 2 || !gs[0].includes(await p.evaluate(() => meta.genres[0].name)) || !gs[gs.length - 1].includes('その他') || !g0.includes('乙')) { errors++; console.log(`[${name}] NG: pick genre`); }
       if (shots) await p.screenshot({ path: `${shots}/${name}-pickgenre.png` });
+      // 見出しを押すとそのジャンルだけ折りたたまれて保存され、絞り込み中は開き、もう一度押すと元に戻る
+      { const cnt = () => p.locator('main #pickbody article').count(), n0 = await cnt(), seps = await p.locator('main .gsep').count();
+        const fb = p.locator('main [data-pickfold]').first();
+        await fb.click(); await p.waitForTimeout(100);
+        const n1 = await cnt(), ex = await fb.getAttribute('aria-expanded'), sv = await p.evaluate(() => localStorage.getItem('pickFold')), seps1 = await p.locator('main .gsep').count();
+        if (shots) await p.screenshot({ path: `${shots}/${name}-pickfold.png` });
+        await p.locator('[data-pickq]').fill('テスト'); await p.waitForTimeout(100);
+        const nq = await cnt(), want = await p.evaluate(() => pickQueryFilter(picks).length);
+        await p.locator('[data-pickq]').fill(''); await p.waitForTimeout(100);
+        await fb.click(); await p.waitForTimeout(100);
+        const n2 = await cnt(), sv2 = await p.evaluate(() => localStorage.getItem('pickFold'));
+        console.log(`[${name}] pick fold:`, n0, '->', n1, ex, sv, 'filter', `${nq}/${want}`, '->', n2, sv2);
+        if (n1 !== n0 - 1 || ex !== 'false' || sv === '[]' || seps1 !== seps || !want || nq !== want || n2 !== n0 || sv2 !== '[]') { errors++; console.log(`[${name}] NG: pick fold`); } }
       await p.locator('main [data-picksort]').selectOption('picked'); await p.waitForTimeout(100); }
     // 古い読了ピックの整理：30日以上前の読了ピックだけを「🧹 古い読了 N件を整理」で外し、トーストで元に戻せる
     { await p.evaluate(() => { const l = 'https://example.com/oldpick-test'; picks.push({ t: 'テスト記事 古い', l, s: 'テスト', d: new Date(Date.now() - 40 * 864e5).toISOString(), g: [] });

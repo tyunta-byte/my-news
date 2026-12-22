@@ -268,6 +268,11 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .daysep.tdsep { color:#e67700; }
   .daysep.readsep { color:var(--sub); }
   .daysep.gsep small { color:var(--sub); font-weight:normal; margin-left:4px; }
+  .daysep.gsep:has(> button) { padding:0; }
+  .gsep > button { display:flex; align-items:center; width:100%; padding:10px 16px; background:none; border:0; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+  .gsep > button::after { content:"▾"; margin-left:auto; color:var(--sub); transition:transform .15s; }
+  .gsep > button[aria-expanded="false"]::after { transform:rotate(-90deg); }
+  .gsep > button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
   .memo { margin:6px 0 0; padding:6px 10px; border-left:3px solid var(--pick); background:color-mix(in srgb, var(--pick) 8%, transparent);
           border-radius:0 6px 6px 0; font-size:13px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
   .memoed { margin:6px 0 0; display:flex; flex-direction:column; gap:6px; }
@@ -970,7 +975,7 @@ async function copyText(text, okMsg) {
 }
 // 設定の引っ越し：ブラウザに保存した設定を JSON にまとめてコピー／貼り付けた JSON を読み込んで再読み込み
 const BK_KEYS = ["picks", "muteWords", "muteSources", "favSources", "savedSearches", "recentQ", "qSeen", "hiddenArts", "hiddenInfo", "history", "read", "tabSeen", "tabOrder", "tabHidden",
-  "theme", "fontSize", "compact", "smallThumb", "savedTabs", "en", "hideRead", "readLast", "folded", "pickView", "pickSort", "searchView", "browseSort"];
+  "theme", "fontSize", "compact", "smallThumb", "savedTabs", "en", "hideRead", "readLast", "folded", "pickView", "pickSort", "pickFold", "searchView", "browseSort"];
 function exportSettings() {
   const data = {};
   for (const k of BK_KEYS) { try { const v = localStorage.getItem(k); if (v !== null) data[k] = JSON.parse(v); } catch (e) {} }
@@ -1434,6 +1439,13 @@ const PICK_SORTS = { picked:"ピックした順", date:"記事の新しい順", 
 // ジャンルごと：タブと同じジャンルの並び（「その他」は最後）、同じジャンルの中はピックした順
 const pickGenreRank = i => { const k = meta.genres.findIndex(g => g.id === (i.g || [])[0]); return k < 0 ? meta.genres.length : k; };
 let pickSort = store.get("pickSort", "picked");
+// ジャンルごとの見出しを押して折りたたんだジャンル（ブラウザに保存。絞り込み欄に語があるときは、一致を見落とさないよう全部開く）
+const pickFold = new Set(store.get("pickFold", []));
+function togglePickFold(id) {
+  if (!pickFold.delete(id)) pickFold.add(id);
+  store.set("pickFold", [...pickFold]); renderPickBody();
+  document.querySelector(`[data-pickfold="${CSS.escape(id)}"]`)?.focus({ preventScroll:true });
+}
 function sortPicks(list) {
   if (pickSort === "date") return [...list].sort((a, b) => (b.d || "").localeCompare(a.d || ""));
   if (pickSort === "src") return [...list].sort((a, b) => (a.s || "").localeCompare(b.s || "", "ja") || (b.d || "").localeCompare(a.d || ""));
@@ -1514,7 +1526,9 @@ function renderPickBody() {
   const gName = i => { const g = gOf(i); return g.id === "other" ? "📰 その他" : `${g.emoji} ${g.name}`; };
   const gCount = i => items.slice(nToday).filter(x => pickGenreRank(x) === pickGenreRank(i)).length;
   const gsep = (i, k) => pickSort !== "genre" || k < nToday || (k > nToday && pickGenreRank(items[k - 1]) === pickGenreRank(i)) ? ""
-    : `<div class="daysep gsep">${esc(gName(i))} <small>${gCount(i)}件</small></div>`;
+    : `<div class="daysep gsep">${ws.length ? `${esc(gName(i))} <small>${gCount(i)}件</small>`
+      : `<button data-pickfold="${esc(gOf(i).id)}" aria-expanded="${!pickFold.has(gOf(i).id)}" title="押すとこのジャンルを折りたたむ／開く"><span>${esc(gName(i))} <small>${gCount(i)}件</small></span></button>`}</div>`;
+  const isFolded = (i, k) => pickSort === "genre" && !ws.length && k >= nToday && pickFold.has(gOf(i).id);
   const sep = (i, k) => (!nToday ? "" : k === 0 ? `<div class="daysep tdsep">⏰ 今日中に読む ${nToday}件</div>`
     : k === nToday && pickSort !== "genre" ? '<div class="daysep">そのほかのピック</div>' : "") + gsep(i, k);
   const b = (k, l, n) => `<button class="btn ${pickView === k ? "on" : ""}" data-pickview="${k}" aria-pressed="${pickView === k}">${l} ${n}</button>`;
@@ -1526,9 +1540,9 @@ function renderPickBody() {
     : pickView === "unread" ? "未読のピックはありません 🎉" : "まだ読み終えたピックはありません";
   const memo = i => { const h = memoHtml(i); return ws.length && memoEdit !== i.l && i.m ? `<p class="memo" title="メモ">📝 ${hl(i.m, ws)}</p>` : h; };
   box.innerHTML = `${picks.length ? `<div class="filters pickview">${b("all", "すべて", all.length)}${b("unread", "未読", nNew)}${b("done", "読了", nDone)}${all.length >= 2 ? `<select data-picksort aria-label="ピックの並び順" title="ピックの並び順">${Object.entries(PICK_SORTS).map(([k, l]) => `<option value="${k}"${pickSort === k ? " selected" : ""}>↕ ${l}</option>`).join("")}</select>` : ""}${(nOld => nOld ? `<button class="btn clean" data-cleanpicks title="開いたことがあり、記事の日付が30日以上前のピックをまとめて外します（メモつき・今日中に読む・最近開いたものは残します。外した後に元に戻せます）">🧹 古い読了 ${nOld}件を整理</button>` : "")(oldDonePicks().length)}${items.length ? `<button class="btn exp" data-exportpicks title="表示中のピックの見出しとリンクをまとめてコピー（メモやメールに貼れます）">📋 書き出し</button>` : ""}</div>` : ""}
-    <div class="feed">${items.length ? items.map((i, k) => sep(i, k) + rowHtml(i, ws, fu(i) + (read.has(i.l) ? done : "") +
+    <div class="feed">${items.length ? items.map((i, k) => sep(i, k) + (isFolded(i, k) ? "" : rowHtml(i, ws, fu(i) + (read.has(i.l) ? done : "") +
         `<button class="memobtn tdbtn ${isTodayPick(i) ? "on" : ""}" data-today="${esc(i.l)}" aria-pressed="${isTodayPick(i)}" title="${isTodayPick(i) ? "「今日中に読む」を外す" : "今日中に読むピックとして上にまとめる（日付が変わると外れます）"}">⏰<span class="lbl"> 今日中</span></button>` +
-        `<button class="memobtn" data-memo="${esc(i.l)}" title="このピックに一言メモを付ける">📝 ${i.m ? "メモを編集" : "メモ"}</button>`, memo(i))).join("")
+        `<button class="memobtn" data-memo="${esc(i.l)}" title="このピックに一言メモを付ける">📝 ${i.m ? "メモを編集" : "メモ"}</button>`, memo(i)))).join("")
       : `<div class="empty">${empty}</div>`}</div>`;
 }
 
@@ -1853,6 +1867,8 @@ document.addEventListener("click", e => {
   const pv = e.target.closest("[data-pickview]");
   if (pv) { pickView = pv.dataset.pickview; store.set("pickView", pickView); renderPickBody(); return; }
   if (e.target.closest("[data-pickqclear]")) { pickQ = ""; render(); $("main [data-pickq]")?.focus(); return; }
+  const pf = e.target.closest("[data-pickfold]");
+  if (pf) { togglePickFold(pf.dataset.pickfold); return; }
   if (e.target.closest("[data-exportpicks]")) { exportPicks(); return; }
   const xs = e.target.closest("[data-exportsearch]");
   if (xs) { exportSearch(xs.dataset.exportsearch); return; }
