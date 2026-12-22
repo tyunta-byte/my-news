@@ -364,6 +364,17 @@ const shots = process.argv[3];
     console.log(`[${name}] saved search new badge:`, nw0);
     if (shots) await p.locator('[data-fold="saved"]').screenshot({ path: `${shots}/${name}-savednew.png` });
     if (!/^新着\d/.test(nw0 || '')) { errors++; console.log(`[${name}] NG: saved search new badge missing`); }
+    // 検索欄の候補の「保存した検索」にも同じ新着件数が出る（最近の検索に出ている語でも）。前回の記録がない語には出ない
+    const sgNw = q => p.locator(`#sugg button[data-q="${q}"] .nw`).allTextContents();
+    await p.locator('#q').click(); await p.waitForTimeout(150);
+    const sn1 = await sgNw('enzyme'), sn2 = await sgNw('雇用保険 高齢者');
+    if (shots) await p.screenshot({ path: `${shots}/${name}-suggestnew.png` });
+    await p.locator('#q').blur(); await p.waitForTimeout(250);
+    await p.evaluate(() => addRecent('enzyme')); await p.locator('#q').click(); await p.waitForTimeout(150);
+    const sn3 = await p.locator('#sugg li.rq button[data-q="enzyme"] .nw').allTextContents();
+    await p.locator('#sugg li.rq .rqx').first().click(); await p.locator('#q').blur(); await p.waitForTimeout(250);
+    console.log(`[${name}] suggest new badge:`, sn1.join(), '| no record', sn2.length, '| recent', sn3.join());
+    if (sn1.join() !== nw0 || sn2.length || sn3.join() !== nw0) { errors++; console.log(`[${name}] NG: suggest new badge`); }
     // 保存した検索のタブ：タブ列に「🔖 語」が並び（新着の数つき）、押すとその語で検索して選択中になる。設定で消せる
     const sqn = await p.locator('#tabs [data-sqtab]').count(), sqb = await p.locator('#tabs [data-sqtab="enzyme"] .nb').textContent().catch(() => '');
     await p.locator('#tabs [data-sqtab="enzyme"]').click(); await p.waitForTimeout(800);
@@ -408,6 +419,7 @@ const shots = process.argv[3];
     // 日別件数ミニグラフ：何日にもまたがる語で検索すると棒グラフが出る
     await p.fill('#q', 'enzyme'); await p.waitForTimeout(1200);
     if (await p.locator('#saved li:has([data-q="enzyme"]) .nw').count()) { errors++; console.log(`[${name}] NG: saved search new badge not cleared`); }
+    if ((await p.evaluate(() => { showSugg(); const n = document.querySelectorAll('#sugg .nw').length; hideSugg(); return n; }))) { errors++; console.log(`[${name}] NG: suggest new badge not cleared`); }
     const bars = await p.locator('#spark .bars i').count();
     console.log(`[${name}] spark bars:`, bars, '|', bars ? await p.locator('#spark .ax').textContent() : '');
     if (bars < 2) { errors++; console.log(`[${name}] NG: no daily chart`); }

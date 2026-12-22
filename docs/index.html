@@ -438,7 +438,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .saved .go { background:none; border:0; padding:0; cursor:pointer; text-align:left; flex:1; font-weight:600; }
   .saved .go:hover { color:var(--accent); }
   .saved .n { font-size:11px; color:var(--sub); }
-  .saved .nw { font-size:11px; font-weight:700; color:#fff; background:var(--pick); border-radius:999px; padding:1px 7px; white-space:nowrap; }
+  .saved .nw, .sugg .nw { flex:none; font-size:11px; font-weight:700; color:#fff; background:var(--pick); border-radius:999px; padding:1px 7px; white-space:nowrap; }
   .saved .x { background:none; border:0; color:var(--sub); cursor:pointer; }
   .rank { list-style:none; margin:0; padding:0; counter-reset:r; }
   .rank li { counter-increment:r; display:flex; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); font-size:13px; line-height:1.5; }
@@ -1221,7 +1221,7 @@ function markSavedSeen(q) {
 function savedNew(s, hits) {
   if (!s.seen) return 0;
   const en = $("#en").checked;
-  hits = hits || latest.filter(i => matches(i, parseQuery(s.q)));
+  if (!hits) { const pq = parseQuery(s.q); hits = latest.filter(i => i.d > s.seen && matches(i, pq)); }
   return collapse(hits.filter(i => i.d > s.seen && !read.has(i.l) && (en || !i.en) && !isMuted(i))).length;
 }
 
@@ -1614,10 +1614,13 @@ function showSugg() {
     .sort((a, b) => !last ? 0 : (nz(b[0]).startsWith(last) - nz(a[0]).startsWith(last)) || b[1] - a[1])
     .slice(0, cur ? 6 : 8).map(([w, n]) => [[...head, w].join(" "), w, n]).filter(([q]) => !sv.includes(q) && !rq.includes(q));
   if (!rq.length && !sv.length && !tw.length) return hideSugg();
+  // 保存した検索には新着の件数を添える（最近の検索のほうに出ている語も同じ）
+  const nb = q => { const s = saved.find(x => x.q === q), n = s ? savedNew(s) : 0;
+    return n ? `<b class="nw" title="前回この検索を開いた後に出た未読記事" aria-label="新着${n}件">新着${n > 99 ? "99+" : n}</b>` : ""; };
   $("#sugg").innerHTML =
-    (rq.length ? '<li class="gh">最近の検索</li>' + rq.map(q => `<li class="rq"><button type="button" role="option" data-q="${esc(q)}">🕘 <span>${esc(q)}</span></button>` +
+    (rq.length ? '<li class="gh">最近の検索</li>' + rq.map(q => `<li class="rq"><button type="button" role="option" data-q="${esc(q)}">🕘 <span>${esc(q)}</span>${nb(q)}</button>` +
       `<button type="button" class="rqx" data-unrecent="${esc(q)}" aria-label="「${esc(q)}」を最近の検索から消す" title="消す">×</button></li>`).join("") : "") +
-    (sv.length ? '<li class="gh">保存した検索</li>' + sv.map(q => `<li><button type="button" role="option" data-q="${esc(q)}">☆ <span>${esc(q)}</span></button></li>`).join("") : "") +
+    (sv.length ? '<li class="gh">保存した検索</li>' + sv.map(q => `<li><button type="button" role="option" data-q="${esc(q)}">☆ <span>${esc(q)}</span>${nb(q)}</button></li>`).join("") : "") +
     (tw.length ? '<li class="gh">話題のキーワード</li>' + tw.map(([q, w, n]) =>
       `<li><button type="button" role="option" data-q="${esc(q)}"># <span>${head.length ? esc(head.join(" ")) + " " : ""}${hl(w)}</span><small>${n}件</small></button></li>`).join("") : "");
   suggAt = -1; $("#sugg").hidden = false; $("#q").setAttribute("aria-expanded", "true");
