@@ -916,7 +916,7 @@ function metaHtml(i, extra = "") {
     ${i.tp ? '<span class="badge tp">主要ニュース</span>' : ""}${i.hb >= 3 ? `<span class="badge hb">🔖 はてブ ${i.hb}</span>` : ""}${favSet.has(i.s) ? `<span class="badge fav" title="お気に入りの媒体（${esc(i.s)}）">♥</span>` : ""}${extra}
     <span class="srcname">${esc(i.s)}</span><span>${agoT(i.d)}</span>
     ${i.en ? '<span class="en">EN</span>' : ""}
-    <span class="acts"><button class="morebtn" data-imenu="${esc(i.l)}" title="その他の操作（見出しとリンクのコピー・この語で検索・ジャンルのタブ・媒体の記事・お気に入り・ミュート・記事を隠す）" aria-label="その他の操作" aria-haspopup="menu">⋯</button><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
+    <span class="acts"><button class="morebtn" data-imenu="${esc(i.l)}" title="その他の操作（見出しとリンクのコピー・この語で検索・ジャンルのタブ・媒体の記事・お気に入り・ミュート・記事を隠す・下を既読に）" aria-label="その他の操作" aria-haspopup="menu">⋯</button><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
   </div>`;
 }
 function toast(msg, action) {
@@ -929,8 +929,22 @@ function toast(msg, action) {
   clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show", "act"), action ? 6000 : 1800);
 }
 // このタブで表示中の記事（同じニュースのまとめに含まれる記事も）をまとめて既読にする。トーストから元に戻せる
-function markAllRead() {
-  const add = baseFilter(latest).map(i => i.l).filter(l => !read.has(l));
+function markAllRead() { markRead(baseFilter(latest).map(i => i.l)); }
+// 一覧でこの記事より下にある未読の記事（「もっと見る」の先も含む）。注目順では、下の記事と同じニュースのまとめに含まれる記事も
+let browseList = [];  // いま画面に出ているタブの一覧（表示順。renderBrowse が入れる）
+function unreadBelow(l) {
+  if (tab === "picks" || !browsing()) return [];
+  const k = browseList.findIndex(i => i.l === l);
+  if (k < 0) return [];
+  const below = browseList.slice(k + 1), ls = new Set(below.map(i => i.l));
+  if (browseSort === "pop") {
+    const cs = new Set(below.map(i => i.c).filter(Boolean));
+    for (const i of baseFilter(latest)) if (i.c && cs.has(i.c)) ls.add(i.l);
+  }
+  return [...ls].filter(v => !read.has(v));
+}
+function markRead(links) {
+  const add = links.filter(l => !read.has(l));
   if (!add.length) return;
   for (const l of add) read.add(l);
   saveRead(); render();
@@ -1193,6 +1207,7 @@ function renderBrowse() {
     <button class="btn ${browseSort === "new" ? "on" : ""}" data-bsort="new">🕒 新着</button></div>`;
   const span = g?.browse_days ? `ニュースは直近${meta.latest_hours || 48}時間・論文は直近${g.browse_days}日` : `直近${meta.latest_hours || 48}時間`;
   const gb = (tab === "all" && !fuOnly && !favOnly ? genreBarsHtml() : "") + fub;
+  browseList = items;
   if (!items.length) { $("#main").innerHTML = `${sortbar}${gb}${sub}<div class="feed"><div class="empty">該当する記事はありません</div></div>`; return; }
   const [top, ...rest] = items;
   $("#main").innerHTML = `${sortbar}${gb}${sub}
@@ -1744,6 +1759,8 @@ document.addEventListener("click", e => {
         mutedSrc = mutedSrc.filter(x => x !== s); store.set("muteSources", mutedSrc); render(); renderSide(); } }); }
     return; }
   // 見出しとリンクをコピー：共有シートを使わずにすぐクリップボードへ
+  const ibl = e.target.closest("[data-ibelow]");
+  if (ibl) { const l = ibl.dataset.ibelow; closeIMenu(); markRead(unreadBelow(l)); return; }
   const icp = e.target.closest("[data-icopy]");
   if (icp) { const i = findItem(icp.dataset.icopy);
     if (i) copyText(`${i.t}\n${i.l}`, "📋 見出しとリンクをコピーしました");
@@ -1898,9 +1915,11 @@ function openIMenu(l, btn, x, y) {
   // この記事のジャンル（複数あればそれぞれ、なければ「その他」）。いま見ているそのジャンルの一覧では出さない
   const gs = meta.genres.filter(g => (i.g || []).includes(g.id));
   const gl = (gs.length ? gs : [{ id:"other", name:"その他", emoji:"📰" }]).filter(g => g.id !== tab || !browsing());
+  const nb = unreadBelow(i.l).length;  // この記事より下の未読の数（タブの一覧のときだけ）
   m.innerHTML = (fd ? `<div class="ih idate">🕒 ${esc(fd)} 公開<span>（${ago(i.d)}）</span></div><hr>` : "") +
     (compact && peekText(i) ? `<button role="menuitem" data-ipeek="${esc(i.l)}">📄 説明を見る</button>` : "") +
-    `<button role="menuitem" data-icopy="${esc(i.l)}">📋 見出しとリンクをコピー</button><hr>` +
+    `<button role="menuitem" data-icopy="${esc(i.l)}">📋 見出しとリンクをコピー</button>` +
+    (nb ? `<button role="menuitem" data-ibelow="${esc(i.l)}">✓ この記事より下を既読にする（${nb.toLocaleString()}件）</button>` : "") + "<hr>" +
     (ws.length ? '<div class="ih">この語で検索（右の 🔇 でミュート）</div>' +
       ws.map(w => `<div class="iq"><button role="menuitem" data-q="${esc(w)}">🔍 ${esc(w)}</button>` +
         (muted.some(m => nz(m) === nz(w)) ? "" : `<button role="menuitem" class="imw" data-imuteword="${esc(w)}" title="「${esc(w)}」をミュート（含む記事を隠す）" aria-label="「${esc(w)}」をミュート">🔇</button>`) +

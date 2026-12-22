@@ -10,4 +10,11 @@ cp docs/index.html docs/sw.js docs/manifest.webmanifest docs/*.png "$tmp/run2/"
 srv=$!
 trap 'kill $srv 2>/dev/null; rm -rf "$tmp"' EXIT
 sleep 1
-node tests/smoke.js http://localhost:8765/ "${1:-}"
+# 互いに独立した画面テストは同時に走らせる（どちらかが NG なら全体も NG）
+node tests/below.js http://localhost:8765/ "${1:-}" > "$tmp/below.log" 2>&1 &
+below=$!
+rc=0
+node tests/smoke.js http://localhost:8765/ "${1:-}" || rc=1
+wait $below || rc=1
+cat "$tmp/below.log"
+exit $rc
