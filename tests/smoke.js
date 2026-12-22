@@ -313,6 +313,22 @@ const shots = process.argv[3];
     if (shots) await p.screenshot({ path: `${shots}/${name}-picks.png` });
     console.log(`[${name}] picks:`, pv.join(','), '| done badges', dn1, '| unread rows', un);
     if (pv.length !== 3 || dn1 !== 1 || un !== 1 || und !== 0) { errors++; console.log(`[${name}] NG: pick read filter`); }
+    // ピックの続報：同じニュースにピックより新しい未読の記事があれば「🔁 続報 N件」。古い記事・ミュートは数えず、押すとまとめが開き、読むと消える
+    { await p.evaluate(() => { const at = h => new Date(Date.now() - h * 36e5).toISOString();
+        const mk = (k, h, s) => ({ t: 'ピック続報テスト ' + k, l: 'https://example.com/pfu-' + k, s, d: at(h), g: ['ai'], c: 'pfutest', n: 4, _h: 'ピック続報テスト' });
+        window._pfu = { picks, n: latest.length };
+        latest.push(mk('new', 1, 'テスト通信'), mk('mute', 2, 'ミュート媒体'), mk('pick', 5, 'テスト新聞'), mk('old', 9, 'テスト放送'));
+        mutedSrc.push('ミュート媒体'); picks = [{ t: 'ピック続報テスト pick', l: 'https://example.com/pfu-pick', s: 'テスト新聞', d: at(5), g: ['ai'] }, ...picks]; render(); });
+      const fb = p.locator('main button.badge.fu'), ft = await fb.allTextContents();
+      if (shots && ft.length) { await fb.first().scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${name}-pickfu.png` }); }
+      let inCl = 0, back = -1;
+      if (ft.length) { await fb.first().click(); await p.waitForTimeout(150);
+        inCl = await p.locator('main article').count();
+        await p.evaluate(() => { read.add('https://example.com/pfu-new'); }); await p.locator('main [data-back]').click(); await p.waitForTimeout(150);
+        back = await p.locator('main button.badge.fu').count(); }
+      console.log(`[${name}] pick follow-up:`, ft.join(','), '| cluster rows', inCl, '| after read', back);
+      if (ft.join() !== '🔁 続報 1件' || inCl < 3 || back !== 0) { errors++; console.log(`[${name}] NG: pick follow-up`); }
+      await p.evaluate(() => { latest.length = _pfu.n; mutedSrc.pop(); read.delete('https://example.com/pfu-new'); picks = _pfu.picks; render(); }); }
     await p.evaluate(() => { localStorage.removeItem('picks'); localStorage.removeItem('read'); });
     await p.locator('#tabs [data-tab=all]').click();
     // すべて既読：タブの表示中の記事がまとめて既読になり、トーストの「元に戻す」で戻る

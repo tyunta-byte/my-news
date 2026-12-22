@@ -209,6 +209,8 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .badge.hot { color:#fff; background:#e8590c; }
   .badge.up { color:#fff; background:#e03131; }
   .badge.fu { color:#fff; background:#7048e8; }
+  button.badge.fu { border:0; font-family:inherit; line-height:inherit; padding:2px 8px; border-radius:999px; cursor:pointer; }
+  button.badge.fu:hover { background:#5f3dc4; }
   .badge.nw { color:#fff; background:#2b8a3e; letter-spacing:.03em; }
   .nwhint { display:flex; align-items:center; gap:6px; }
   /* 検索結果の上の「この語を多く報じた媒体」上位3つの札 */
@@ -1448,6 +1450,18 @@ function renderPicksTab() {
     <div id="pickbody"></div>`;
   renderPickBody();
 }
+// ピックの続報：ピックした記事と「同じニュース」に、その記事（まとめの中で読んだものがあればその最新）より後に出た未読の記事の数
+// （リンク → { c, n }。英語・ミュートの設定に従い、新しい保存はなし。直近のデータから外れた古いピックには出ない）
+function pickFollowUps() {
+  const pl = new Set(picks.map(p => p.l)), base = new Map(), out = new Map();
+  for (const i of latest) if (i.c && pl.has(i.l)) base.set(i.c, "");
+  if (!base.size) return out;
+  const inC = latest.filter(i => base.has(i.c)), en = $("#en").checked, cnt = new Map();
+  for (const i of inC) if ((pl.has(i.l) || read.has(i.l)) && i.d > base.get(i.c)) base.set(i.c, i.d);
+  for (const i of inC) if (!pl.has(i.l) && !read.has(i.l) && i.d > base.get(i.c) && (en || !i.en) && !isMuted(i)) cnt.set(i.c, (cnt.get(i.c) || 0) + 1);
+  for (const i of inC) if (pl.has(i.l) && cnt.has(i.c)) out.set(i.l, { c:i.c, n:cnt.get(i.c) });
+  return out;
+}
 function renderPickBody() {
   const box = $("#pickbody"); if (!box) return;
   const ws = pickWords(), all = pickQueryFilter(picks).map(p => ({ ...p, g:p.g || [], _h:"" }));
@@ -1463,13 +1477,15 @@ function renderPickBody() {
   const sep = (i, k) => (!nToday ? "" : k === 0 ? `<div class="daysep tdsep">⏰ 今日中に読む ${nToday}件</div>`
     : k === nToday && pickSort !== "genre" ? '<div class="daysep">そのほかのピック</div>' : "") + gsep(i, k);
   const b = (k, l, n) => `<button class="btn ${pickView === k ? "on" : ""}" data-pickview="${k}" aria-pressed="${pickView === k}">${l} ${n}</button>`;
+  const fus = pickFollowUps();
+  const fu = i => (f => f ? `<button class="badge fu" data-cluster="${esc(f.c)}" title="この記事より後に、同じニュースの新しい記事が ${f.n}件出ました（押すと一覧で見る）">🔁 続報 ${f.n}件</button>` : "")(fus.get(i.l));
   const done = '<span class="badge done" title="開いたことのある記事">✓ 読了</span>';
   const empty = !picks.length ? "気になる記事の「＋ ピック」を押すとここに保存されます"
     : !all.length ? `「${esc(pickQ.trim())}」に一致するピックはありません`
     : pickView === "unread" ? "未読のピックはありません 🎉" : "まだ読み終えたピックはありません";
   const memo = i => { const h = memoHtml(i); return ws.length && memoEdit !== i.l && i.m ? `<p class="memo" title="メモ">📝 ${hl(i.m, ws)}</p>` : h; };
   box.innerHTML = `${picks.length ? `<div class="filters pickview">${b("all", "すべて", all.length)}${b("unread", "未読", nNew)}${b("done", "読了", nDone)}${all.length >= 2 ? `<select data-picksort aria-label="ピックの並び順" title="ピックの並び順">${Object.entries(PICK_SORTS).map(([k, l]) => `<option value="${k}"${pickSort === k ? " selected" : ""}>↕ ${l}</option>`).join("")}</select>` : ""}${(nOld => nOld ? `<button class="btn clean" data-cleanpicks title="開いたことがあり、記事の日付が30日以上前のピックをまとめて外します（メモつき・今日中に読む・最近開いたものは残します。外した後に元に戻せます）">🧹 古い読了 ${nOld}件を整理</button>` : "")(oldDonePicks().length)}${items.length ? `<button class="btn exp" data-exportpicks title="表示中のピックの見出しとリンクをまとめてコピー（メモやメールに貼れます）">📋 書き出し</button>` : ""}</div>` : ""}
-    <div class="feed">${items.length ? items.map((i, k) => sep(i, k) + rowHtml(i, ws, (read.has(i.l) ? done : "") +
+    <div class="feed">${items.length ? items.map((i, k) => sep(i, k) + rowHtml(i, ws, fu(i) + (read.has(i.l) ? done : "") +
         `<button class="memobtn tdbtn ${isTodayPick(i) ? "on" : ""}" data-today="${esc(i.l)}" aria-pressed="${isTodayPick(i)}" title="${isTodayPick(i) ? "「今日中に読む」を外す" : "今日中に読むピックとして上にまとめる（日付が変わると外れます）"}">⏰<span class="lbl"> 今日中</span></button>` +
         `<button class="memobtn" data-memo="${esc(i.l)}" title="このピックに一言メモを付ける">📝 ${i.m ? "メモを編集" : "メモ"}</button>`, memo(i))).join("")
       : `<div class="empty">${empty}</div>`}</div>`;
