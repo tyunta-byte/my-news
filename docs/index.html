@@ -587,7 +587,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     <div class="box" data-fold="about">
       <p class="sec-title"><span>このサイトについて</span></p>
       <p class="small" id="stats"></p>
-      <p class="small kbhelp">⌨ キーボード：<kbd>j</kbd>/<kbd>k</kbd> 次・前の記事、<kbd>o</kbd> 開く、<kbd>p</kbd> ピック、<kbd>/</kbd> 検索、<kbd>Esc</kbd> 検索を抜ける</p>
+      <p class="small kbhelp">⌨ キーボード：<kbd>j</kbd>/<kbd>k</kbd> 次・前の記事、<kbd>o</kbd> 開く、<kbd>p</kbd> ピック、<kbd>m</kbd> 既読／未読、<kbd>/</kbd> 検索、<kbd>Esc</kbd> 検索を抜ける</p>
       <p class="small ttshelp">🔈 「読み上げ」を押すと、表示中の一覧の見出しを上から順に読み上げます（端末の音声を使用）</p>
       <p class="small swhelp">👆 一覧を左右に大きくスワイプすると、隣のタブへ切り替わります</p>
       <details class="small"><summary>取得元一覧</summary><ul id="srcList"></ul></details>
@@ -2081,7 +2081,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#tabed"
 window.addEventListener("resize", placeTabEd);
 
 // ---------- キーボード操作 ----------
-// j/k で記事を選んで移動、o か Enter で開く、p でピック、/ で検索欄へ、Esc で検索欄を抜ける（入力中は無効）
+// j/k で記事を選んで移動、o か Enter で開く、p でピック、m で既読／未読、/ で検索欄へ、Esc で検索欄を抜ける（入力中は無効）
 let kbLink = null;
 const kbList = () => [...document.querySelectorAll("#main article")].filter(a => a.querySelector("a[data-link]"));
 function kbMark() {
@@ -2089,6 +2089,24 @@ function kbMark() {
   const el = kbLink && kbList().find(a => a.querySelector("a[data-link]").dataset.link === kbLink);
   if (el) el.classList.add("kb");
   return el;
+}
+// 選んでいる記事の既読／未読を切り替える。一覧は描き直さず（「既読を隠す」でも次に描き直すまで残す）、その場で薄く／元の濃さに
+function kbToggleRead(el) {
+  const l = kbLink, on = !read.has(l);
+  if (on) read.add(l); else read.delete(l);
+  fuKey = "";  // 続報の印は既読の件数で覚えているので、入れ替わりでも計算し直す
+  saveRead();
+  for (const a of document.querySelectorAll("#main a[data-link], #digest a[data-link], #picks a[data-link]"))
+    if (a.dataset.link === l) a.closest("li, article")?.classList.toggle("read", on);
+  digestProgress();
+  if (isPicked(l)) renderTabs();
+  if (tab === "picks" && el.closest("#pickbody")) {
+    // 「未読」「読了」の絞り込みで一覧から消えるときは、次（なければ前）の記事を選んだ状態にする
+    const list = kbList(), at = list.indexOf(el), links = list.map(a => a.querySelector("a[data-link]").dataset.link);
+    renderPickBody();
+    if (!kbMark()) { kbLink = links[at + 1] || links[at - 1] || null; kbMark()?.scrollIntoView({ block: "nearest" }); }
+  }
+  toast(on ? "✓ 既読にしました" : "未読に戻しました");
 }
 new MutationObserver(kbMark).observe($("#main"), { childList: true });
 document.addEventListener("keydown", e => {
@@ -2110,6 +2128,7 @@ document.addEventListener("keydown", e => {
   const el = kbMark(); if (!el) return;
   if (e.key === "o" || e.key === "Enter") { e.preventDefault(); el.querySelector("a[data-link]").click(); }
   else if (e.key === "p") el.querySelector("[data-pick]")?.click();
+  else if (e.key === "m" && !e.repeat) kbToggleRead(el);
 });
 
 // ---------- 無限スクロール ----------
