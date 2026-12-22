@@ -463,6 +463,14 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .digest-done { margin:8px 0 0; padding:8px 10px; border-radius:8px; background:color-mix(in srgb, var(--accent) 12%, transparent); color:var(--accent); font-size:12px; font-weight:700; text-align:center; }
   .digest-done[hidden] { display:none; }
   .hist li::before { content:none; }
+  /* ミュート欄の「隠した記事」の一覧 */
+  .hidacts { display:inline-flex; gap:6px; flex-wrap:wrap; vertical-align:middle; }
+  .hidlist { margin:8px 0; }
+  .hidlist li > div { flex:1; min-width:0; line-height:1.5; }
+  .hidlist a { color:var(--text); text-decoration:none; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .hidlist a:hover { color:var(--accent); }
+  .hidlist .ds { display:block; font-size:11px; color:var(--sub); }
+  .hidlist li .btn { flex:none; padding:6px 14px; }
   .hist li > div { min-width:0; }
   .histacts { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
   .histacts .btn { font-size:12px; }
@@ -551,7 +559,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
         <button class="btn" type="submit">媒体を追加</button></form>
       <div class="chips" id="muteSrcList"></div>
       <p class="small" id="muteNote"></p>
-      <p class="small" id="hiddenNote"></p>
+      <div class="small" id="hiddenNote"></div>
     </div>
     <div class="box opts" data-fold="opts">
       <p class="sec-title"><span>表示設定</span></p>
@@ -668,7 +676,25 @@ let mutedSrc = store.get("muteSources", []);  // 見たくない媒体（その�
 const muteN = () => muted.length + mutedSrc.length;
 let hiddenArts = store.get("hiddenArts", []);  // ⋯ メニューで隠した記事のリンク（新しい順・最大1000件）
 let hiddenSet = new Set(hiddenArts);
-function setHidden(list) { hiddenArts = list.slice(0, 1000); hiddenSet = new Set(hiddenArts); store.set("hiddenArts", hiddenArts); }
+let hiddenInfo = store.get("hiddenInfo", {});  // 隠した記事の見出しと媒体（リンク → {t, s}。古くなって一覧から消えた記事も見分けられるように）
+if (!hiddenInfo || typeof hiddenInfo !== "object" || Array.isArray(hiddenInfo)) hiddenInfo = {};
+let hidShown = 0;  // ミュート欄の「隠した記事」の一覧に見せる件数（0 = 閉じている）
+function setHidden(list) {
+  hiddenArts = list.slice(0, 1000); hiddenSet = new Set(hiddenArts); store.set("hiddenArts", hiddenArts);
+  store.set("hiddenInfo", Object.fromEntries(hiddenArts.filter(l => hiddenInfo[l]).map(l => [l, hiddenInfo[l]])));
+  if (!hiddenArts.length) hidShown = 0;
+}
+// 隠した記事の一覧（隠した順の新しいものから）。1件ずつ「戻す」で一覧・検索に戻せる
+function hiddenListHtml() {
+  if (!hidShown) return "";
+  const list = hiddenArts.slice(0, hidShown), rest = hiddenArts.length - list.length;
+  const need = new Set(list.filter(l => !hiddenInfo[l]));  // 見出しを覚える前に隠した記事は、手元のデータから探す
+  if (need.size) for (const i of [...searchPool(archiveIndex || []), ...picks]) if (need.delete(i.l)) hiddenInfo[i.l] = { t:i.t, s:i.s };
+  return `<ul class="saved hidlist" id="hidList">` + list.map(l => { const h = hiddenInfo[l] || { t:l, s:"見出しの記録なし" };
+    return `<li><div><a href="${esc(l)}" target="_blank" rel="noopener" data-link="${esc(l)}">${esc(h.t)}</a><span class="ds">${esc(h.s || "")}</span></div>` +
+      `<button class="btn" data-unhide="${esc(l)}" aria-label="「${esc(h.t)}」を元に戻す">戻す</button></li>`; }).join("") + `</ul>` +
+    (rest ? `<button class="btn" data-hidmore>さらに見る（残り${rest.toLocaleString()}件）</button>` : "");
+}
 let tabSeen = store.get("tabSeen", {});   // タブごとに最後に開いた時刻（未読件数バッジ用）
 let trendWords = [];                      // 話題のキーワード [語, 件数]（検索候補にも使う）
 const FS = { s:"小", m:"中", l:"大" };
@@ -929,7 +955,7 @@ async function copyText(text, okMsg) {
   } catch (e) { toast("コピーできませんでした"); }
 }
 // 設定の引っ越し：ブラウザに保存した設定を JSON にまとめてコピー／貼り付けた JSON を読み込んで再読み込み
-const BK_KEYS = ["picks", "muteWords", "muteSources", "favSources", "savedSearches", "recentQ", "qSeen", "hiddenArts", "history", "read", "tabSeen", "tabOrder", "tabHidden",
+const BK_KEYS = ["picks", "muteWords", "muteSources", "favSources", "savedSearches", "recentQ", "qSeen", "hiddenArts", "hiddenInfo", "history", "read", "tabSeen", "tabOrder", "tabHidden",
   "theme", "fontSize", "compact", "smallThumb", "savedTabs", "en", "hideRead", "readLast", "folded", "pickView", "pickSort", "searchView", "browseSort"];
 function exportSettings() {
   const data = {};
@@ -1563,7 +1589,8 @@ function renderSide() {
   $("#muteNote").textContent = muteN() || hiddenArts.length ? `直近の記事のうち ${hidden.toLocaleString()}件を非表示中（マイピックには表示されます）`
     : "登録した語を含む記事や、選んだ媒体の記事は、一覧や検索結果に表示しません";
   $("#hiddenNote").innerHTML = hiddenArts.length
-    ? `🙈 ⋯ メニューで隠した記事 ${hiddenArts.length.toLocaleString()}件 <button class="btn" data-unhideall>すべて元に戻す</button>` : "";
+    ? `🙈 ⋯ メニューで隠した記事 ${hiddenArts.length.toLocaleString()}件 <span class="hidacts"><button class="btn" data-hidlist aria-expanded="${!!hidShown}">${hidShown ? "一覧を閉じる" : "一覧を見る"}</button>` +
+      `<button class="btn" data-unhideall>すべて元に戻す</button></span>${hiddenListHtml()}` : "";
 
   renderHist();
   $("#pickCount").textContent = picks.length ? `${picks.length}件` : "";
@@ -1724,8 +1751,22 @@ document.addEventListener("click", e => {
   // この記事を隠す：その記事だけ一覧・検索から消す（マイピックは対象外）。トーストの「元に戻す」で取り消し
   const ihd = e.target.closest("[data-ihide]");
   if (ihd) { const l = ihd.dataset.ihide;
-    if (!hiddenSet.has(l)) { setHidden([l, ...hiddenArts]); render(); renderSide();
+    if (!hiddenSet.has(l)) { const i = findItem(l); if (i) hiddenInfo[l] = { t:i.t, s:i.s };
+      setHidden([l, ...hiddenArts]); render(); renderSide();
       toast("この記事を隠しました", { label:"元に戻す", fn: () => { setHidden(hiddenArts.filter(x => x !== l)); render(); renderSide(); } }); }
+    return; }
+  // 隠した記事の一覧：開閉・続きを見る・1件ずつ戻す
+  if (e.target.closest("[data-hidlist]")) { hidShown = hidShown ? 0 : 10; renderSide(); $("[data-hidlist]")?.focus({ preventScroll:true }); return; }
+  if (e.target.closest("[data-hidmore]")) { const n = hidShown; hidShown += 30; renderSide();
+    document.querySelectorAll("#hidList [data-unhide]")[n]?.focus({ preventScroll:true }); return; }
+  const uh = e.target.closest("[data-unhide]");
+  if (uh) { const l = uh.dataset.unhide, prev = hiddenArts, at = prev.indexOf(l), y = $("#hiddenNote").getBoundingClientRect().top;
+    // 上の一覧に記事が戻って高さが変わっても、見ている位置がずれないようにする
+    const redraw = () => { render(); renderSide(); };
+    setHidden(prev.filter(x => x !== l)); redraw();
+    const bs = document.querySelectorAll("#hidList [data-unhide]"); bs[Math.min(at, bs.length - 1)]?.focus({ preventScroll:true });
+    requestAnimationFrame(() => requestAnimationFrame(() => { const d = $("#hiddenNote").getBoundingClientRect().top - y; if (Math.abs(d) > 1) scrollBy(0, d); }));
+    toast("この記事を元に戻しました", { label:"取り消す", fn: () => { if (!hiddenSet.has(l)) { const a = [...hiddenArts]; a.splice(at, 0, l); setHidden(a); redraw(); } } });
     return; }
   if (e.target.closest("[data-unhideall]")) { const prev = hiddenArts; setHidden([]); render(); renderSide();
     toast(`隠した記事 ${prev.length}件を元に戻しました`, { label:"取り消す", fn: () => { setHidden(prev); render(); renderSide(); } });

@@ -8,7 +8,7 @@ const shots = process.argv[3];
   let errors = 0;
   // パソコンとスマホは別々のブラウザ環境なので、同時に進めて待ち時間を半分にする
   await Promise.all([['desktop', { viewport: { width: 1280, height: 900 } }], ['mobile', { ...devices['iPhone 13'] }]].map(async ([name, ctxOpt]) => {
-    const c = await b.newContext(ctxOpt); const p = await c.newPage();
+    const c = await b.newContext(ctxOpt); const p = await c.newPage(); p.setDefaultTimeout(10000);
     p.on('pageerror', e => { errors++; console.log(`[${name}] PAGE ERROR:`, e.message); });
     await p.goto(url); await p.waitForSelector('.hero', { timeout: 10000 });
     // タブの未読件数バッジ：前に開いた時刻より新しい記事の件数が出て、開くと消える
@@ -583,9 +583,38 @@ const shots = process.argv[3];
     if (!hgone || !hnote.includes('1件')) { errors++; console.log(`[${name}] NG: hide article failed`); }
     await p.locator('#toast button').click(); await p.waitForTimeout(300);
     if (await p.evaluate(() => JSON.parse(localStorage.getItem('hiddenArts') || '[]').length)) { errors++; console.log(`[${name}] NG: hide undo failed`); }
+    // 隠した記事の一覧：2件隠して「一覧を見る」→ 1件だけ「戻す」→「取り消す」で元の順に戻る。見出しの記録がない古い記事も戻せる
+    { const hs = () => p.evaluate(() => JSON.parse(localStorage.getItem('hiddenArts') || '[]'));
+      const titles = [];
+      for (let k = 0; k < 2; k++) {
+        const r = p.locator('main .feed .row').filter({ has: p.locator('[data-imenu]') }).first(); await r.evaluate(e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200);  // 固定のタブに隠れたまま押すとスクロールが起きてメニューが閉じるので、中央に置いてから開く
+        titles.unshift(await r.locator('h3').textContent());
+        await r.locator('[data-imenu]').click(); await p.waitForTimeout(200);
+        await p.locator('#imenu [data-ihide]').click(); await p.waitForTimeout(300);
+      }
+      await p.evaluate(() => { const a = JSON.parse(localStorage.getItem('hiddenArts')); localStorage.setItem('hiddenArts', JSON.stringify([...a, 'https://example.com/gone'])); });
+      await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
+      const h0 = await hs();
+      await p.locator('[data-hidlist]').click(); await p.waitForTimeout(200);
+      const lt = await p.locator('#hidList li a').allTextContents();
+      if (shots) { await p.locator('#muteBox').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/${name}-hidlist.png` }); }
+      const y0 = (await p.locator('#hiddenNote').boundingBox()).y;
+      await p.locator('#hidList [data-unhide]').first().click(); await p.waitForTimeout(300);
+      const h1 = await hs(), y1 = (await p.locator('#hiddenNote').boundingBox()).y;
+      const back = await p.evaluate(l => [...document.querySelectorAll('main [data-imenu]')].some(x => x.dataset.imenu === l), h0[0]);
+      await p.locator('#toast button').click(); await p.waitForTimeout(300);
+      const h2 = await hs();
+      console.log(`[${name}] hidden list:`, lt.length, '| after restore', h1.length, 'back', back, '| undo', h2.length, '| shift', Math.round(y1 - y0));
+      if (lt.length !== 3 || lt[0] !== titles[0] || lt[1] !== titles[1] || h1.join() !== h0.slice(1).join() || !back || h2.join() !== h0.join() || Math.abs(y1 - y0) > 2) {
+        errors++; console.log(`[${name}] NG: hidden list restore failed`); }
+      await p.locator('#hidList [data-unhide]').last().click(); await p.waitForTimeout(300);
+      if ((await hs()).includes('https://example.com/gone')) { errors++; console.log(`[${name}] NG: old hidden article not restored`); }
+      await p.locator('[data-unhideall]').click(); await p.waitForTimeout(300);
+      if ((await hs()).length || await p.locator('#hidList').count()) { errors++; console.log(`[${name}] NG: unhide all failed`); }
+      await p.evaluate(() => scrollTo(0, 0)); }
     // ⋯ メニューの「🔇（この語をミュート）」：その語を含む記事が消え、「元に戻す」で戻る
     await p.waitForTimeout(300);
-    const wrow = p.locator('main .feed .row').filter({ has: p.locator('[data-imenu]') }).first(); await wrow.scrollIntoViewIfNeeded();
+    const wrow = p.locator('main .feed .row').filter({ has: p.locator('[data-imenu]') }).first(); await wrow.evaluate(e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200);
     await wrow.locator('[data-imenu]').click(); await p.waitForTimeout(200);
     if (await p.locator('#imenu [data-imuteword]').count()) {
       const mw = await p.locator('#imenu [data-imuteword]').first().getAttribute('data-imuteword');
