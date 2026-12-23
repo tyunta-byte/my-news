@@ -17,10 +17,13 @@ node tests/history.js http://localhost:8765/ "${1:-}" > "$tmp/history.log" 2>&1 
 history=$!
 node tests/keyread.js http://localhost:8765/ "${1:-}" > "$tmp/keyread.log" 2>&1 &
 keyread=$!
+node tests/savedsort.js http://localhost:8765/ "${1:-}" > "$tmp/savedsort.log" 2>&1 &
+savedsort=$!
 rc=0
 node tests/smoke.js http://localhost:8765/ "${1:-}" || rc=1
 wait $below || rc=1
 wait $history || rc=1
 wait $keyread || rc=1
-cat "$tmp/below.log" "$tmp/history.log" "$tmp/keyread.log"
+wait $savedsort || rc=1
+cat "$tmp/below.log" "$tmp/history.log" "$tmp/keyread.log" "$tmp/savedsort.log"
 exit $rc

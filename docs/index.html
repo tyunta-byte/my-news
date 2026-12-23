@@ -484,6 +484,8 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .histacts .btn { font-size:12px; }
   .opts label { display:flex; align-items:center; gap:8px; font-size:13px; padding:4px 0; cursor:pointer; }
   .fsz { display:flex; align-items:center; gap:6px; font-size:13px; padding:4px 0; }
+  .svsort[hidden] { display:none; }
+  .svsort .btn { font-size:12px; }
   .fsz .btn.on { background:var(--text); border-color:var(--text); color:var(--card); }
   .small { font-size:12px; color:var(--sub); line-height:1.7; }
   .mute form { display:flex; gap:6px; margin-bottom:8px; }
@@ -543,6 +545,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     </div>
     <div class="box" data-fold="saved">
       <p class="sec-title"><span>保存した検索ワード</span></p>
+      <div class="fsz svsort" id="savedSortBox" role="group" aria-label="保存した検索の並べ替え" hidden><button class="btn" data-svsort="saved">保存した順</button><button class="btn" data-svsort="new">新着のある順</button></div>
       <ul class="saved" id="saved"></ul>
     </div>
     <div class="box" data-fold="kw">
@@ -731,6 +734,8 @@ applySmallThumb();
 // 保存した検索をタブ列（マイピックの前）に「🔖 語」として並べる（最初はオン。ブラウザに保存）
 let savedTabs = store.get("savedTabs", true) !== false;
 $("#savedTabs").checked = savedTabs;
+// サイドバーの「保存した検索ワード」の並び：saved＝保存した順（最初）、new＝新着のある語を先に（ブラウザに保存）
+let savedSort = store.get("savedSort", "saved") === "new" ? "new" : "saved";
 const THEMES = { auto:"自動", light:"ライト", dark:"ダーク" };
 const THEME_ICON = { auto:"🌗", light:"☀️", dark:"🌙" };
 let theme = store.get("theme", "auto"); if (!THEMES[theme]) theme = "auto";
@@ -985,7 +990,7 @@ async function copyText(text, okMsg) {
 }
 // 設定の引っ越し：ブラウザに保存した設定を JSON にまとめてコピー／貼り付けた JSON を読み込んで再読み込み
 const BK_KEYS = ["picks", "muteWords", "muteSources", "favSources", "savedSearches", "recentQ", "qSeen", "hiddenArts", "hiddenInfo", "history", "read", "tabSeen", "tabOrder", "tabHidden",
-  "theme", "fontSize", "compact", "smallThumb", "savedTabs", "en", "hideRead", "readLast", "folded", "pickView", "pickSort", "pickFold", "searchView", "browseSort"];
+  "theme", "fontSize", "compact", "smallThumb", "savedTabs", "savedSort", "en", "hideRead", "readLast", "folded", "pickView", "pickSort", "pickFold", "searchView", "browseSort"];
 function exportSettings() {
   const data = {};
   for (const k of BK_KEYS) { try { const v = localStorage.getItem(k); if (v !== null) data[k] = JSON.parse(v); } catch (e) {} }
@@ -1595,14 +1600,17 @@ function showRelated(art, l) {
 }
 
 function renderSide() {
-  $("#saved").innerHTML = saved.length ? saved.map(s => {
-    const pq = parseQuery(s.q), hits = latest.filter(i => matches(i, pq)), n = hits.length;
-    // 前回この検索を開いた後に出た記事（未読・ミュート以外・英語の設定に従う、同じニュースは1件）
-    const nw = savedNew(s, hits);
-    return `<li><button class="go" data-q="${esc(s.q)}">🔍 ${esc(s.q)}</button>` +
+  // 新着＝前回この検索を開いた後に出た記事（未読・ミュート以外・英語の設定に従う、同じニュースは1件）
+  const svs = saved.map(s => { const pq = parseQuery(s.q), hits = latest.filter(i => matches(i, pq)); return { q:s.q, n:hits.length, nw:savedNew(s, hits) }; });
+  // 「新着のある順」でも見た目の並びだけを変え、保存の順番（saved）はそのまま。新着の有無が同じ語どうしは保存した順
+  if (savedSort === "new") svs.sort((a, b) => !!b.nw - !!a.nw);
+  $("#savedSortBox").hidden = saved.length < 2;
+  for (const b of $("#savedSortBox").children) { const on = b.dataset.svsort === savedSort; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
+  $("#saved").innerHTML = svs.length ? svs.map(({ q, n, nw }) =>
+    `<li><button class="go" data-q="${esc(q)}">🔍 ${esc(q)}</button>` +
       (nw ? `<span class="nw" title="前回この検索を開いた後に出た未読記事" aria-label="新着${nw}件">新着${nw > 99 ? "99+" : nw}</span>` : "") +
-      `${n ? `<span class="n" title="直近の件数">${n}件</span>` : ""}<button class="x" data-unsave="${esc(s.q)}" aria-label="削除">×</button></li>`;
-  }).join("") : '<li class="small">検索後に「☆ ワードを保存」を押すと、ここからワンタップで検索できます</li>';
+      `${n ? `<span class="n" title="直近の件数">${n}件</span>` : ""}<button class="x" data-unsave="${esc(q)}" aria-label="削除">×</button></li>`
+  ).join("") : '<li class="small">検索後に「☆ ワードを保存」を押すと、ここからワンタップで検索できます</li>';
 
   const stop = stopWords();
   const count = {};
@@ -1843,6 +1851,8 @@ document.addEventListener("click", e => {
   if (sv) { const w = sv.dataset.save;
     saved = saved.some(s => s.q === w) ? saved.filter(s => s.q !== w) : [{ q:w, seen:newestD() }, ...saved];
     store.set("savedSearches", saved); render(); renderSide(); return; }
+  const svo = e.target.closest("[data-svsort]");
+  if (svo) { savedSort = svo.dataset.svsort; store.set("savedSort", savedSort); renderSide(); return; }
   const us = e.target.closest("[data-unsave]");
   if (us) { saved = saved.filter(s => s.q !== us.dataset.unsave); store.set("savedSearches", saved); renderSide(); render(); return; }
   const sh = e.target.closest("[data-share]");

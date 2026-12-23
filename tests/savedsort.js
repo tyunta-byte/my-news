@@ -1,0 +1,48 @@
+// サイドバーの「保存した検索」の並べ替えの確認：node tests/savedsort.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
+const { chromium, devices } = require('playwright');
+const url = process.argv[2] || 'http://localhost:8765/';
+const shots = process.argv[3];
+(async () => {
+  const b = await chromium.launch();
+  let errors = 0;
+  await Promise.all([['desktop', { viewport: { width: 1280, height: 900 } }], ['mobile', { ...devices['iPhone 13'] }]].map(async ([name, ctxOpt]) => {
+    const ng = m => { errors++; console.log(`[${name}] NG: ${m}`); };
+    const c = await b.newContext(ctxOpt); const p = await c.newPage(); p.setDefaultTimeout(10000);
+    p.on('pageerror', e => { errors++; console.log(`[${name}] PAGE ERROR:`, e.message); });
+    const seed = async l => { await p.evaluate(l => localStorage.setItem('savedSearches', JSON.stringify(l)), l); await p.goto(url); await p.reload(); await p.waitForSelector('.hero'); };
+    const order = () => p.locator('#saved .go').evaluateAll(l => l.map(x => x.dataset.q).join());
+    const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem('savedSearches')).map(s => s.q).join());
+    const btn = k => p.locator(`[data-svsort="${k}"]`);
+    await p.goto(url); await p.waitForSelector('.hero');
+    if (await btn('new').isVisible()) ng('sort shown with no saved search');
+    await seed([{ q: 'enzyme', seen: '2000-01-01T00:00:00Z' }]);
+    if (await btn('new').isVisible()) ng('sort shown with 1 saved search');
+    await seed([{ q: 'zzza' }, { q: 'zzzb' }, { q: 'enzyme', seen: '2000-01-01T00:00:00Z' }, { q: 'zzzc' }]);
+    const base = 'zzza,zzzb,enzyme,zzzc', top = 'enzyme,zzza,zzzb,zzzc';
+    if (await order() !== base) ng('default order');
+    await btn('new').click();
+    const o1 = await order(), tabs = await p.locator('#tabs [data-sqtab]').evaluateAll(l => l.map(x => x.dataset.sqtab).join());
+    console.log(`[${name}] saved sort:`, o1, '| tabs', tabs);
+    if (o1 !== top || await stored() !== base || tabs !== base) ng('new first');
+    if (await btn('new').getAttribute('aria-pressed') !== 'true' || await btn('saved').getAttribute('aria-pressed') !== 'false') ng('aria-pressed');
+    await p.locator('[data-fold="saved"]').evaluate(e => e.scrollIntoView({ block: 'center' }));
+    if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) ng('horizontal overflow');
+    if (shots) await p.screenshot({ path: `${shots}/${name}-savedsort.png` });
+    // 読み込み直しても選んだ並びのまま。その検索を開いて新着が消えると、保存した順の位置に戻る
+    await p.reload(); await p.waitForSelector('.hero');
+    if (await order() !== top) ng('not kept after reload');
+    await p.locator('#saved [data-q="enzyme"]').click(); await p.waitForSelector('.sbox');
+    await p.waitForFunction(() => !document.querySelector('#saved .nw'));
+    if (await order() !== base) ng('order after opening');
+    // 並べ替え中に消しても、押した語だけが消える
+    await seed([{ q: 'zzza' }, { q: 'enzyme', seen: '2000-01-01T00:00:00Z' }, { q: 'zzzb' }]);
+    await p.locator('#saved [data-unsave="zzza"]').click();
+    if (await order() !== 'enzyme,zzzb' || await stored() !== 'enzyme,zzzb') ng('remove while sorted');
+    await btn('saved').click();
+    if (await p.evaluate(() => localStorage.getItem('savedSort')) !== '"saved"') ng('back to saved order');
+    await c.close();
+  }));
+  await b.close();
+  console.log(errors ? `NG: savedsort ${errors} errors` : 'OK: savedsort');
+  process.exit(errors ? 1 : 0);
+})();
