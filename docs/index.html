@@ -478,6 +478,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .hidlist li .btn { flex:none; padding:6px 14px; }
   .hist li > div { min-width:0; }
   .histq[hidden] { display:none; }
+  .rank.hist > li.hsep { padding:10px 0 4px; font-size:12px; font-weight:700; color:var(--sub); }
   .histq input { background:var(--bg); }
   .histq input::-webkit-search-cancel-button { display:none; }
   .histacts { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
@@ -675,9 +676,16 @@ function renderHist() {
   $("#histQClear").hidden = !inp.value;
   const list = ws.length ? hist.filter(h => { const t = nz(`${h.t} ${h.s || ""}`); return ws.every(w => t.includes(w)); }) : histAll ? hist : hist.slice(0, 8);
   $("#histCount").textContent = !hist.length ? "" : ws.length ? `${list.length}／${hist.length}件` : `${hist.length}件`;
+  // 9件以上あるときは、開いた日（日本時間）で「今日」「昨日」「それ以前」の小見出しで区切る
+  const today = jstDay(Date.now()), yest = jstDay(Date.now() - 864e5);
+  const dayOf = h => { const k = Date.parse(h.at) ? jstDay(h.at) : ""; return k >= today ? "今日" : k === yest ? "昨日" : "それ以前"; };
+  let prev = hist.length > 8 ? "" : null;
+  const sep = h => { if (prev === null) return ""; const d = dayOf(h); if (d === prev) return ""; prev = d; return `<li class="hsep">${d}</li>`; };
+  // 「昨日」の下に四捨五入で「2日前」と出ないよう、昨日の分は開いた時刻（21:05 など）で見せる
+  const when = h => prev === "昨日" ? esc(fullDate(h.at).split(" ").pop()) : ago(h.at);
   $("#hist").innerHTML = list.length
-    ? list.map(h => `<li><div><a href="${esc(h.l)}" target="_blank" rel="noopener" data-link="${esc(h.l)}">${hl(h.t, ws)}</a>` +
-        `<span class="ds">${hl(h.s || "", ws)}・<time datetime="${esc(h.at)}" title="開いた日時：${esc(fullDate(h.at))}">${ago(h.at)}</time></span></div></li>`).join("")
+    ? list.map(h => `${sep(h)}<li><div><a href="${esc(h.l)}" target="_blank" rel="noopener" data-link="${esc(h.l)}">${hl(h.t, ws)}</a>` +
+        `<span class="ds">${hl(h.s || "", ws)}・<time datetime="${esc(h.at)}" title="開いた日時：${esc(fullDate(h.at))}">${when(h)}</time></span></div></li>`).join("")
     : ws.length ? `<li class="small">「${esc(inp.value.trim())}」に一致する記事は履歴にありません</li>`
     : '<li class="small">記事を開くと、ここに新しい順で残ります（直近50件・このブラウザだけに保存）</li>';
   $("#histActs").innerHTML = hist.length && !ws.length ? (hist.length > 8
