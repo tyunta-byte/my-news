@@ -59,6 +59,24 @@ const shots = process.argv[3];
     await p.evaluate(() => { const b = document.createElement('button'); b.dataset.save = 'zzzn'; document.body.appendChild(b); b.click(); b.remove(); });
     await undo.click();
     if (await stored() !== `zzzn,zzza,enzyme,${long},zzzb`) ng('undo after saving another');
+    // 検索結果の「★ 保存済み」を押して外したときも、「元に戻す」で元の位置へ戻る。長い語でもトーストは画面に収まる
+    await seed([{ q: 'zzza' }, { q: long }, { q: 'zzzb' }]);
+    const star = p.locator('.sbox [data-save]'), base2 = `zzza,${long},zzzb`;
+    await p.locator(`#saved [data-q="${long}"]`).click(); await p.waitForSelector('.sbox [data-save].on');
+    const vp = p.viewportSize(); if (name === 'mobile') await p.setViewportSize({ width: 360, height: vp.height });  // 幅の狭い機種でも
+    await star.click();
+    if (await stored() !== 'zzza,zzzb' || !(await star.textContent()).includes('ワードを保存')) ng('star: not removed');
+    const tr = await p.locator('#toast').boundingBox(), tw = await p.evaluate(() => innerWidth), tt = await p.locator('#toast').textContent();
+    console.log(`[${name}] star undo:`, tt);
+    if (!tt.includes('を外しました') || tr.x < 0 || tr.x + tr.width > tw) ng(`star toast ${tt} ${JSON.stringify(tr)}`);
+    await p.waitForTimeout(300); if (shots) await p.screenshot({ path: `${shots}/${name}-starundo.png` });
+    await p.setViewportSize(vp);
+    await undo.click();
+    if (await stored() !== base2 || !(await star.textContent()).includes('保存済み')) ng('star: not restored');
+    // 外した直後にもう一度押して保存し直すと、古い「元に戻す」は消える（先頭に保存される）
+    await star.click(); await star.click();
+    if (await stored() !== `${long},zzza,zzzb`) ng('star: save again');
+    if (await p.evaluate(() => document.querySelector('#toast').classList.contains('show'))) ng('star: stale undo left');
     await btn('saved').click();
     if (await p.evaluate(() => localStorage.getItem('savedSort')) !== '"saved"') ng('back to saved order');
     await c.close();
