@@ -323,7 +323,8 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
              font-weight:700; color:var(--sub); cursor:pointer; line-height:1.2; }
   .morebtn:hover, .morebtn[aria-expanded="true"] { color:var(--accent); border-color:var(--accent); }
   .imenu { position:fixed; z-index:60; min-width:200px; max-width:calc(100vw - 24px); background:var(--card); color:var(--ink);
-           border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.22); padding:6px 0; }
+           border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.22); padding:6px 0;
+           max-height:calc(100vh - 16px); max-height:calc(100dvh - 16px); overflow-y:auto; overscroll-behavior:contain; }
   .imenu[hidden] { display:none; }
   .imenu .ih { font-size:11px; color:var(--sub); padding:4px 14px 2px; }
   .imenu button { display:block; width:100%; text-align:left; background:none; border:0; color:inherit; font-size:14px;
@@ -944,7 +945,7 @@ function metaHtml(i, extra = "") {
     ${i.tp ? '<span class="badge tp">主要ニュース</span>' : ""}${i.hb >= 3 ? `<span class="badge hb">🔖 はてブ ${i.hb}</span>` : ""}${favSet.has(i.s) ? `<span class="badge fav" title="お気に入りの媒体（${esc(i.s)}）">♥</span>` : ""}${extra}
     <span class="srcname">${esc(i.s)}</span><span>${agoT(i.d)}</span>
     ${i.en ? '<span class="en">EN</span>' : ""}
-    <span class="acts"><button class="morebtn" data-imenu="${esc(i.l)}" title="その他の操作（見出しとリンクのコピー・この語で検索・ジャンルのタブ・媒体の記事・お気に入り・ミュート・記事を隠す・下を既読に）" aria-label="その他の操作" aria-haspopup="menu">⋯</button><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
+    <span class="acts"><button class="morebtn" data-imenu="${esc(i.l)}" title="その他の操作（見出しとリンクのコピー・この語で検索・ジャンルのタブ・媒体の記事・お気に入り・ミュート・記事を隠す・既読／未読・下を既読に）" aria-label="その他の操作" aria-haspopup="menu">⋯</button><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
   </div>`;
 }
 function toast(msg, action) {
@@ -1804,6 +1805,8 @@ document.addEventListener("click", e => {
   // 見出しとリンクをコピー：共有シートを使わずにすぐクリップボードへ
   const ibl = e.target.closest("[data-ibelow]");
   if (ibl) { const l = ibl.dataset.ibelow; closeIMenu(); markRead(unreadBelow(l)); return; }
+  const ird = e.target.closest("[data-iread]");
+  if (ird) { setReadOne(ird.dataset.iread, ird.dataset.on === "1", true); return; }
   const icp = e.target.closest("[data-icopy]");
   if (icp) { const i = findItem(icp.dataset.icopy);
     if (i) copyText(`${i.t}\n${i.l}`, "📋 見出しとリンクをコピーしました");
@@ -1966,6 +1969,7 @@ function openIMenu(l, btn, x, y) {
   m.innerHTML = (fd ? `<div class="ih idate">🕒 ${esc(fd)} 公開<span>（${ago(i.d)}）</span></div><hr>` : "") +
     (compact && peekText(i) ? `<button role="menuitem" data-ipeek="${esc(i.l)}">📄 説明を見る</button>` : "") +
     `<button role="menuitem" data-icopy="${esc(i.l)}">📋 見出しとリンクをコピー</button>` +
+    `<button role="menuitem" data-iread="${esc(i.l)}" data-on="${read.has(i.l) ? 0 : 1}">${read.has(i.l) ? "↩ 未読に戻す" : "✓ 既読にする"}</button>` +
     (nb ? `<button role="menuitem" data-ibelow="${esc(i.l)}">✓ この記事より下を既読にする（${nb.toLocaleString()}件）</button>` : "") + "<hr>" +
     (ws.length ? '<div class="ih">この語で検索（右の 🔇 でミュート）</div>' +
       ws.map(w => `<div class="iq"><button role="menuitem" data-q="${esc(w)}">🔍 ${esc(w)}</button>` +
@@ -2108,9 +2112,9 @@ function kbMark() {
   if (el) el.classList.add("kb");
   return el;
 }
-// 選んでいる記事の既読／未読を切り替える。一覧は描き直さず（「既読を隠す」でも次に描き直すまで残す）、その場で薄く／元の濃さに
-function kbToggleRead(el) {
-  const l = kbLink, on = !read.has(l);
+// 1件だけ既読／未読にする（m キーと ⋯ メニューで共通）。undo を付けるとトーストから元に戻せる。一覧は描き直さず（「既読を隠す」でも次に描き直すまで残す）、その場で薄く／元の濃さに
+function setReadOne(l, on, undo) {
+  if (read.has(l) === on) return;
   if (on) read.add(l); else read.delete(l);
   fuKey = "";  // 続報の印は既読の件数で覚えているので、入れ替わりでも計算し直す
   saveRead();
@@ -2118,13 +2122,13 @@ function kbToggleRead(el) {
     if (a.dataset.link === l) a.closest("li, article")?.classList.toggle("read", on);
   digestProgress();
   if (isPicked(l)) renderTabs();
-  if (tab === "picks" && el.closest("#pickbody")) {
-    // 「未読」「読了」の絞り込みで一覧から消えるときは、次（なければ前）の記事を選んだ状態にする
-    const list = kbList(), at = list.indexOf(el), links = list.map(a => a.querySelector("a[data-link]").dataset.link);
+  if (tab === "picks" && $("#pickbody")) {
+    // 「未読」「読了」の絞り込みで、キーボードで選んでいる記事が一覧から消えるときは、次（なければ前）の記事を選んだ状態にする
+    const links = kbList().map(a => a.querySelector("a[data-link]").dataset.link), at = links.indexOf(l);
     renderPickBody();
-    if (!kbMark()) { kbLink = links[at + 1] || links[at - 1] || null; kbMark()?.scrollIntoView({ block: "nearest" }); }
+    if (kbLink === l && !kbMark()) { kbLink = links[at + 1] || links[at - 1] || null; kbMark()?.scrollIntoView({ block: "nearest" }); }
   }
-  toast(on ? "✓ 既読にしました" : "未読に戻しました");
+  toast(on ? "✓ 既読にしました" : "未読に戻しました", undo ? { label:"元に戻す", fn: () => setReadOne(l, !on) } : null);
 }
 new MutationObserver(kbMark).observe($("#main"), { childList: true });
 document.addEventListener("keydown", e => {
@@ -2146,7 +2150,7 @@ document.addEventListener("keydown", e => {
   const el = kbMark(); if (!el) return;
   if (e.key === "o" || e.key === "Enter") { e.preventDefault(); el.querySelector("a[data-link]").click(); }
   else if (e.key === "p") el.querySelector("[data-pick]")?.click();
-  else if (e.key === "m" && !e.repeat) kbToggleRead(el);
+  else if (e.key === "m" && !e.repeat) setReadOne(kbLink, !read.has(kbLink));
 });
 
 // ---------- 無限スクロール ----------
