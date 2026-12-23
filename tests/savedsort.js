@@ -38,6 +38,27 @@ const shots = process.argv[3];
     await seed([{ q: 'zzza' }, { q: 'enzyme', seen: '2000-01-01T00:00:00Z' }, { q: 'zzzb' }]);
     await p.locator('#saved [data-unsave="zzza"]').click();
     if (await order() !== 'enzyme,zzzb' || await stored() !== 'enzyme,zzzb') ng('remove while sorted');
+    // × で消した後、トーストの「元に戻す」で元の位置へ（前回見た印も）戻る。長い語でもトーストは画面に収まる
+    const long = 'とても長い保存した検索ワード OR もうひとつの長い語';
+    await seed([{ q: 'zzza' }, { q: 'enzyme', seen: '2000-01-01T00:00:00Z' }, { q: long }, { q: 'zzzb' }]);
+    const raw = () => p.evaluate(() => localStorage.getItem('savedSearches')), before = await raw(), undo = p.locator('#toast button');
+    for (const w of ['zzza', 'enzyme', long, 'zzzb']) {
+      await p.locator(`#saved [data-unsave="${w}"]`).click();
+      if ((await stored()).split(',').includes(w)) ng(`undo: ${w} not removed`);
+      if (w === long) {
+        const r = await p.locator('#toast').boundingBox(), vw = await p.evaluate(() => innerWidth);
+        if (r.x < 0 || r.x + r.width > vw) ng(`toast overflow ${JSON.stringify(r)}`);
+        await p.waitForTimeout(300); if (shots) await p.screenshot({ path: `${shots}/${name}-savedundo.png` });
+      }
+      await undo.click();
+      if (await raw() !== before) ng(`undo: ${w} not restored`);
+    }
+    if (await order() !== `enzyme,zzza,${long},zzzb` || await p.locator('#tabs [data-sqtab]').count() !== 4) ng('undo: list / tabs');
+    // 消した後に別の語を保存しても、元の並びの位置に戻る
+    await p.locator('#saved [data-unsave="enzyme"]').click();
+    await p.evaluate(() => { const b = document.createElement('button'); b.dataset.save = 'zzzn'; document.body.appendChild(b); b.click(); b.remove(); });
+    await undo.click();
+    if (await stored() !== `zzzn,zzza,enzyme,${long},zzzb`) ng('undo after saving another');
     await btn('saved').click();
     if (await p.evaluate(() => localStorage.getItem('savedSort')) !== '"saved"') ng('back to saved order');
     await c.close();

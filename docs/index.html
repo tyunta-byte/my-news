@@ -1865,7 +1865,15 @@ document.addEventListener("click", e => {
   const svo = e.target.closest("[data-svsort]");
   if (svo) { savedSort = svo.dataset.svsort; store.set("savedSort", savedSort); renderSide(); return; }
   const us = e.target.closest("[data-unsave]");
-  if (us) { saved = saved.filter(s => s.q !== us.dataset.unsave); store.set("savedSearches", saved); renderSide(); render(); return; }
+  if (us) {  // 保存した検索を × で消す。トーストの「元に戻す」で、元の位置へ新着の記録ごと戻す
+    const w = us.dataset.unsave, at = saved.findIndex(s => s.q === w); if (at < 0) return;
+    const gone = saved[at], after = saved.slice(at + 1).map(s => s.q), ch = [...w];
+    const put = list => { saved = list; store.set("savedSearches", saved); renderSide(); render(); };
+    put(saved.filter(s => s.q !== w));
+    toast(`「${ch.length > 9 ? ch.slice(0, 8).join("") + "…" : w}」を消しました`, { label:"元に戻す", fn: () => {
+      if (saved.some(s => s.q === w)) return;  // その間に保存し直していたら何もしない
+      const k = saved.findIndex(s => after.includes(s.q)), a = [...saved]; a.splice(k < 0 ? a.length : k, 0, gone); put(a); } });
+    return; }
   const sh = e.target.closest("[data-share]");
   if (sh) { shareLink(sh.dataset.stitle, sh.dataset.share); return; }
   const p = e.target.closest("[data-pick]");
