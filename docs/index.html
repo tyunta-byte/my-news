@@ -477,7 +477,9 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .hidlist a:hover { color:var(--accent); }
   .hidlist .ds { display:block; font-size:11px; color:var(--sub); }
   .hidlist li .btn { flex:none; padding:6px 14px; }
-  .hist li > div { min-width:0; }
+  .hist li > div { flex:1; min-width:0; }
+  .hist .x { flex:none; align-self:center; min-width:36px; min-height:36px; margin:-4px -8px -4px -4px; padding:0; background:none; border:0; color:var(--sub); font-size:15px; line-height:1; cursor:pointer; }
+  .hist .x:hover { color:var(--accent); }
   .histq[hidden] { display:none; }
   .rank.hist > li.hsep { padding:10px 0 4px; font-size:12px; font-weight:700; color:var(--sub); }
   .histq input { background:var(--bg); }
@@ -672,7 +674,8 @@ function ago(iso) {
 function renderHist() {
   // 9件以上あるときだけ絞り込み欄を出す（語があるときは50件すべてから探して全部見せる。語は保存しない）
   const box = $("#histQBox"), inp = $("#histQ");
-  box.hidden = hist.length <= 8; if (box.hidden) inp.value = "";
+  // （絞り込み中に × で8件以下へ減ったときは、語を消すまで欄を残す）
+  box.hidden = hist.length <= 8 && !(hist.length && inp.value.trim()); if (box.hidden) inp.value = "";
   const ws = nz(inp.value).split(/\s+/).filter(Boolean);
   $("#histQClear").hidden = !inp.value;
   const list = ws.length ? hist.filter(h => { const t = nz(`${h.t} ${h.s || ""}`); return ws.every(w => t.includes(w)); }) : histAll ? hist : hist.slice(0, 8);
@@ -686,7 +689,8 @@ function renderHist() {
   const when = h => prev === "昨日" ? esc(fullDate(h.at).split(" ").pop()) : ago(h.at);
   $("#hist").innerHTML = list.length
     ? list.map(h => `${sep(h)}<li><div><a href="${esc(h.l)}" target="_blank" rel="noopener" data-link="${esc(h.l)}">${hl(h.t, ws)}</a>` +
-        `<span class="ds">${hl(h.s || "", ws)}・<time datetime="${esc(h.at)}" title="開いた日時：${esc(fullDate(h.at))}">${when(h)}</time></span></div></li>`).join("")
+        `<span class="ds">${hl(h.s || "", ws)}・<time datetime="${esc(h.at)}" title="開いた日時：${esc(fullDate(h.at))}">${when(h)}</time></span></div>` +
+        `<button class="x" data-histdel="${esc(h.l)}" title="この記事を履歴から消す" aria-label="「${esc(h.t)}」を履歴から消す">×</button></li>`).join("")
     : ws.length ? `<li class="small">「${esc(inp.value.trim())}」に一致する記事は履歴にありません</li>`
     : '<li class="small">記事を開くと、ここに新しい順で残ります（直近50件・このブラウザだけに保存）</li>';
   $("#histActs").innerHTML = hist.length && !ws.length ? (hist.length > 8
@@ -1942,6 +1946,19 @@ document.addEventListener("click", e => {
   const a = e.target.closest("a[data-link]");
   if (e.target.closest("[data-closerel]")) { e.target.closest(".related").remove(); return; }
   if (e.target.closest("[data-histall]")) { histAll = !histAll; renderHist(); return; }
+  const hd = e.target.closest("[data-histdel]");
+  if (hd) {  // 履歴を1件だけ消す（既読の印はそのまま）。トーストの「元に戻す」で元の位置へ戻す
+    const l = hd.dataset.histdel, at = hist.findIndex(h => h.l === l); if (at < 0) return;
+    const gone = hist[at], after = new Set(hist.slice(at + 1).map(h => h.l)), ch = [...gone.t || ""];
+    const row = [...document.querySelectorAll("#hist .x")].indexOf(hd);
+    const put = list => { const had = !!hist.length; hist = list; store.set("history", hist); renderHist();
+      if (had !== !!hist.length) render(); };  // 0件になった／戻ったときは、一覧の上の「🕘 履歴」ボタンも合わせる
+    put(hist.filter(h => h.l !== l));
+    if (!e.detail) { const xs = document.querySelectorAll("#hist .x"); xs[Math.min(row, xs.length - 1)]?.focus(); }  // キーボードで押したら次の行の × へ
+    toast(`「${ch.length > 9 ? ch.slice(0, 8).join("") + "…" : gone.t}」を消しました`, { label:"元に戻す", fn: () => {
+      if (hist.some(h => h.l === l)) return;  // その間に開き直していたら何もしない
+      const k = hist.findIndex(h => after.has(h.l)), a = [...hist]; a.splice(k < 0 ? a.length : k, 0, gone); put(a.slice(0, 50)); } });
+    return; }
   if (e.target.closest("[data-histclear]")) { const old = hist; hist = []; histAll = false; store.set("history", hist); renderHist(); render();
     toast("履歴を消しました", { label:"元に戻す", fn: () => { hist = old; store.set("history", hist); renderHist(); render(); } }); return; }
   if (e.target.closest("[data-gohist]")) { setFold($("#histBox"), false); $("#histBox").scrollIntoView({ behavior:"smooth", block:"start" }); return; }

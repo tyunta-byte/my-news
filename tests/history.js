@@ -1,4 +1,4 @@
-// 「最近開いた記事」の絞り込みと日付の小見出しの確認：node tests/history.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
+// 「最近開いた記事」の絞り込み・日付の小見出し・1件ずつ消す × の確認：node tests/history.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
 const { chromium, devices } = require('playwright');
 const url = process.argv[2] || 'http://localhost:8765/';
 const shots = process.argv[3];
@@ -60,6 +60,33 @@ const shots = process.argv[3];
     await p.locator('[data-histall]').click(); if (await rows() !== 10 || (await seps()).length !== 3) ng('day headings in full list');
     await p.fill('#histQ', '見出し1'); if ((await seps()).join() !== '昨日' || await rows() !== 2) ng('day headings while filtering');
     await p.fill('#histQ', '該当なしの語'); if ((await seps()).length) ng('day headings without results');
+    // 行の × で1件だけ消し、トーストの「元に戻す」で元の位置へ戻る（既読の印はそのまま）
+    const links = () => p.evaluate(() => JSON.parse(localStorage.getItem('history')).map(h => h.l.replace('https://example.com/h', '')).join());
+    const undo = async () => { await p.locator('#toast button').click(); await p.waitForTimeout(100); };
+    const x = n => p.locator('#hist .x').nth(n);
+    await seed(10); await p.evaluate(() => localStorage.setItem('read', '["https://example.com/h2"]')); await p.reload(); await p.waitForSelector('.hero');
+    await p.locator('#histBox').evaluate(e => e.scrollIntoView({ block: 'center' }));
+    await x(2).click(); await p.waitForTimeout(400);
+    console.log(`[${name}] history delete:`, await links(), await p.locator('#toast').textContent());
+    if (await links() !== '0,1,3,4,5,6,7,8,9' || await rows() !== 8 || await cnt() !== '9件') ng('delete one');
+    if (await p.evaluate(() => localStorage.getItem('read')) !== '["https://example.com/h2"]') ng('read mark changed');
+    if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) ng('horizontal overflow (delete)');
+    const tb = await p.locator('#toast').boundingBox(); if (tb.x < 0 || tb.x + tb.width > p.viewportSize().width) ng('toast off screen');
+    if (shots) await p.screenshot({ path: `${shots}/${name}-histdel.png` });
+    await undo(); if (await links() !== '0,1,2,3,4,5,6,7,8,9' || await cnt() !== '10件') ng('undo delete');
+    // 絞り込み中に8件以下へ減っても、語と欄は残る。語を消すと欄は隠れる
+    await seed(9); await p.fill('#histQ', 'ai'); await x(0).click();
+    if (!await p.locator('#histQ').isVisible() || await rows() || await p.inputValue('#histQ') !== 'ai' || await cnt() !== '0／8件') ng(`delete while filtering (${await cnt()})`);
+    await undo(); if (await cnt() !== '1／9件') ng('undo while filtering');
+    await x(0).click(); await p.locator('#histQClear').click();
+    if (await p.locator('#histQ').isVisible() || await rows() !== 8) ng('filter box after clearing');
+    // キーボードで消すと、次の行の × に移る。最後の1件を消すと「🕘 履歴」ボタンも消え、元に戻すと両方戻る
+    await seed(2); await x(0).focus(); await p.keyboard.press('Enter');
+    if (await p.evaluate(() => document.activeElement.dataset.histdel) !== 'https://example.com/h1') ng('focus after keyboard delete');
+    const go = () => p.locator('[data-gohist]').count(), g0 = await go();
+    await x(0).click(); await p.waitForTimeout(100);
+    if (await rows() || await links() || !g0 || await go()) ng('delete last one');
+    await undo(); if (await rows() !== 1 || await go() !== g0) ng('undo last one');
     await c.close();
   }));
   await b.close();
