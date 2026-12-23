@@ -330,6 +330,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .imenu button { display:block; width:100%; text-align:left; background:none; border:0; color:inherit; font-size:14px;
                   padding:9px 14px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .imenu button:hover, .imenu button:focus-visible { background:var(--bg); outline:none; }
+  .imenu button:focus-visible { box-shadow:inset 3px 0 0 var(--accent); }
   .imenu .idate { font-size:12.5px; color:var(--ink); padding:6px 14px 4px; }
   .imenu .idate span { color:var(--sub); margin-left:2px; }
   .imenu .iq { display:flex; align-items:stretch; }
@@ -594,7 +595,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     <div class="box" data-fold="about">
       <p class="sec-title"><span>このサイトについて</span></p>
       <p class="small" id="stats"></p>
-      <p class="small kbhelp">⌨ キーボード：<kbd>j</kbd>/<kbd>k</kbd> 次・前の記事、<kbd>o</kbd> 開く、<kbd>p</kbd> ピック、<kbd>m</kbd> 既読／未読、<kbd>/</kbd> 検索、<kbd>Esc</kbd> 検索を抜ける</p>
+      <p class="small kbhelp">⌨ キーボード：<kbd>j</kbd>/<kbd>k</kbd> 次・前の記事、<kbd>o</kbd> 開く、<kbd>p</kbd> ピック、<kbd>m</kbd> 既読／未読、<kbd>/</kbd> 検索、<kbd>Esc</kbd> 検索を抜ける、「⋯」メニュー内は <kbd>↑</kbd><kbd>↓</kbd> で移動</p>
       <p class="small ttshelp">🔈 「読み上げ」を押すと、表示中の一覧の見出しを上から順に読み上げます（端末の音声を使用）</p>
       <p class="small swhelp">👆 一覧を左右に大きくスワイプすると、隣のタブへ切り替わります</p>
       <details class="small"><summary>取得元一覧</summary><ul id="srcList"></ul></details>
@@ -1982,7 +1983,7 @@ function openIMenu(l, btn, x, y) {
   const i = searchPool(archiveIndex || []).find(v => v.l === l) || picks.find(v => v.l === l);
   if (!i) return;
   let m = $("#imenu");
-  if (!m) { m = document.createElement("div"); m.id = "imenu"; m.className = "imenu"; m.setAttribute("role", "menu"); document.body.appendChild(m); }
+  if (!m) { m = document.createElement("div"); m.id = "imenu"; m.className = "imenu"; m.setAttribute("role", "menu"); m.setAttribute("aria-label", "記事の操作"); document.body.appendChild(m); }
   const stop = stopWords();
   const ws = [...new Set(titleWords(i.t))].filter(w => w.length >= 2 && !stop.has(w) && !stop.has(w.toLowerCase()))
     .sort((a, b) => b.length - a.length).slice(0, 3);
@@ -1997,7 +1998,7 @@ function openIMenu(l, btn, x, y) {
     `<button role="menuitem" data-iread="${esc(i.l)}" data-on="${read.has(i.l) ? 0 : 1}">${read.has(i.l) ? "↩ 未読に戻す" : "✓ 既読にする"}</button>` +
     (nb ? `<button role="menuitem" data-ibelow="${esc(i.l)}">✓ この記事より下を既読にする（${nb.toLocaleString()}件）</button>` : "") + "<hr>" +
     (ws.length ? '<div class="ih">この語で検索（右の 🔇 でミュート）</div>' +
-      ws.map(w => `<div class="iq"><button role="menuitem" data-q="${esc(w)}">🔍 ${esc(w)}</button>` +
+      ws.map(w => `<div class="iq" role="none"><button role="menuitem" data-q="${esc(w)}">🔍 ${esc(w)}</button>` +
         (muted.some(m => nz(m) === nz(w)) ? "" : `<button role="menuitem" class="imw" data-imuteword="${esc(w)}" title="「${esc(w)}」をミュート（含む記事を隠す）" aria-label="「${esc(w)}」をミュート">🔇</button>`) +
         "</div>").join("") + "<hr>" : "") +
     gl.map(g => `<button role="menuitem" data-igenre="${esc(g.id)}">${g.emoji ? esc(g.emoji) + " " : ""}「${esc(g.name)}」のタブを開く</button>`).join("") + (gl.length ? "<hr>" : "") +
@@ -2063,6 +2064,22 @@ document.addEventListener("input", e => { const q = e.target.closest && e.target
     if (pickQ && !x) box.insertAdjacentHTML("beforeend", '<button class="btn" data-pickqclear title="絞り込みをやめる">×</button>'); else if (!pickQ && x) x.remove(); } });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !e.isComposing && e.target.closest && e.target.closest("[data-pickq]") && pickQ) { e.preventDefault(); e.stopPropagation(); pickQ = ""; e.target.value = ""; renderPickBody(); e.target.parentElement.querySelector("[data-pickqclear]")?.remove(); } }, true);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#imenu") && !$("#imenu").hidden) { const b = imenuBtn; closeIMenu(); b?.focus(); } });
+// メニューの中を矢印キーで移動：↑↓ は上下の項目（端まで行くと反対の端へ）、Home・End は最初・最後、←→ は検索の語と右の 🔇 の間
+document.addEventListener("keydown", e => {
+  const m = $("#imenu");
+  if (!m || m.hidden || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing) return;
+  if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+  e.preventDefault();  // ページが動くとメニューが閉じてしまうので止める
+  const cur = m.contains(document.activeElement) ? document.activeElement : null;
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    cur?.closest(".iq")?.querySelector(e.key === "ArrowRight" ? ".imw" : "button")?.focus(); return; }
+  const rows = [...m.querySelectorAll("button:not(.imw)")], n = rows.length;
+  // マウスで開いた直後は選択の印が見えていないので、↓ は最初、↑ は最後の項目から始める
+  const at = cur?.matches(":focus-visible") ? rows.indexOf(cur.closest(".iq")?.querySelector("button") || cur) : -1;
+  const to = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : e.key === "ArrowDown" ? (at + 1) % n : (at < 1 ? n : at) - 1;
+  if (rows[to] === cur) cur.blur();  // 選び直して印を出す
+  rows[to].focus();
+});
 window.addEventListener("scroll", closeIMenu, { passive:true });
 // 「最近開いた記事」の絞り込み（Esc か × でやめる）
 $("#histQ").addEventListener("input", renderHist);

@@ -1,0 +1,63 @@
+// ⋯ メニューの矢印キー操作の確認：node tests/menukeys.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
+const { chromium, devices } = require('playwright');
+const url = process.argv[2] || 'http://localhost:8765/';
+const shots = process.argv[3];
+(async () => {
+  const b = await chromium.launch();
+  let errors = 0;
+  await Promise.all([['desktop', { viewport: { width: 1280, height: 900 } }], ['mobile', { ...devices['iPhone 13'] }]].map(async ([name, ctxOpt]) => {
+    const ng = m => { errors++; console.log(`[${name}] NG: ${m}`); };
+    const c = await b.newContext(ctxOpt); const p = await c.newPage(); p.setDefaultTimeout(10000);
+    p.on('pageerror', e => { errors++; console.log(`[${name}] PAGE ERROR:`, e.message); });
+    await p.goto(url); await p.waitForSelector('.hero');
+    const btn = p.locator('#main article').nth(2).locator('[data-imenu]');
+    const isOpen = () => p.locator('#imenu:not([hidden])').count();
+    // 選択中の項目：🔇 を除いた行の番号（🔇 なら「番号m」、メニューの外なら「外」、印が見えていなければ「?」）
+    const at = () => p.evaluate(() => { const a = document.activeElement, m = document.querySelector('#imenu');
+      if (!m.contains(a)) return '外';
+      const rows = [...m.querySelectorAll('button:not(.imw)')], mute = a.classList.contains('imw');
+      return rows.indexOf(mute ? a.parentElement.querySelector('button') : a) + (mute ? 'm' : '') + (a.matches(':focus-visible') ? '' : '?'); });
+    const key = async (k, want) => { await p.keyboard.press(k); const g = await at(); if (g !== String(want)) ng(`${k}: ${g} (expected ${want})`); };
+    await btn.evaluate(e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(300);
+    const y0 = await p.evaluate(() => scrollY);
+    // キーボードで開く：最初の項目が選ばれていて、↑↓・Home・End で動く。端では反対側へ
+    await btn.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+    const n = await p.locator('#imenu button:not(.imw)').count();
+    console.log(`[${name}] menu keys:`, n, await at());
+    if (n < 5 || await at() !== '0') ng('first item after opening by keyboard');
+    await key('ArrowDown', 1); await key('ArrowDown', 2); await key('ArrowUp', 1); await key('Home', 0); await key('ArrowUp', n - 1);
+    await key('ArrowDown', 0); await key('End', n - 1); await key('Home', 0); await key('ArrowRight', 0);
+    // 検索の語の行：→ で 🔇、← で語へ。🔇 からの ↓ は次の行
+    const w = await p.evaluate(() => [...document.querySelectorAll('#imenu button:not(.imw)')].findIndex(x => x.parentElement.querySelector(':scope > .imw')));
+    if (w < 0) ng('no word row in test data');
+    else { for (let k = 1; k <= w; k++) await key('ArrowDown', k);
+      await key('ArrowRight', w + 'm'); await key('ArrowLeft', w); await key('ArrowRight', w + 'm');
+      if (shots) await p.screenshot({ path: `${shots}/${name}-menukeys-mute.png` });
+      await key('ArrowDown', w + 1); await key('ArrowUp', w); }
+    if (shots) await p.screenshot({ path: `${shots}/${name}-menukeys.png` });
+    if (!await isOpen() || await p.evaluate(() => scrollY) !== y0) ng('page scrolled or menu closed');
+    await p.keyboard.press('Escape');
+    if (await isOpen() || !await btn.evaluate(e => e === document.activeElement)) ng('escape returns to the button');
+    // 閉じているときの End は、いつもどおりページを動かす
+    await p.keyboard.press('End'); await p.waitForTimeout(500);
+    if (await p.evaluate(() => scrollY) <= y0) ng('End key blocked while menu is closed');
+    // マウス・指で開いた直後：↓ は最初、↑ は最後の項目から
+    const first = async (k, want) => { await p.evaluate(() => document.activeElement.blur()); await btn.evaluate(e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(300);
+      await p.mouse.click(5, 5); await btn.click(); await p.waitForTimeout(150); await key(k, want); await p.keyboard.press('Escape'); };
+    await first('ArrowUp', n - 1);
+    // Enter で実行できる
+    await btn.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+    for (let k = 0; k < n && !await p.evaluate(() => document.activeElement.matches('[data-iread]')); k++) await p.keyboard.press('ArrowDown');
+    await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+    if (await isOpen() || !await p.locator('#main article').nth(2).evaluate(e => e.classList.contains('read'))) ng('run item with Enter');
+    // 画面の低い端末：End で一番下の項目がメニューの中で見える位置まで動く
+    await p.setViewportSize({ width: 375, height: 420 }); await btn.evaluate(e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(300);
+    await btn.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(150); await p.keyboard.press('End'); await p.waitForTimeout(150);
+    const box = await p.evaluate(() => { const r = document.activeElement.getBoundingClientRect(), m = document.querySelector('#imenu').getBoundingClientRect(); return [r.top - m.top, m.bottom - r.bottom]; });
+    if (!await isOpen() || await at() === '外' || box.some(v => v < -1)) ng('last item not visible on small screen');
+    await c.close();
+  }));
+  await b.close();
+  console.log(errors ? `NG: menukeys ${errors} errors` : 'OK: menukeys');
+  process.exit(errors ? 1 : 0);
+})();
