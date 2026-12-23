@@ -1768,6 +1768,19 @@ $("#compact").addEventListener("change", e => { compact = e.target.checked; stor
 $("#savedTabs").addEventListener("change", e => { savedTabs = e.target.checked; store.set("savedTabs", savedTabs); renderTabs(); });
 $("#smallThumb").addEventListener("change", e => { smallThumb = e.target.checked; store.set("smallThumb", smallThumb); applySmallThumb(); render(); });
 
+// ミュートの語（isSrc なら媒体）を × で解除する。トーストの「元に戻す」で元の位置へ戻す
+function unmute(btn, v, isSrc) {
+  const get = () => isSrc ? mutedSrc : muted, box = isSrc ? "#muteSrcList" : "#muteList";
+  const put = list => { if (isSrc) mutedSrc = list; else muted = list;
+    store.set(isSrc ? "muteSources" : "muteWords", list); shown = 30; render(); renderSide(); };
+  const at = get().indexOf(v); if (at < 0) return;
+  const after = get().slice(at + 1), ch = [...v], byKey = document.activeElement === btn && btn.matches(":focus-visible");
+  put(get().filter(x => x !== v));
+  if (byKey) { const xs = document.querySelectorAll(box + " button"); (xs[Math.min(at, xs.length - 1)] || $(isSrc ? "#muteSrcIn" : "#muteIn")).focus(); }  // キーボードで押したら次の語へ
+  toast(`「${ch.length > 7 ? ch.slice(0, 6).join("") + "…" : v}」を解除しました`, { label:"元に戻す", fn: () => {
+    const now = get(); if (now.some(x => isSrc ? x === v : nz(x) === nz(v))) return;  // その間に登録し直していたら何もしない
+    const k = now.findIndex(x => after.includes(x)), a = [...now]; a.splice(k < 0 ? a.length : k, 0, v); put(a); } });
+}
 $("#muteForm").addEventListener("submit", e => {
   e.preventDefault();
   const add = $("#muteIn").value.normalize("NFKC").split(/[\s,、]+/).map(w => w.trim()).filter(w => w && !muted.some(m => nz(m) === nz(w)));
@@ -1891,9 +1904,9 @@ document.addEventListener("click", e => {
            if (i) picks.unshift({ t:i.t, l:i.l, s:i.s, d:i.d, en:i.en, g:i.g, p:i.p, hot:i.hot }); }
     store.set("picks", picks); render(); renderSide(); return; }
   const um = e.target.closest("[data-unmute]");
-  if (um) { muted = muted.filter(w => w !== um.dataset.unmute); store.set("muteWords", muted); shown = 30; render(); renderSide(); return; }
+  if (um) { unmute(um, um.dataset.unmute, false); return; }
   const us2 = e.target.closest("[data-unmutesrc]");
-  if (us2) { mutedSrc = mutedSrc.filter(s => s !== us2.dataset.unmutesrc); store.set("muteSources", mutedSrc); shown = 30; render(); renderSide(); return; }
+  if (us2) { unmute(us2, us2.dataset.unmutesrc, true); return; }
   if (e.target.closest("[data-godigest]")) { setFold($("#digestBox"), false); $("#digestBox").scrollIntoView({ behavior:"smooth", block:"start" }); return; }
   if (e.target.closest("[data-gomute]")) { e.preventDefault(); setFold($("#muteBox"), false); $("#muteBox").scrollIntoView({ behavior:"smooth", block:"center" }); $("#muteIn").focus({ preventScroll:true }); return; }
   if (e.target.closest("[data-compactnext]")) { compact = !compact; store.set("compact", compact); applyCompact(); render(); return; }

@@ -1,0 +1,55 @@
+// ミュートの語・媒体を × で解除したときの「元に戻す」の確認：node tests/unmute.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
+const { chromium, devices } = require('playwright');
+const url = process.argv[2] || 'http://localhost:8765/';
+const shots = process.argv[3];
+(async () => {
+  const b = await chromium.launch();
+  let errors = 0;
+  await Promise.all([['desktop', { viewport: { width: 1280, height: 900 } }], ['mobile', { ...devices['iPhone 13'], viewport: { width: 360, height: 664 } }]].map(async ([name, ctxOpt]) => {
+    const ng = m => { errors++; console.log(`[${name}] NG: ${m}`); };
+    const c = await b.newContext(ctxOpt); const p = await c.newPage(); p.setDefaultTimeout(10000);
+    p.on('pageerror', e => { errors++; console.log(`[${name}] PAGE ERROR:`, e.message); });
+    await p.goto(url); await p.waitForSelector('.hero');
+    const src = await p.evaluate(() => latest.find(i => !i.en).s), long = 'とても長いミュートワードのテスト用の語';
+    const undo = p.locator('#toast button');
+    for (const [key, attr, list, input] of [['muteWords', 'data-unmute', ['zzza', long, 'zzzb'], 'muteIn'], ['muteSources', 'data-unmutesrc', ['テスト媒体あ', src, 'テスト媒体い'], 'muteSrcIn']]) {
+      await p.evaluate(([k, l]) => { localStorage.setItem('muteWords', '[]'); localStorage.setItem('muteSources', '[]'); localStorage.setItem(k, JSON.stringify(l)); }, [key, list]);
+      await p.reload(); await p.waitForSelector('.hero');
+      const stored = () => p.evaluate(k => JSON.parse(localStorage.getItem(k)).join(), key);
+      const shownList = () => p.locator(`[${attr}]`).evaluateAll((l, a) => l.map(x => x.getAttribute(a)).join(), attr);
+      const hidden = () => p.evaluate(() => latest.filter(isMuted).length), x = w => p.locator(`[${attr}="${w}"]`);
+      const base = list.join(), h0 = await hidden();
+      if (key === 'muteSources' && !h0) ng('source not muted at start');
+      for (const w of list) {
+        await x(w).click();
+        if ((await stored()).split(',').includes(w)) ng(`${w} not removed`);
+        if (w === src && await hidden()) ng('source still hidden');
+        const r = await p.locator('#toast').boundingBox(), t = await p.locator('#toast').textContent();
+        if (!t.includes('を解除しました') || r.x < 0 || r.x + r.width > await p.evaluate(() => innerWidth)) ng(`toast ${t} ${JSON.stringify(r)}`);
+        if (w === long) { console.log(`[${name}] unmute undo:`, t); await p.waitForTimeout(300); if (shots) await p.screenshot({ path: `${shots}/${name}-unmute.png` }); }
+        await undo.click();
+        if (await stored() !== base || await shownList() !== base || await hidden() !== h0) ng(`${w} not restored`);
+      }
+      // 解除した後に同じものを登録し直してから「元に戻す」を押しても、二重にならない
+      if (key === 'muteWords') {
+        await x('zzza').click(); await p.fill('#muteIn', 'ZZZA'); await p.press('#muteIn', 'Enter'); await undo.click();
+        if (await stored() !== `${long},zzzb,ZZZA`) ng(`duplicated: ${await stored()}`);
+      }
+      // キーボードで解除すると次の語へ選択が移り、最後の1つを消すと入力欄へ
+      const first = p.locator(`[${attr}]`).first(), n = await p.locator(`[${attr}]`).count();
+      await p.locator('#' + input).focus(); await p.keyboard.press('Shift'); await first.focus();
+      for (let k = 0; k < n; k++) {
+        await p.keyboard.press('Enter');
+        const f = await p.evaluate(a => document.activeElement.id || document.activeElement.hasAttribute(a), attr);
+        if (f !== (k === n - 1 ? input : true)) ng(`focus after key ${k}: ${f}`);
+      }
+      if (await stored() !== '') ng('not empty after keys');
+      await undo.click();
+      if ((await stored()).split(',').length !== 1 || !(await stored())) ng('last one not restored');
+    }
+    await c.close();
+  }));
+  await b.close();
+  console.log(errors ? `NG: unmute ${errors} errors` : 'OK: unmute');
+  process.exit(errors ? 1 : 0);
+})();
