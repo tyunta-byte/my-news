@@ -67,6 +67,27 @@ const shots = process.argv[3];
     for (let k = 0; k < n && !await p.evaluate(() => document.activeElement.matches('[data-iread]')); k++) await p.keyboard.press('ArrowDown');
     await p.keyboard.press('Enter'); await p.waitForTimeout(400);
     if (await isOpen() || c.pages().length !== pages || await kb.evaluate(e => e.classList.contains('read')) === was) ng('Enter runs the menu item while an article is selected');
+    // キーボードで実行したあと、選択位置がその記事の ⋯ ボタンに戻る。記事が消えたら次の記事へ（j/k の選択も移る）
+    const run = async sel => { for (let k = 0; k < 2 * n && !await p.evaluate(s => document.activeElement.matches(s), sel); k++) await p.keyboard.press('ArrowDown');
+      if (!await p.evaluate(s => document.activeElement.matches(s), sel)) ng('item not found: ' + sel);
+      await p.keyboard.press('Enter'); await p.waitForTimeout(300); };
+    const back = () => p.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect();
+      return a.matches('#main [data-imenu]:focus-visible') && r.top >= 46 && r.bottom <= innerHeight ? a.dataset.imenu : `外（${a.tagName} ${Math.round(r.top)}）`; });
+    const links = () => p.$$eval('#main article [data-imenu]', xs => xs.map(x => x.dataset.imenu));
+    if (await back() !== l0) ng(`focus after read toggle: ${await back()}`);
+    for (const sel of ['[data-ifav]', '[data-ifav]']) {  // 一覧を描き直す項目（登録して、外して元どおり）
+      await p.keyboard.press('.'); await p.waitForTimeout(150); await run(sel);
+      if (await back() !== l0) ng(`focus after ${sel}: ${await back()}`); }
+    const before = await links(), next = before[before.indexOf(l0) + 1];
+    await p.keyboard.press('.'); await p.waitForTimeout(150); await run('[data-ihide]');
+    if ((await links()).includes(l0) || await back() !== next || await link() !== next) ng(`focus after hiding: ${await back()} (expected ${next})`);
+    if (shots) await p.screenshot({ path: `${shots}/${name}-menuback.png` });
+    await p.keyboard.press('.'); await p.waitForTimeout(150); await run('[data-imutesrc]');
+    if ((await links()).includes(next) || (await back()).startsWith('外')) ng(`focus after muting the source: ${await back()}`);
+    // マウス・指で実行したときは選択位置を動かさない
+    const b1 = p.locator('#main article').nth(1).locator('[data-imenu]');
+    await b1.click(); await p.waitForTimeout(150); await p.locator('#imenu [data-iread]').click(); await p.waitForTimeout(200);
+    if (await p.evaluate(() => document.activeElement.matches('#main [data-imenu]'))) ng('focus moved after a mouse click');
     // 画面の外まで動かしたあとでも、選んだ記事の所へ戻って開く
     await p.evaluate(() => scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(300);
     await p.keyboard.press('.'); await p.waitForTimeout(300);
