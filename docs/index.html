@@ -595,7 +595,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     <div class="box" data-fold="about">
       <p class="sec-title"><span>このサイトについて</span></p>
       <p class="small" id="stats"></p>
-      <p class="small kbhelp">⌨ キーボード：<kbd>j</kbd>/<kbd>k</kbd> 次・前の記事、<kbd>o</kbd> 開く、<kbd>p</kbd> ピック、<kbd>m</kbd> 既読／未読、<kbd>/</kbd> 検索、<kbd>Esc</kbd> 検索を抜ける、「⋯」メニュー内は <kbd>↑</kbd><kbd>↓</kbd> で移動</p>
+      <p class="small kbhelp">⌨ キーボード：<kbd>j</kbd>/<kbd>k</kbd> 次・前の記事、<kbd>o</kbd> 開く、<kbd>p</kbd> ピック、<kbd>m</kbd> 既読／未読、<kbd>.</kbd> 「⋯」メニュー、<kbd>/</kbd> 検索、<kbd>Esc</kbd> 検索を抜ける、メニュー内は <kbd>↑</kbd><kbd>↓</kbd> で移動</p>
       <p class="small ttshelp">🔈 「読み上げ」を押すと、表示中の一覧の見出しを上から順に読み上げます（端末の音声を使用）</p>
       <p class="small swhelp">👆 一覧を左右に大きくスワイプすると、隣のタブへ切り替わります</p>
       <details class="small"><summary>取得元一覧</summary><ul id="srcList"></ul></details>
@@ -2188,12 +2188,26 @@ function setReadOne(l, on, undo) {
   }
   toast(on ? "✓ 既読にしました" : "未読に戻しました", undo ? { label:"元に戻す", fn: () => setReadOne(l, !on) } : null);
 }
+// . キー：選んでいる記事の ⋯ メニューを開く。画面が動くとメニューは閉じるので、一気に動かし、止まってから開く。
+// 記事の上が固定のタブ欄（約47px）に隠れているときは、記事を画面の中ほどへ戻す
+function kbMenu(btn) {
+  if (!btn) return;
+  const art = btn.closest("article");
+  if (art.getBoundingClientRect().top < 48) art.scrollIntoView({ block: "center", behavior: "instant" });
+  btn.scrollIntoView({ block: "nearest", behavior: "instant" });
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (btn.isConnected) openIMenu(btn.dataset.imenu, btn); }));
+}
 new MutationObserver(kbMark).observe($("#main"), { childList: true });
 document.addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   const tg = e.target;
   if (tg.closest && tg.closest("input, textarea, select, [contenteditable]")) {
     if (e.key === "Escape" && tg.id === "q") tg.blur();
+    return;
+  }
+  // ⋯ メニューが開いている間は、後ろの記事を動かさない（Enter は選んでいる項目の実行）。もう一度 . で閉じる
+  if ($("#imenu") && !$("#imenu").hidden) {
+    if (e.key === "." && !e.repeat) { const b = imenuBtn; closeIMenu(); b?.focus({ preventScroll:true }); }
     return;
   }
   if (e.key === "/") { e.preventDefault(); $("#q").focus(); $("#q").select(); return; }
@@ -2209,6 +2223,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "o" || e.key === "Enter") { e.preventDefault(); el.querySelector("a[data-link]").click(); }
   else if (e.key === "p") el.querySelector("[data-pick]")?.click();
   else if (e.key === "m" && !e.repeat) setReadOne(kbLink, !read.has(kbLink));
+  else if (e.key === "." && !e.repeat) kbMenu(el.querySelector("[data-imenu]"));
 });
 
 // ---------- 無限スクロール ----------
