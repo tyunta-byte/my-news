@@ -182,6 +182,16 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   @keyframes backflash { 0%,35% { box-shadow:inset 0 0 0 2px var(--accent); background:color-mix(in srgb, var(--accent) 12%, transparent); } 100% { box-shadow:inset 0 0 0 2px transparent; background:transparent; } }
   #main article.backflash { animation:backflash 1.8s ease-out; border-radius:6px; }
   @media (prefers-reduced-motion: reduce) { #main article.backflash { animation:none; box-shadow:inset 0 0 0 2px var(--accent); } }
+  /* ? キーで出すキーボード操作の一覧 */
+  .keyhelp { width:360px; max-width:calc(100vw - 24px); max-height:calc(100vh - 48px); padding:0; overflow-y:auto; overscroll-behavior:contain;
+             background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.22); }
+  .keyhelp::backdrop { background:rgba(0,0,0,.4); }
+  .keyhelp .kh { display:flex; align-items:center; justify-content:space-between; padding:10px 10px 8px 16px; font-size:14px; font-weight:700; }
+  .keyhelp .kh button { background:none; border:0; color:var(--sub); font-size:18px; line-height:1; cursor:pointer; padding:6px 8px; }
+  .keyhelp dl { margin:0; padding-bottom:6px; }
+  .keyhelp dl div { display:flex; align-items:center; gap:12px; padding:7px 16px; border-top:1px solid var(--line); font-size:13px; }
+  .keyhelp dt { flex:none; width:92px; } .keyhelp dd { margin:0; }
+  .keyhelp kbd { display:inline-block; min-width:22px; text-align:center; font:12px ui-monospace,monospace; background:var(--bg); border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:2px 5px; margin-right:4px; }
   .kbhelp kbd { font:11px ui-monospace,monospace; border:1px solid var(--line); border-bottom-width:2px; border-radius:3px; padding:0 4px; }
 
   .meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; font-size:calc(12px * var(--fs)); color:var(--sub); margin-top:auto; padding-top:8px; }
@@ -526,6 +536,20 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
 <div class="offline" id="offline" role="status">📴 オフライン：前回読み込んだニュースを表示中</div>
 <button class="newpill" id="newpill" type="button" hidden></button>
 <button class="totop" id="totop" type="button" aria-label="ページの先頭に戻る" title="先頭に戻る" tabindex="-1">↑</button>
+<dialog class="keyhelp" id="keyhelp" aria-labelledby="keyhelpT">
+  <div class="kh"><span id="keyhelpT">⌨ キーボード操作</span><button type="button" aria-label="閉じる">×</button></div>
+  <dl>
+    <div><dt><kbd>j</kbd><kbd>k</kbd></dt><dd>次・前の記事を選ぶ</dd></div>
+    <div><dt><kbd>o</kbd><kbd>Enter</kbd></dt><dd>選んだ記事を開く</dd></div>
+    <div><dt><kbd>p</kbd></dt><dd>選んだ記事をピック／外す</dd></div>
+    <div><dt><kbd>m</kbd></dt><dd>選んだ記事を既読／未読に</dd></div>
+    <div><dt><kbd>.</kbd></dt><dd>選んだ記事の「⋯」メニュー</dd></div>
+    <div><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>メニューの中を移動</dd></div>
+    <div><dt><kbd>/</kbd></dt><dd>検索欄へ</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>検索欄を抜ける・メニューや一覧を閉じる</dd></div>
+    <div><dt><kbd>?</kbd></dt><dd>この一覧を開く／閉じる</dd></div>
+  </dl>
+</dialog>
 <div class="ttsbar" id="ttsbar" role="region" aria-label="見出しの読み上げ" hidden><span class="n" id="ttsN"></span><span class="tt" id="ttsT" aria-live="polite"></span><button type="button" id="ttsNext" title="次の見出しへ">⏭ 次へ</button><button type="button" id="ttsStop" title="読み上げを止める">■ 止める</button></div>
 <div class="today" id="today" hidden><div class="in" id="todayIn"></div></div>
 <div class="bar"><div class="in">
@@ -595,7 +619,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     <div class="box" data-fold="about">
       <p class="sec-title"><span>このサイトについて</span></p>
       <p class="small" id="stats"></p>
-      <p class="small kbhelp">⌨ キーボード：<kbd>j</kbd>/<kbd>k</kbd> 次・前の記事、<kbd>o</kbd> 開く、<kbd>p</kbd> ピック、<kbd>m</kbd> 既読／未読、<kbd>.</kbd> 「⋯」メニュー、<kbd>/</kbd> 検索、<kbd>Esc</kbd> 検索を抜ける、メニュー内は <kbd>↑</kbd><kbd>↓</kbd> で移動</p>
+      <p class="small kbhelp">⌨ キーボード：<kbd>j</kbd>/<kbd>k</kbd> 次・前の記事、<kbd>o</kbd> 開く、<kbd>p</kbd> ピック、<kbd>m</kbd> 既読／未読、<kbd>.</kbd> 「⋯」メニュー、<kbd>/</kbd> 検索、<kbd>Esc</kbd> 検索を抜ける、メニュー内は <kbd>↑</kbd><kbd>↓</kbd> で移動、<kbd>?</kbd> 操作の一覧</p>
       <p class="small ttshelp">🔈 「読み上げ」を押すと、表示中の一覧の見出しを上から順に読み上げます（端末の音声を使用）</p>
       <p class="small swhelp">👆 一覧を左右に大きくスワイプすると、隣のタブへ切り替わります</p>
       <details class="small"><summary>取得元一覧</summary><ul id="srcList"></ul></details>
@@ -2202,7 +2226,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#tabed"
 window.addEventListener("resize", placeTabEd);
 
 // ---------- キーボード操作 ----------
-// j/k で記事を選んで移動、o か Enter で開く、p でピック、m で既読／未読、/ で検索欄へ、Esc で検索欄を抜ける（入力中は無効）
+// j/k で記事を選んで移動、o か Enter で開く、p でピック、m で既読／未読、/ で検索欄へ、? で操作の一覧、Esc で検索欄を抜ける（入力中は無効）
 let kbLink = null;
 const kbList = () => [...document.querySelectorAll("#main article")].filter(a => a.querySelector("a[data-link]"));
 function kbMark() {
@@ -2238,6 +2262,15 @@ function kbMenu(btn) {
   btn.scrollIntoView({ block: "nearest", behavior: "instant" });
   requestAnimationFrame(() => requestAnimationFrame(() => { if (btn.isConnected) openIMenu(btn.dataset.imenu, btn); }));
 }
+// ? キー：キーボード操作の一覧。開いている間は後ろの画面のキー操作（j/k や、Esc での読み上げ停止など）を止める。
+// Esc で閉じる・閉じたら元の選択位置へ戻る・後ろを押せなくする、は <dialog> の標準の動き
+const keyHelp = $("#keyhelp");
+window.addEventListener("keydown", e => {
+  if (!keyHelp.open) return;
+  e.stopPropagation();
+  if (e.key === "?" && !e.repeat) { e.preventDefault(); keyHelp.close(); }
+}, true);
+keyHelp.addEventListener("click", e => { if (e.target === keyHelp || e.target.closest("button")) keyHelp.close(); });  // 枠の外か ×
 new MutationObserver(kbMark).observe($("#main"), { childList: true });
 document.addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
@@ -2251,6 +2284,7 @@ document.addEventListener("keydown", e => {
     if (e.key === "." && !e.repeat) { const b = imenuBtn; closeIMenu(); b?.focus({ preventScroll:true }); }
     return;
   }
+  if (e.key === "?") { if (!e.repeat) { e.preventDefault(); keyHelp.showModal(); } return; }
   if (e.key === "/") { e.preventDefault(); $("#q").focus(); $("#q").select(); return; }
   if (e.key === "j" || e.key === "k") {
     const list = kbList(); if (!list.length) return;
