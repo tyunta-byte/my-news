@@ -1792,6 +1792,17 @@ function unmute(btn, v, isSrc) {
     const now = get(); if (now.some(x => isSrc ? x === v : nz(x) === nz(v))) return;  // その間に登録し直していたら何もしない
     const k = now.findIndex(x => after.includes(x)), a = [...now]; a.splice(k < 0 ? a.length : k, 0, v); put(a); } });
 }
+// お気に入りの媒体を表示設定の × で外す。トーストの「元に戻す」で元の位置へ戻す
+function unfav(btn, s) {
+  const at = favSrc.indexOf(s); if (at < 0) return;
+  const put = list => { setFav(list); render(); renderSide(); };
+  const after = favSrc.slice(at + 1), ch = [...s], byKey = document.activeElement === btn && btn.matches(":focus-visible");
+  put(favSrc.filter(x => x !== s));
+  if (byKey) { const xs = document.querySelectorAll("#favSrcList button"); (xs[Math.min(at, xs.length - 1)] || $("#savedTabs")).focus(); }  // キーボードで押したら次の媒体へ（最後の1つなら、すぐ上の設定へ）
+  toast(`「${ch.length > 7 ? ch.slice(0, 6).join("") + "…" : s}」を外しました`, { label:"元に戻す", fn: () => {
+    if (favSet.has(s)) return;  // その間に登録し直していたら何もしない
+    const k = favSrc.findIndex(x => after.includes(x)), a = [...favSrc]; a.splice(k < 0 ? a.length : k, 0, s); put(a); } });
+}
 $("#muteForm").addEventListener("submit", e => {
   e.preventDefault();
   const add = $("#muteIn").value.normalize("NFKC").split(/[\s,、]+/).map(w => w.trim()).filter(w => w && !muted.some(m => nz(m) === nz(w)));
@@ -1827,7 +1838,7 @@ document.addEventListener("click", e => {
       { label:"元に戻す", fn: () => { setFav(before); render(); renderSide(); } });
     return; }
   const ufv = e.target.closest("[data-unfav]");
-  if (ufv) { setFav(favSrc.filter(x => x !== ufv.dataset.unfav)); render(); renderSide(); return; }
+  if (ufv) { unfav(ufv, ufv.dataset.unfav); return; }
   // この語をミュート：見出しの語をミュートワードに加える。トーストの「元に戻す」で取り消し
   const imw = e.target.closest("[data-imuteword]");
   if (imw) { const w = imw.dataset.imuteword; closeIMenu();
