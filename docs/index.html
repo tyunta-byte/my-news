@@ -1570,12 +1570,21 @@ function cleanOldPicks() {
   store.set("picks", picks); render(); renderSide();
   toast(`古い読了ピック ${gone.size}件を外しました`, { label:"元に戻す", fn: () => { picks = old; store.set("picks", picks); render(); renderSide(); } });
 }
+// マイピックの上のボタン（すべて／未読／読了・並び順・整理・書き出し）をキーボードで使っているとき、描き直しで選択位置が消えないよう同じものへ戻す。
+// 「古い読了を整理」のように押すと消えるボタンのあとは、いま選ばれている絞り込みへ。マウス・指の操作では何もしない
+function keepPickFocus() {
+  const a = document.activeElement;
+  if (!a?.closest("#pickbody .pickview") || !a.matches(":focus-visible")) return () => {};
+  const k = a.getAttributeNames().find(n => n.startsWith("data-")), sel = `[${k}="${CSS.escape(a.getAttribute(k))}"]`;
+  return () => ($("#pickbody .pickview " + sel) || $("#pickbody .pickview .on"))?.focus({ preventScroll:true });
+}
 function renderPicksTab() {
-  const n = picks.length;
+  const n = picks.length, refocus = keepPickFocus();
   $("#main").innerHTML = `<p class="sec-title"><span>保存した記事</span><span>${n}件</span></p>
     ${n >= 2 ? `<div class="pickq"><input type="search" data-pickq value="${esc(pickQ)}" placeholder="🔎 ピックを絞り込む（見出し・媒体・メモ）" aria-label="ピックを絞り込む" enterkeyhint="search">${pickQ ? '<button class="btn" data-pickqclear title="絞り込みをやめる">×</button>' : ""}</div>` : ""}
     <div id="pickbody"></div>`;
   renderPickBody();
+  refocus();
 }
 // ピックの続報：ピックした記事と「同じニュース」に、その記事（まとめの中で読んだものがあればその最新）より後に出た未読の記事の数
 // （リンク → { c, n }。英語・ミュートの設定に従い、新しい保存はなし。直近のデータから外れた古いピックには出ない）
@@ -1591,6 +1600,7 @@ function pickFollowUps() {
 }
 function renderPickBody() {
   const box = $("#pickbody"); if (!box) return;
+  const refocus = keepPickFocus();
   const ws = pickWords(), all = pickQueryFilter(picks).map(p => ({ ...p, g:p.g || [], _h:"" }));
   const nDone = all.filter(i => read.has(i.l)).length, nNew = all.length - nDone;
   if (!["all", "unread", "done"].includes(pickView)) pickView = "all";
@@ -1618,6 +1628,7 @@ function renderPickBody() {
         `<button class="memobtn tdbtn ${isTodayPick(i) ? "on" : ""}" data-today="${esc(i.l)}" aria-pressed="${isTodayPick(i)}" title="${isTodayPick(i) ? "「今日中に読む」を外す" : "今日中に読むピックとして上にまとめる（日付が変わると外れます）"}">⏰<span class="lbl"> 今日中</span></button>` +
         `<button class="memobtn" data-memo="${esc(i.l)}" title="このピックに一言メモを付ける">📝 ${i.m ? "メモを編集" : "メモ"}</button>`, memo(i)))).join("")
       : `<div class="empty">${empty}</div>`}</div>`;
+  refocus();
 }
 
 // 見出しから語を取り出す（話題のキーワード・関連する記事で使う）
