@@ -1397,6 +1397,7 @@ async function renderSearch(q) {
   const totalSearched = pool.length;
   const mutedN = muteN() ? pool.filter(i => isMuted(i) && (noQuery || matches(i, pq))).length : 0;
 
+  const refocus = keepSearchFocus();
   $("#main").innerHTML = `
     <div class="sbox">
       <div class="head">
@@ -1445,6 +1446,16 @@ async function renderSearch(q) {
     </div>` : ""}
     ${partial.length ? `<p class="sec-title partial"><span>一部のワードに一致した記事</span><span>${partial.length}件</span></p>
       <div class="feed">${partial.slice(0, 30).map(([i, n]) => rowHtml(i, pq.words, `<span class="score">${n}/${pq.groups.length}語一致</span>`)).join("")}</div>` : ""}`;
+  refocus();
+}
+// 検索結果の上のボタン・選択欄をキーボードで使っているとき（選択の印が見えているとき）、描き直しで選択位置が消えないよう同じものへ戻す。
+// 過去の記事が届くたびの描き直しでも同じ。絞り込みを解除して札が消えたときは媒体の選択欄へ。マウス・指の操作では何もしない
+function keepSearchFocus() {
+  const a = document.activeElement;
+  if (!a?.closest("#main .sbox, #main .subf") || !a.matches("button, select, a") || !a.matches(":focus-visible")) return () => {};
+  const k = a.id ? "id" : a.getAttributeNames().find(n => n.startsWith("data-")), v = k && a.getAttribute(k);
+  const sel = k ? `[${k}${k === "data-save" ? "" : `="${CSS.escape(v)}"`}]` : a.matches("a") ? '.sbox a[target="_blank"]' : "";
+  return () => { if (sel) ($("#main .sbox " + sel) || $("#main .subf " + sel) || $("#main #src"))?.focus({ preventScroll:true }); };
 }
 
 // 検索結果を媒体ごとにまとめる：件数の多い媒体から、各3件まで。「すべて見る」でその媒体に絞り込む

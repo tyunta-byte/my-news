@@ -25,6 +25,8 @@ node tests/menukeys.js http://localhost:8765/ "${1:-}" > "$tmp/menukeys.log" 2>&
 menukeys=$!
 node tests/unmute.js http://localhost:8765/ "${1:-}" > "$tmp/unmute.log" 2>&1 &
 unmute=$!
+node tests/searchfocus.js http://localhost:8765/ "${1:-}" > "$tmp/searchfocus.log" 2>&1 &
+searchfocus=$!
 rc=0
 node tests/smoke.js http://localhost:8765/ "${1:-}" || rc=1
 wait $below || rc=1
@@ -34,5 +36,6 @@ wait $savedsort || rc=1
 wait $menuread || rc=1
 wait $menukeys || rc=1
 wait $unmute || rc=1
-cat "$tmp/below.log" "$tmp/history.log" "$tmp/keyread.log" "$tmp/savedsort.log" "$tmp/menuread.log" "$tmp/menukeys.log" "$tmp/unmute.log"
+wait $searchfocus || rc=1
+cat "$tmp/below.log" "$tmp/history.log" "$tmp/keyread.log" "$tmp/savedsort.log" "$tmp/menuread.log" "$tmp/menukeys.log" "$tmp/unmute.log" "$tmp/searchfocus.log"
 exit $rc
