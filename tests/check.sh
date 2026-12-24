@@ -31,6 +31,8 @@ node tests/unfav.js http://localhost:8765/ "${1:-}" > "$tmp/unfav.log" 2>&1 &
 unfav=$!
 node tests/keyhelp.js http://localhost:8765/ "${1:-}" > "$tmp/keyhelp.log" 2>&1 &
 keyhelp=$!
+node tests/enterkey.js http://localhost:8765/ "${1:-}" > "$tmp/enterkey.log" 2>&1 &
+enterkey=$!
 rc=0
 node tests/smoke.js http://localhost:8765/ "${1:-}" || rc=1
 wait $below || rc=1
@@ -43,5 +45,6 @@ wait $unmute || rc=1
 wait $searchfocus || rc=1
 wait $unfav || rc=1
 wait $keyhelp || rc=1
-cat "$tmp/below.log" "$tmp/history.log" "$tmp/keyread.log" "$tmp/savedsort.log" "$tmp/menuread.log" "$tmp/menukeys.log" "$tmp/unmute.log" "$tmp/searchfocus.log" "$tmp/unfav.log" "$tmp/keyhelp.log"
+wait $enterkey || rc=1
+cat "$tmp/below.log" "$tmp/history.log" "$tmp/keyread.log" "$tmp/savedsort.log" "$tmp/menuread.log" "$tmp/menukeys.log" "$tmp/unmute.log" "$tmp/searchfocus.log" "$tmp/unfav.log" "$tmp/keyhelp.log" "$tmp/enterkey.log"
 exit $rc

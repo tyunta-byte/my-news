@@ -2260,7 +2260,13 @@ function kbMenu(btn) {
   const art = btn.closest("article");
   if (art.getBoundingClientRect().top < 48) art.scrollIntoView({ block: "center", behavior: "instant" });
   btn.scrollIntoView({ block: "nearest", behavior: "instant" });
-  requestAnimationFrame(() => requestAnimationFrame(() => { if (btn.isConnected) openIMenu(btn.dataset.imenu, btn); }));
+  // j/k の直後はなめらかなスクロールがまだ続いているので、位置が5コマ続けて変わらなくなるまで待つ（最長でも約2秒）
+  let y = scrollY, still = 0, left = 120;
+  requestAnimationFrame(function wait() {
+    if (!btn.isConnected || kbLink !== btn.dataset.imenu || keyHelp.open) return;  // 待つ間に別の記事へ移った・一覧を開いた
+    still = scrollY === y ? still + 1 : 0; y = scrollY;
+    if (still < 5 && --left > 0) requestAnimationFrame(wait); else openIMenu(btn.dataset.imenu, btn);
+  });
 }
 // ? キー：キーボード操作の一覧。開いている間は後ろの画面のキー操作（j/k や、Esc での読み上げ停止など）を止める。
 // Esc で閉じる・閉じたら元の選択位置へ戻る・後ろを押せなくする、は <dialog> の標準の動き
@@ -2292,8 +2298,12 @@ document.addEventListener("keydown", e => {
     at = at < 0 ? (e.key === "j" ? 0 : list.length - 1) : Math.max(0, Math.min(list.length - 1, at + (e.key === "j" ? 1 : -1)));
     kbLink = list[at].querySelector("a[data-link]").dataset.link;
     kbMark()?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    // 前に使ったボタンの選択の印が残っていると、Enter でどちらが動くか分からないので外す（Tab はその場所から続けられる）
+    if (tg.matches?.("a, button, summary") && tg.matches(":focus-visible")) tg.blur();
     return;
   }
+  // Tab などで移動して選択の印が見えているボタン・リンクでは、Enter はそのボタンの標準の動きにまかせる（記事を開くのは o）
+  if (e.key === "Enter" && tg.matches?.("a, button, summary") && tg.matches(":focus-visible")) return;
   const el = kbMark(); if (!el) return;
   if (e.key === "o" || e.key === "Enter") { e.preventDefault(); el.querySelector("a[data-link]").click(); }
   else if (e.key === "p") el.querySelector("[data-pick]")?.click();
