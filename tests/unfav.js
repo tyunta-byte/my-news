@@ -2,11 +2,11 @@
 const { chromium, devices } = require('playwright');
 const url = process.argv[2] || 'http://localhost:8765/';
 const shots = process.argv[3];
-// 媒体の一覧がある「表示設定」は幅 900px 以上でだけ出るので、パソコンと、横向きタブレット（指の操作・出る幅の下限）で確かめる
+// パソコン・横向きタブレット（2列になる幅の下限）・スマホ（欄は記事の一覧の下。タブ下の「♥ 媒体」から移る）で確かめる
 (async () => {
   const b = await chromium.launch();
   let errors = 0;
-  await Promise.all([['desktop', { viewport: { width: 1280, height: 900 } }], ['tablet', { ...devices['iPhone 13'], viewport: { width: 900, height: 700 } }]].map(async ([name, ctxOpt]) => {
+  await Promise.all([['desktop', { viewport: { width: 1280, height: 900 } }], ['tablet', { ...devices['iPhone 13'], viewport: { width: 900, height: 700 } }], ['mobile', devices['iPhone 13']]].map(async ([name, ctxOpt]) => {
     const ng = m => { errors++; console.log(`[${name}] NG: ${m}`); };
     const c = await b.newContext(ctxOpt); const p = await c.newPage(); p.setDefaultTimeout(10000);
     p.on('pageerror', e => { errors++; console.log(`[${name}] PAGE ERROR:`, e.message); });
@@ -19,6 +19,22 @@ const shots = process.argv[3];
     const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem('favSources')).join());
     const shownList = () => p.locator('[data-unfav]').evaluateAll(l => l.map(e => e.dataset.unfav).join());
     const hearts = () => p.locator('main .badge.fav').count();
+    // スマホ：タブ下の「♥ 媒体（3）」で、折りたたんであっても欄が開いて画面に入る。広い画面には出ない
+    const go = p.locator('#quick [data-gofav]'), top = () => p.locator('#favSrcList').evaluate(e => e.getBoundingClientRect().top);
+    if (await go.isVisible() !== (name === 'mobile')) ng('go button visibility');
+    if (name === 'mobile') {
+      if (!(await go.textContent()).includes('（3）')) ng(`go button ${await go.textContent()}`);
+      if (shots) await p.screenshot({ path: `${shots}/${name}-favgo.png` });
+      await p.evaluate(() => setFold(document.querySelector('#favBox'), true));
+      await go.click(); await p.waitForTimeout(1200);
+      const r = await p.locator('#favBox').boundingBox();
+      if (!await x(src).isVisible() || r.y < 0 || r.y + r.height > await p.evaluate(() => innerHeight)) ng(`box not in view ${JSON.stringify(r)}`);
+      // ♥ の記事が消えて一覧の高さが変わっても、見ている欄は動かない（元に戻すときも）
+      const y = await top(); await x(src).click(); await p.waitForTimeout(300); const y1 = await top();
+      await undo.click(); await p.waitForTimeout(300); const y2 = await top();
+      console.log(`[${name}] fav box top:`, y, y1, y2);
+      if (Math.abs(y1 - y) > 2 || Math.abs(y2 - y) > 2) ng('fav box moved');
+    }
     const h0 = await hearts();
     if (!h0) ng('no hearts at start');
     for (const s of list) {
@@ -38,10 +54,11 @@ const shots = process.argv[3];
     await p.keyboard.press('Shift'); await p.locator('[data-unfav]').first().focus();
     for (let k = 0; k < 3; k++) {
       await p.keyboard.press('Enter');
-      const f = await p.evaluate(() => document.activeElement.id || document.activeElement.hasAttribute('data-unfav'));
-      if (f !== (k === 2 ? 'savedTabs' : true)) ng(`focus after key ${k}: ${f}`);
+      const f = await p.evaluate(() => document.activeElement.id || document.activeElement.hasAttribute('data-unfav') || document.activeElement.matches('#favBox .fold-btn') && 'fold');
+      if (f !== (k === 2 ? 'fold' : true)) ng(`focus after key ${k}: ${f}`);
     }
     if (await stored() !== '') ng('not empty after keys');
+    if (await go.count()) ng('go button remains with no favorites');
     await undo.click();
     if (await stored() !== src) ng('last one not restored');
     await c.close();

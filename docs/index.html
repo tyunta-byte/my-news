@@ -253,8 +253,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .favbtn { border-color:#e64980; color:#e64980; }
   .favbtn.on { background:#e64980; color:#fff; }
   .badge.fav { color:#e64980; background:transparent; border:1px solid #e64980; }
-  .opts .favh { margin:10px 0 6px; font-size:13px; font-weight:700; }
-  .opts .favh span { color:var(--sub); font-weight:400; font-size:12px; }
+  #favNote { margin:8px 0 0; }
   .chips.fav button { display:inline-flex; align-items:center; gap:4px; }
   .chips.fav button b { color:var(--sub); font-weight:400; }
   .badge.cov { color:#fff; background:#364fc7; border:0; cursor:pointer; font:inherit; font-size:11px; font-weight:700; }
@@ -612,7 +611,9 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
       <label><input type="checkbox" id="compact"> コンパクト表示（写真・説明を省く）</label>
       <label><input type="checkbox" id="smallThumb"> 写真を小さく（見出しを広く）</label>
       <label><input type="checkbox" id="savedTabs"> 保存した検索をタブに並べる（🔖）</label>
-      <p class="favh">♥ お気に入りの媒体 <span id="favCount"></span></p>
+    </div>
+    <div class="box" id="favBox" data-fold="fav">
+      <p class="sec-title"><span>♥ お気に入りの媒体</span><span id="favCount"></span></p>
       <div class="chips fav" id="favSrcList"></div>
       <p class="small" id="favNote"></p>
     </div>
@@ -1134,6 +1135,7 @@ function renderQuick(browse) {
     `<button class="${hide ? "on" : ""}" data-toggle="hideRead" aria-pressed="${hide}">既読を隠す</button>` +
     (hist.length ? `<button data-gohist>🕘 履歴</button>` : "") +
     `<button class="${muteN() ? "on" : ""}" data-gomute>🔇 ミュート${muteN() ? `（${muteN()}）` : ""}</button>` +
+    (favSrc.length ? `<button data-gofav aria-label="お気に入りの媒体の一覧へ（${favSrc.length}媒体）">♥ 媒体（${favSrc.length}）</button>` : "") +
     `<button class="${compact ? "on" : ""}" data-compactnext aria-pressed="${compact}">☰ コンパクト</button>` +
     (compact ? "" : `<button class="${smallThumb ? "on" : ""}" data-stnext aria-pressed="${smallThumb}">🖼 写真小</button>`) +
     `<button data-fsnext aria-label="文字サイズを切り替え（いま${FS[fontSize]}）">Aa 文字${FS[fontSize]}</button>` +
@@ -1827,13 +1829,15 @@ function unmute(btn, v, isSrc) {
     const now = get(); if (now.some(x => isSrc ? x === v : nz(x) === nz(v))) return;  // その間に登録し直していたら何もしない
     const k = now.findIndex(x => after.includes(x)), a = [...now]; a.splice(k < 0 ? a.length : k, 0, v); put(a); } });
 }
-// お気に入りの媒体を表示設定の × で外す。トーストの「元に戻す」で元の位置へ戻す
+// お気に入りの媒体をサイドバー（スマホは一覧の下）の欄の × で外す。トーストの「元に戻す」で元の位置へ戻す
 function unfav(btn, s) {
   const at = favSrc.indexOf(s); if (at < 0) return;
-  const put = list => { setFav(list); render(); renderSide(); };
+  // スマホでは欄が記事の一覧の下にあるので、描き直しで一覧の高さが変わっても、見えている欄の位置を保つ
+  const top = () => $("#favSrcList").getBoundingClientRect().top;
+  const put = list => { const y = top(); setFav(list); render(); renderSide(); if (y > 0 && y < innerHeight) window.scrollBy(0, top() - y); };
   const after = favSrc.slice(at + 1), ch = [...s], byKey = document.activeElement === btn && btn.matches(":focus-visible");
   put(favSrc.filter(x => x !== s));
-  if (byKey) { const xs = document.querySelectorAll("#favSrcList button"); (xs[Math.min(at, xs.length - 1)] || $("#savedTabs")).focus(); }  // キーボードで押したら次の媒体へ（最後の1つなら、すぐ上の設定へ）
+  if (byKey) { const xs = document.querySelectorAll("#favSrcList button"); (xs[Math.min(at, xs.length - 1)] || $("#favBox .fold-btn")).focus(); }  // キーボードで押したら次の媒体へ（最後の1つなら、欄の見出しのボタンへ）
   toast(`「${ch.length > 7 ? ch.slice(0, 6).join("") + "…" : s}」を外しました`, { label:"元に戻す", fn: () => {
     if (favSet.has(s)) return;  // その間に登録し直していたら何もしない
     const k = favSrc.findIndex(x => after.includes(x)), a = [...favSrc]; a.splice(k < 0 ? a.length : k, 0, s); put(a); } });
@@ -2035,6 +2039,7 @@ document.addEventListener("click", e => {
     return; }
   if (e.target.closest("[data-histclear]")) { const old = hist; hist = []; histAll = false; store.set("history", hist); renderHist(); render();
     toast("履歴を消しました", { label:"元に戻す", fn: () => { hist = old; store.set("history", hist); renderHist(); render(); } }); return; }
+  if (e.target.closest("[data-gofav]")) { setFold($("#favBox"), false); $("#favBox").scrollIntoView({ behavior:"smooth", block:"center" }); return; }
   if (e.target.closest("[data-gohist]")) { setFold($("#histBox"), false); $("#histBox").scrollIntoView({ behavior:"smooth", block:"start" }); return; }
   if (a) { noteOpened(a.dataset.link); addHist(a.dataset.link); read.add(a.dataset.link); saveRead(); (a.closest("article") || a.closest("li"))?.classList.add("read");
     if (a.closest("#digest")) digestProgress();
