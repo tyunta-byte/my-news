@@ -32,8 +32,10 @@ const shots = process.argv[3];
       }
       // 解除した後に同じものを登録し直してから「元に戻す」を押しても、二重にならない
       if (key === 'muteWords') {
-        await x('zzza').click(); await p.fill('#muteIn', 'ZZZA'); await p.press('#muteIn', 'Enter'); await undo.click();
+        await x('zzza').click(); await p.fill('#muteIn', 'ZZZA'); await p.press('#muteIn', 'Enter');
         if (await stored() !== `${long},zzzb,ZZZA`) ng(`duplicated: ${await stored()}`);
+        await undo.click();  // いま出ているのは登録し直した分の「元に戻す」
+        if (await stored() !== `${long},zzzb`) ng(`re-added word not undone: ${await stored()}`);
       }
       // キーボードで解除すると次の語へ選択が移り、最後の1つを消すと入力欄へ
       const first = p.locator(`[${attr}]`).first(), n = await p.locator(`[${attr}]`).count();
@@ -47,6 +49,28 @@ const shots = process.argv[3];
       await undo.click();
       if ((await stored()).split(',').length !== 1 || !(await stored())) ng('last one not restored');
     }
+    // 登録すると隠れた件数と「元に戻す」が出て、押すと登録前に戻る。画面の幅に収まる
+    const w1 = await p.evaluate(() => { localStorage.setItem('muteWords', '["zzz先"]'); localStorage.setItem('muteSources', '[]'); return latest.filter(i => !i.en && !i.p).flatMap(i => [...titleWords(i.t)])[0]; });
+    await p.reload(); await p.waitForSelector('.hero');
+    const nHid = () => p.evaluate(() => latest.filter(isMuted).length), saved = () => p.evaluate(() => muted.join() + '|' + mutedSrc.join());
+    for (const [v, isSrc] of [[w1, 0], [`${w1} ${long}`, 0], [`${long} zzzc`, 0], [src, 1]]) {
+      const h0 = await nHid();
+      if (isSrc) { await p.selectOption('#muteSrcIn', v); await p.locator('#muteSrcForm button').click(); }
+      else { await p.fill('#muteIn', v); await p.press('#muteIn', 'Enter'); }
+      const n = await nHid() - h0, t = await p.locator('#toast').textContent(), r = await p.locator('#toast').boundingBox();
+      console.log(`[${name}] mute toast:`, t.replace('\n', ' '));
+      if (!t.includes(n ? `（${n.toLocaleString()}件を隠しました）` : '新しく隠れた記事はありません') || (v.includes(' ') && !t.includes('など2語'))) ng(`mute toast text: ${t} (${n})`);
+      if (v !== `${long} zzzc` && !n) ng(`${v} hid nothing`);
+      if (r.x < 0 || r.x + r.width > await p.evaluate(() => innerWidth)) ng(`mute toast off screen ${JSON.stringify(r)}`);
+      if (!isSrc && await p.evaluate(() => document.activeElement.id === 'muteIn') !== (name === 'desktop')) ng('focus after adding a word');
+      await p.waitForTimeout(300); if (shots) await p.screenshot({ path: `${shots}/${name}-mutetoast${isSrc ? '-src' : ''}.png` });
+      await undo.click();
+      if (await saved() !== 'zzz先|' || await nHid() !== h0) ng(`mute not undone: ${await saved()}`);
+    }
+    // 上限の100件に達していたら登録せずに知らせる
+    await p.evaluate(() => { muted = Array.from({ length: 100 }, (_, k) => 'zzz' + k); });
+    await p.fill('#muteIn', 'あふれ'); await p.press('#muteIn', 'Enter');
+    if (!(await p.locator('#toast').textContent()).includes('100件まで') || await p.evaluate(() => muted.length) !== 100) ng('limit');
     // 登録・解除・「元に戻す」で記事の一覧の高さが変わっても、見ている欄は動かない（スマホは欄が一覧の下）。
     // Safari のようにブラウザ任せの位置合わせがない場合（none）も確かめる
     const word = await p.evaluate(() => { localStorage.setItem('muteWords', '[]'); localStorage.setItem('muteSources', '[]'); return latest.filter(i => !i.en && !i.p).flatMap(i => [...titleWords(i.t)])[0]; });

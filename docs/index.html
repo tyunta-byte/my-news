@@ -366,7 +366,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#222; color:#fff; padding:10px 18px;
            border-radius:999px; font-size:14px; font-weight:700; z-index:100; opacity:0; pointer-events:none; transition:opacity .2s; }
   .toast.show { opacity:.95; }
-  .toast.act { pointer-events:auto; white-space:nowrap; display:flex; align-items:center; gap:12px; }
+  .toast.act { pointer-events:auto; white-space:pre; display:flex; align-items:center; gap:12px; }
   .toast button { background:none; border:0; color:#7fd4ff; font:inherit; font-weight:700; cursor:pointer; padding:0; white-space:nowrap; }
   .allread { border:1px solid var(--line); background:var(--card); color:var(--sub); border-radius:999px; padding:3px 10px;
              font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
@@ -1876,20 +1876,31 @@ function unfav(btn, s) {
     if (favSet.has(s)) return;  // その間に登録し直していたら何もしない
     const k = favSrc.findIndex(x => after.includes(x)), a = [...favSrc]; a.splice(k < 0 ? a.length : k, 0, s); put(a); } });
 }
+// ミュート欄で語（isSrc なら媒体）を登録する。隠れた件数（直近の記事）をトーストに出し、「元に戻す」で取り消せる
+function addMute(add, isSrc) {
+  const get = () => isSrc ? mutedSrc : muted, form = isSrc ? "#muteSrcForm" : "#muteForm", hiddenN = () => latest.filter(isMuted).length;
+  const put = list => { if (isSrc) mutedSrc = list; else muted = list;
+    store.set(isSrc ? "muteSources" : "muteWords", list); shown = 30; keepAt(form, () => { render(); renderSide(); }); };
+  const now = get(), before = hiddenN(), added = add.slice(0, Math.max(0, 100 - now.length));
+  if (!added.length) { toast("ミュートに登録できるのは100件までです"); return; }
+  put([...now, ...added]);
+  const n = hiddenN() - before, ch = [...added[0]], many = added.length > 1, max = many ? 6 : 7;  // 幅360pxのスマホに収まる長さに
+  toast(`「${ch.length > max ? ch.slice(0, max - 1).join("") + "…" : added[0]}」${many ? `など${added.length}語をミュート` : "をミュートしました"}\n` +
+    (n ? `（${n.toLocaleString()}件を隠しました）` : "（新しく隠れた記事はありません）"),
+    { label:"元に戻す", fn: () => put(get().filter(x => !added.includes(x))) });
+}
 $("#muteForm").addEventListener("submit", e => {
   e.preventDefault();
   const add = $("#muteIn").value.normalize("NFKC").split(/[\s,、]+/).map(w => w.trim()).filter(w => w && !muted.some(m => nz(m) === nz(w)));
   $("#muteIn").value = "";
-  if (!add.length) return;
-  muted = [...muted, ...new Set(add)].slice(0, 100); store.set("muteWords", muted); shown = 30; keepAt("#muteForm", () => { render(); renderSide(); });
+  if (matchMedia("(pointer:coarse)").matches) $("#muteIn").blur();  // スマホは文字入力のキーボードを閉じる（下に出るトーストが隠れないように）
+  if (add.length) addMute([...new Set(add)], false);
 });
 
 $("#muteSrcForm").addEventListener("submit", e => {
   e.preventDefault();
   const s = $("#muteSrcIn").value;
-  if (!s || mutedSrc.includes(s)) return;
-  mutedSrc = [...mutedSrc, s].slice(0, 100); store.set("muteSources", mutedSrc); shown = 30; keepAt("#muteSrcForm", () => { render(); renderSide(); });
-  toast(`${s} をミュートしました`);
+  if (s && !mutedSrc.includes(s)) addMute([s], true);
 });
 
 document.addEventListener("change", e => {
