@@ -1890,17 +1890,19 @@ function unfav(btn, s) {
     if (favSet.has(s)) return;  // その間に登録し直していたら何もしない
     const k = favSrc.findIndex(x => after.includes(x)), a = [...favSrc]; a.splice(k < 0 ? a.length : k, 0, s); put(a); } });
 }
-// ミュート欄で語（isSrc なら媒体）を登録する。隠れた件数（直近の記事）をトーストに出し、「元に戻す」で取り消せる
-function addMute(add, isSrc) {
+// 語（isSrc なら媒体）をミュートに登録する。隠れた件数（直近の記事）をトーストに出し、「元に戻す」で取り消せる
+// fromMenu：記事の ⋯ メニューから。見ているのは一覧の方なので、ミュート欄の位置は保たず「もっと見る」で開いた分もそのまま
+function addMute(add, isSrc, fromMenu) {
   const get = () => isSrc ? mutedSrc : muted, form = isSrc ? "#muteSrcForm" : "#muteForm", hiddenN = () => latest.filter(isMuted).length;
   const put = list => { if (isSrc) mutedSrc = list; else muted = list;
-    store.set(isSrc ? "muteSources" : "muteWords", list); shown = 30; keepAt(form, () => { render(); renderSide(); }); };
+    store.set(isSrc ? "muteSources" : "muteWords", list);
+    if (fromMenu) { render(); renderSide(); } else { shown = 30; keepAt(form, () => { render(); renderSide(); }); } };
   const now = get(), before = hiddenN(), added = add.slice(0, Math.max(0, 100 - now.length));
   if (!added.length) { toast("ミュートに登録できるのは100件までです"); return; }
   put([...now, ...added]);
   const n = hiddenN() - before, ch = [...added[0]], many = added.length > 1, max = many ? 6 : 7;  // 幅360pxのスマホに収まる長さに
-  toast(`「${ch.length > max ? ch.slice(0, max - 1).join("") + "…" : added[0]}」${many ? `など${added.length}語をミュート` : "をミュートしました"}\n` +
-    (n ? `（${n.toLocaleString()}件を隠しました）` : "（新しく隠れた記事はありません）"),
+  toast(`「${ch.length > max ? ch.slice(0, max - 1).join("") + "…" : added[0]}」${many ? `など${added.length}語をミュート` : "をミュートしました"}` +
+    (n ? `\n（${n.toLocaleString()}件を隠しました）` : fromMenu ? "" : "\n（新しく隠れた記事はありません）"),  // メニューからは、直近にない過去の記事だけが隠れることもあるので 0件とは言わない
     { label:"元に戻す", fn: () => put(get().filter(x => !added.includes(x))) });
 }
 $("#muteForm").addEventListener("submit", e => {
@@ -1940,15 +1942,11 @@ document.addEventListener("click", e => {
   // この語をミュート：見出しの語をミュートワードに加える。トーストの「元に戻す」で取り消し
   const imw = e.target.closest("[data-imuteword]");
   if (imw) { const w = imw.dataset.imuteword; closeIMenu();
-    if (!muted.some(m => nz(m) === nz(w))) { muted = [...muted, w].slice(0, 100); store.set("muteWords", muted); shown = 30; render(); renderSide();
-      toast(`🔇 「${w}」をミュートしました`, { label:"元に戻す", fn: () => {
-        muted = muted.filter(x => x !== w); store.set("muteWords", muted); render(); renderSide(); } }); }
+    if (!muted.some(m => nz(m) === nz(w))) addMute([w], false, true);
     return; }
   const ims = e.target.closest("[data-imutesrc]");
   if (ims) { const s = ims.dataset.imutesrc;
-    if (!mutedSrc.includes(s)) { mutedSrc = [...mutedSrc, s].slice(0, 100); store.set("muteSources", mutedSrc); render(); renderSide();
-      toast(`${s} をミュートしました`, { label:"元に戻す", fn: () => {
-        mutedSrc = mutedSrc.filter(x => x !== s); store.set("muteSources", mutedSrc); render(); renderSide(); } }); }
+    if (!mutedSrc.includes(s)) addMute([s], true, true);
     return; }
   // 見出しとリンクをコピー：共有シートを使わずにすぐクリップボードへ
   const ibl = e.target.closest("[data-ibelow]");

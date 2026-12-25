@@ -67,6 +67,27 @@ const shots = process.argv[3];
       await undo.click();
       if (await saved() !== 'zzz先|' || await nHid() !== h0) ng(`mute not undone: ${await saved()}`);
     }
+    // 記事の ⋯ メニューからのミュートでも、同じように件数と「元に戻す」が出る。「もっと見る」で開いた分は閉じない
+    await p.evaluate(() => { shown = 60; render(); scrollTo(0, 0); });
+    for (const sel of ['[data-imuteword]', '[data-imutesrc]']) {
+      const l = await p.evaluate(() => { const i = latest.find(i => !i.en && !i.p && document.querySelector(`#main [data-imenu="${CSS.escape(i.l)}"]`) && [...titleWords(i.t)].some(w => w.length >= 2));
+        document.querySelector(`#main [data-imenu="${CSS.escape(i.l)}"]`).scrollIntoView({ block: 'center' }); return i.l; });
+      await p.waitForTimeout(300); const h0 = await nHid();
+      await p.locator(`#main [data-imenu="${l}"]`).first().click(); await p.waitForTimeout(150);
+      await p.locator('#imenu ' + sel).first().click(); await p.waitForTimeout(300);
+      const n = await nHid() - h0, t = await p.locator('#toast').textContent(), r = await p.locator('#toast').boundingBox();
+      console.log(`[${name}] menu mute toast:`, t.replace('\n', ' '));
+      if (!n || !t.includes(`（${n.toLocaleString()}件を隠しました）`)) ng(`menu mute toast: ${t} (${n})`);
+      if (r.x < 0 || r.x + r.width > await p.evaluate(() => innerWidth)) ng(`menu mute toast off screen ${JSON.stringify(r)}`);
+      if (await p.evaluate(() => shown) < 60) ng('menu mute closed the opened rows');
+      if (shots) await p.screenshot({ path: `${shots}/${name}-menumute${sel.includes('src') ? '-src' : ''}.png` });
+      await undo.click();
+      if (await saved() !== 'zzz先|' || await nHid() !== h0) ng(`menu mute not undone: ${await saved()}`);
+    }
+    // 直近の記事に当たらない（過去の記事だけが隠れる）ときは、件数を出さない
+    await p.evaluate(w => addMute([w], false, true), long);
+    if (/件|ありません/.test(await p.locator('#toast').textContent())) ng('menu mute toast with 0 hits');
+    await undo.click();
     // 上限の100件に達していたら登録せずに知らせる
     await p.evaluate(() => { muted = Array.from({ length: 100 }, (_, k) => 'zzz' + k); });
     await p.fill('#muteIn', 'あふれ'); await p.press('#muteIn', 'Enter');
