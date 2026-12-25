@@ -543,6 +543,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     <div><dt><kbd>p</kbd></dt><dd>選んだ記事をピック／外す</dd></div>
     <div><dt><kbd>m</kbd></dt><dd>選んだ記事を既読／未読に</dd></div>
     <div><dt><kbd>.</kbd></dt><dd>選んだ記事の「⋯」メニュー</dd></div>
+    <div><dt><kbd>Tab</kbd></dt><dd>選んだ記事の中のボタンへ</dd></div>
     <div><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>メニューの中を移動</dd></div>
     <div><dt><kbd>/</kbd></dt><dd>検索欄へ</dd></div>
     <div><dt><kbd>Esc</kbd></dt><dd>検索欄を抜ける・メニューや一覧を閉じる</dd></div>
@@ -620,7 +621,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     <div class="box" data-fold="about">
       <p class="sec-title"><span>このサイトについて</span></p>
       <p class="small" id="stats"></p>
-      <p class="small kbhelp">⌨ キーボード：<kbd>j</kbd>/<kbd>k</kbd> 次・前の記事、<kbd>o</kbd> 開く、<kbd>p</kbd> ピック、<kbd>m</kbd> 既読／未読、<kbd>.</kbd> 「⋯」メニュー、<kbd>/</kbd> 検索、<kbd>Esc</kbd> 検索を抜ける、メニュー内は <kbd>↑</kbd><kbd>↓</kbd> で移動、<kbd>?</kbd> 操作の一覧</p>
+      <p class="small kbhelp">⌨ キーボード：<kbd>j</kbd>/<kbd>k</kbd> 次・前の記事、<kbd>o</kbd> 開く、<kbd>p</kbd> ピック、<kbd>m</kbd> 既読／未読、<kbd>.</kbd> 「⋯」メニュー、<kbd>Tab</kbd> 記事の中のボタンへ、<kbd>/</kbd> 検索、<kbd>Esc</kbd> 検索を抜ける、メニュー内は <kbd>↑</kbd><kbd>↓</kbd> で移動、<kbd>?</kbd> 操作の一覧</p>
       <p class="small ttshelp">🔈 「読み上げ」を押すと、表示中の一覧の見出しを上から順に読み上げます（端末の音声を使用）</p>
       <p class="small swhelp">👆 一覧を左右に大きくスワイプすると、隣のタブへ切り替わります</p>
       <details class="small"><summary>取得元一覧</summary><ul id="srcList"></ul></details>
@@ -2244,6 +2245,9 @@ window.addEventListener("resize", placeTabEd);
 // ---------- キーボード操作 ----------
 // j/k で記事を選んで移動、o か Enter で開く、p でピック、m で既読／未読、/ で検索欄へ、? で操作の一覧、Esc で検索欄を抜ける（入力中は無効）
 let kbLink = null;
+// j/k で選んだ直後（まだ Tab や押す操作でほかへ移っていない）か。このときの Tab は、選んでいる記事の中のボタンから始める
+let kbFresh = false;
+for (const t of ["focusin", "pointerdown"]) document.addEventListener(t, () => { kbFresh = false; }, true);
 const kbList = () => [...document.querySelectorAll("#main article")].filter(a => a.querySelector("a[data-link]"));
 function kbMark() {
   for (const a of document.querySelectorAll("#main article.kb")) a.classList.remove("kb");
@@ -2314,13 +2318,16 @@ document.addEventListener("keydown", e => {
     at = at < 0 ? (e.key === "j" ? 0 : list.length - 1) : Math.max(0, Math.min(list.length - 1, at + (e.key === "j" ? 1 : -1)));
     kbLink = list[at].querySelector("a[data-link]").dataset.link;
     kbMark()?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    // 前に使ったボタンの選択の印が残っていると、Enter でどちらが動くか分からないので外す（Tab はその場所から続けられる）
+    // 前に使ったボタンの選択の印が残っていると、Enter でどちらが動くか分からないので外す
     if (tg.matches?.("a, button, summary") && tg.matches(":focus-visible")) tg.blur();
+    kbFresh = true;
     return;
   }
   // Tab などで移動して選択の印が見えているボタン・リンクでは、Enter はそのボタンの標準の動きにまかせる（記事を開くのは o）
   if (e.key === "Enter" && tg.matches?.("a, button, summary") && tg.matches(":focus-visible")) return;
   const el = kbMark(); if (!el) return;
+  // 見出しのリンクへ移してから標準の Tab の動きにまかせる → Tab は記事の中の最初のボタン、Shift+Tab は記事の手前へ
+  if (e.key === "Tab") { if (kbFresh) el.querySelector("a[data-link]").focus({ preventScroll:true }); return; }
   if (e.key === "o" || e.key === "Enter") { e.preventDefault(); el.querySelector("a[data-link]").click(); }
   else if (e.key === "p") el.querySelector("[data-pick]")?.click();
   else if (e.key === "m" && !e.repeat) setReadOne(kbLink, !read.has(kbLink));

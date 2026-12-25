@@ -53,6 +53,22 @@ const url = process.argv[2] || 'http://localhost:8765/';
     if (!await p.locator('#imenu:visible').count()) ng(`menu closed right after j (${ms}ms)`);
     await key('Escape');
   }
+  // j/k で選んだ直後の Tab は、前に使ったボタンの続きではなく、選んでいる記事の中のボタンから始まる
+  const focus = () => p.evaluate(() => { const a = document.activeElement, art = a.closest('#main article'); return { kb: !!art?.classList.contains('kb'), title: a.matches('a[data-link]'), vis: a.matches(':focus-visible'), before: !!(document.querySelector('#main article.kb')?.compareDocumentPosition(a) & 2) }; });
+  const inKb = async what => { const f = await focus(); if (!f.kb || f.title || !f.vis) ng(`Tab ${what}: ${JSON.stringify(f)}`); };
+  await p.reload(); await p.waitForSelector('.hero');
+  await key('j'); await key('Tab'); await inKb('after first j (hero)');
+  for (let n = 0; n < 3; n++) await key('j');
+  await key('Tab'); await inKb('after j x3');
+  await key('Tab'); await key('Tab'); const far = await focus();  // 続けて押すと普段どおり先へ進む
+  if (!far.vis || far.before) ng(`Tab goes on: ${JSON.stringify(far)}`);
+  await key('k'); await key('Tab'); await inKb('after k');
+  await key('j'); await key('p'); await key('Tab'); await inKb('after j, p');
+  await key('j'); await key('Shift+Tab'); const back = await focus();
+  if (back.kb || !back.before) ng(`Shift+Tab: ${JSON.stringify(back)}`);
+  // j のあとに検索欄など別の場所を使ったら、Tab はそこから続く
+  await key('j'); await key('/'); await key('Escape'); await key('Tab');
+  if ((await focus()).kb) ng('Tab after search box');
   await b.close();
   console.log(errors ? `NG: enterkey ${errors} errors` : 'OK: enterkey');
   process.exit(errors ? 1 : 0);
