@@ -35,6 +35,8 @@ node tests/enterkey.js http://localhost:8765/ "${1:-}" > "$tmp/enterkey.log" 2>&
 enterkey=$!
 node tests/pickfocus.js http://localhost:8765/ "${1:-}" > "$tmp/pickfocus.log" 2>&1 &
 pickfocus=$!
+node tests/rowfocus.js http://localhost:8765/ "${1:-}" > "$tmp/rowfocus.log" 2>&1 &
+rowfocus=$!
 rc=0
 node tests/smoke.js http://localhost:8765/ "${1:-}" || rc=1
 wait $below || rc=1
@@ -49,5 +51,6 @@ wait $unfav || rc=1
 wait $keyhelp || rc=1
 wait $enterkey || rc=1
 wait $pickfocus || rc=1
-cat "$tmp/below.log" "$tmp/history.log" "$tmp/keyread.log" "$tmp/savedsort.log" "$tmp/menuread.log" "$tmp/menukeys.log" "$tmp/unmute.log" "$tmp/searchfocus.log" "$tmp/unfav.log" "$tmp/keyhelp.log" "$tmp/enterkey.log" "$tmp/pickfocus.log"
+wait $rowfocus || rc=1
+cat "$tmp/below.log" "$tmp/history.log" "$tmp/keyread.log" "$tmp/savedsort.log" "$tmp/menuread.log" "$tmp/menukeys.log" "$tmp/unmute.log" "$tmp/searchfocus.log" "$tmp/unfav.log" "$tmp/keyhelp.log" "$tmp/enterkey.log" "$tmp/pickfocus.log" "$tmp/rowfocus.log"
 exit $rc

@@ -1275,6 +1275,7 @@ function renderBrowse() {
   browseList = items;
   if (!items.length) { $("#main").innerHTML = `${sortbar}${gb}${sub}<div class="feed"><div class="empty">該当する記事はありません</div></div>`; return; }
   const [top, ...rest] = items;
+  const refocus = keepRowFocus();
   $("#main").innerHTML = `${sortbar}${gb}${sub}
     <article class="hero ${read.has(top.l) ? "read" : ""}">
       <a class="t" href="${esc(top.l)}" target="_blank" rel="noopener" data-link="${esc(top.l)}">${thumb(top)}<div class="body" style="padding-bottom:0"><h2>${esc(top.t)}</h2></div></a>
@@ -1284,6 +1285,7 @@ function renderBrowse() {
       ? `<button class="allread" data-allread title="このタブで表示中の記事をまとめて既読にする">✓ すべて既読</button>` : ""}</span></p>
     <div class="feed">${browseRows(rest.slice(0, shown), readLast && !read.has(top.l))}
       ${rest.length > shown ? `<button class="more" data-more>もっと見る（残り${(rest.length - shown).toLocaleString()}件）</button>` : ""}</div>`;
+  refocus();
 }
 
 // 一覧の行（新着は日付の区切りつき）。既読を下へ回しているときは未読と既読の境目に「✓ 既読の記事」の区切り
@@ -1428,7 +1430,7 @@ async function renderSearch(q) {
   const totalSearched = pool.length;
   const mutedN = muteN() ? pool.filter(i => isMuted(i) && (noQuery || matches(i, pq))).length : 0;
 
-  const refocus = keepSearchFocus();
+  const refocus = keepSearchFocus(), refocusRow = keepRowFocus();
   $("#main").innerHTML = `
     <div class="sbox">
       <div class="head">
@@ -1477,7 +1479,7 @@ async function renderSearch(q) {
     </div>` : ""}
     ${partial.length ? `<p class="sec-title partial"><span>一部のワードに一致した記事</span><span>${partial.length}件</span></p>
       <div class="feed">${partial.slice(0, 30).map(([i, n]) => rowHtml(i, pq.words, `<span class="score">${n}/${pq.groups.length}語一致</span>`)).join("")}</div>` : ""}`;
-  refocus();
+  refocus(); refocusRow();
 }
 // 検索結果の上のボタン・選択欄をキーボードで使っているとき（選択の印が見えているとき）、描き直しで選択位置が消えないよう同じものへ戻す。
 // 過去の記事が届くたびの描き直しでも同じ。絞り込みを解除して札が消えたときは媒体の選択欄へ。マウス・指の操作では何もしない
@@ -1507,10 +1509,12 @@ function srcGroupsHtml(items, words) {
 function renderCluster() {
   const pool = searchPool(archiveIndex || []).filter(i => i.c === clusterView)
     .sort((a, b) => (b.r || 0) - (a.r || 0) || !!b.i - !!a.i || (b.x || "").length - (a.x || "").length);
+  const refocus = $("#main [data-back]") ? keepRowFocus() : () => {};  // 「N社が報道」を押して開いたときは、先頭から見せる
   $("#main").innerHTML = `<div class="sbox"><div class="head"><button class="btn" data-back>← 戻る</button>
       <strong>同じニュースを報じた記事</strong><span class="small">${pool.length}件</span></div>
       <p class="hint">写真付き・説明が詳しい記事を上に並べています</p></div>
     <div class="feed">${pool.map(i => rowHtml(i, [])).join("") || '<div class="empty">記事が見つかりませんでした</div>'}</div>`;
+  refocus();
 }
 
 // マイピック：開いた（読了）ピックに印をつけ、「すべて／未読／読了」で絞り込む（ブラウザに保存）
@@ -1579,24 +1583,27 @@ function cleanOldPicks() {
 }
 // マイピックの上のボタン（すべて／未読／読了・並び順・整理・書き出し）をキーボードで使っているとき、描き直しで選択位置が消えないよう同じものへ戻す。
 // 「古い読了を整理」のように押すと消えるボタンのあとは、いま選ばれている絞り込みへ。マウス・指の操作では何もしない
-// 記事の中のボタン（⏰ 今日中・📝 メモなど）は keepPickRowFocus
+// 記事の中のボタン（⏰ 今日中・📝 メモなど）は keepRowFocus
 function keepPickFocus() {
   const a = document.activeElement;
-  if (a?.closest("#pickbody article")) return keepPickRowFocus(a);
+  if (a?.closest("#pickbody article")) return keepRowFocus(true);
   if (!a?.closest("#pickbody .pickview") || !a.matches(":focus-visible")) return () => {};
   const k = a.getAttributeNames().find(n => n.startsWith("data-")), sel = `[${k}="${CSS.escape(a.getAttribute(k))}"]`;
   return () => ($("#pickbody .pickview " + sel) || $("#pickbody .pickview .on"))?.focus({ preventScroll:true });
 }
+// 一覧・検索結果・同じニュースの一覧・マイピックで共通（「＋ ピック」のあとや、過去の記事・続きが届いたときの描き直し）。
 // 記事の中のボタンは、並びが変わっても同じ記事の同じボタンへ。メモの「保存」「やめる」など閉じると消えるものは「📝 メモ」へ、
-// 記事ごと一覧から消えたときは同じ位置に来た記事の同じボタンへ。「今日中」で上へ移るなど画面の外に出たら、見える所まで動かす
-function keepPickRowFocus(a) {
-  if (!a.matches(":focus-visible")) return () => {};
-  const rows = () => [...document.querySelectorAll("#pickbody article")], linkOf = r => r.querySelector("a[data-link]").dataset.link;
+// マイピック（next）で記事ごと一覧から消えたときは同じ位置に来た記事の同じボタンへ。「今日中」で上へ移るなど画面の外に出たら、見える所まで動かす
+function keepRowFocus(next = false) {
+  const a = document.activeElement;
+  if (!a?.closest("#main article") || !a.matches(":focus-visible")) return () => {};
+  const rows = () => [...document.querySelectorAll("#main article")], linkOf = r => r.querySelector("a[data-link]").dataset.link;
   const seen = el => { const b = el.getBoundingClientRect(); return b.top >= 48 && b.bottom <= innerHeight; };  // 48：上に固定されるタブ欄
   const row = a.closest("article"), l = linkOf(row), at = rows().indexOf(row), was = seen(a);
   const k = a.getAttributeNames().find(n => n.startsWith("data-"));
   return () => {
-    const list = rows(), to = list.find(r => linkOf(r) === l) || list[Math.min(at, list.length - 1)];
+    const list = rows(), to = list.find(r => linkOf(r) === l) || (next ? list[Math.min(at, list.length - 1)] : null);
+    if (!to && !next) return;
     const el = to ? to.querySelector(`[${k}]`) || to.querySelector(k.startsWith("data-memo") ? "[data-memo]" : "a[data-link]") : $("#pickbody .pickview .on");
     if (!el) return;
     el.focus({ preventScroll:true });
