@@ -1284,7 +1284,7 @@ function renderBrowse() {
     <p class="sec-title"><span>${fuOnly ? "🔁 続報" : favOnly ? "♥ お気に入りの媒体" : browseSort === "pop" ? "注目のニュース" : "新着"}（${span}）</span><span class="cnt">${items.length.toLocaleString()}件${ttsBtn()}${items.some(i => !read.has(i.l))
       ? `<button class="allread" data-allread title="このタブで表示中の記事をまとめて既読にする">✓ すべて既読</button>` : ""}</span></p>
     <div class="feed">${browseRows(rest.slice(0, shown), readLast && !read.has(top.l))}
-      ${rest.length > shown ? `<button class="more" data-more>もっと見る（残り${(rest.length - shown).toLocaleString()}件）</button>` : ""}</div>`;
+      ${rest.length > shown ? `<button class="more" data-more="${shown}">もっと見る（残り${(rest.length - shown).toLocaleString()}件）</button>` : ""}</div>`;
   refocus();
 }
 
@@ -1475,7 +1475,7 @@ async function renderSearch(q) {
       ・最新の記事を直接探す → <a href="${gnews}" target="_blank" rel="noopener">Googleニュースで「${esc(q)}」を検索 ↗</a></div>` : ""}
     ${items.length && !srcFilter && searchView === "src" ? srcGroupsHtml(items, pq.words) : items.length ? `<div class="feed">
       ${sortBy === "pop" ? items.slice(0, shown).map(i => rowHtml(i, pq.words)).join("") : rowsWithDays(items.slice(0, shown), pq.words, q ? newBadge : null)}
-      ${items.length > shown ? `<button class="more" data-more>もっと見る（残り${(items.length - shown).toLocaleString()}件）</button>` : ""}
+      ${items.length > shown ? `<button class="more" data-more="${shown}">もっと見る（残り${(items.length - shown).toLocaleString()}件）</button>` : ""}
     </div>` : ""}
     ${partial.length ? `<p class="sec-title partial"><span>一部のワードに一致した記事</span><span>${partial.length}件</span></p>
       <div class="feed">${partial.slice(0, 30).map(([i, n]) => rowHtml(i, pq.words, `<span class="score">${n}/${pq.groups.length}語一致</span>`)).join("")}</div>` : ""}`;
@@ -1503,7 +1503,7 @@ function srcGroupsHtml(items, words) {
       <div class="feed">${list.slice(0, 3).map(i => rowHtml(i, words)).join("")}
         ${list.length > 3 ? `<button class="allsrc" data-allsrc="${esc(s)}">${esc(s)}の記事をすべて見る（${list.length.toLocaleString()}件）→</button>` : ""}</div>
     </section>`).join("") +
-    (groups.length > nG ? `<div class="feed"><button class="more" data-more>もっと見る（残り${(groups.length - nG).toLocaleString()}媒体）</button></div>` : "");
+    (groups.length > nG ? `<div class="feed"><button class="more" data-more="${shown}">もっと見る（残り${(groups.length - nG).toLocaleString()}媒体）</button></div>` : "");
 }
 
 function renderCluster() {
@@ -1596,10 +1596,10 @@ function keepPickFocus() {
 // マイピック（next）で記事ごと一覧から消えたときは同じ位置に来た記事の同じボタンへ。「今日中」で上へ移るなど画面の外に出たら、見える所まで動かす
 function keepRowFocus(next = false) {
   const a = document.activeElement;
+  if (a?.matches("#main [data-more]") && a.matches(":focus-visible")) return keepMoreFocus(a);
   if (!a?.closest("#main article") || !a.matches(":focus-visible")) return () => {};
   const rows = () => [...document.querySelectorAll("#main article")], linkOf = r => r.querySelector("a[data-link]").dataset.link;
-  const seen = el => { const b = el.getBoundingClientRect(); return b.top >= 48 && b.bottom <= innerHeight; };  // 48：上に固定されるタブ欄
-  const row = a.closest("article"), l = linkOf(row), at = rows().indexOf(row), was = seen(a);
+  const row = a.closest("article"), l = linkOf(row), at = rows().indexOf(row), was = inView(a);
   const k = a.getAttributeNames().find(n => n.startsWith("data-"));
   return () => {
     const list = rows(), to = list.find(r => linkOf(r) === l) || (next ? list[Math.min(at, list.length - 1)] : null);
@@ -1607,7 +1607,21 @@ function keepRowFocus(next = false) {
     const el = to ? to.querySelector(`[${k}]`) || to.querySelector(k.startsWith("data-memo") ? "[data-memo]" : "a[data-link]") : $("#pickbody .pickview .on");
     if (!el) return;
     el.focus({ preventScroll:true });
-    if (was && !seen(el)) el.scrollIntoView({ block:"center", behavior:"instant" });
+    if (was && !inView(el)) el.scrollIntoView({ block:"center", behavior:"instant" });
+  };
+}
+const inView = el => { const b = el.getBoundingClientRect(); return b.top >= 48 && b.bottom <= innerHeight; };  // 48：上に固定されるタブ欄
+// 「もっと見る」をキーボードで選んでいるとき：続きが出たら（押した・自動の読み込み）、新しく出た最初の記事の見出しへ。
+// 過去の記事が届いただけの描き直しでは、同じ「もっと見る」のまま。data-more は描いたときの表示件数（shown）
+function keepMoreFocus(btn) {
+  const links = () => [...document.querySelectorAll("#main article")].map(r => r.querySelector("a[data-link]"));
+  const old = new Set(links().map(x => x.dataset.link)), grew = +btn.dataset.more < shown;
+  return () => {
+    const now = links(), next = grew && now[now.findLastIndex(x => old.has(x.dataset.link)) + 1];
+    const el = next || $("#main [data-more]") || now[now.length - 1];
+    if (!el) return;
+    el.focus({ preventScroll:true });
+    if (grew && !inView(el)) el.scrollIntoView({ block:"center", behavior:"instant" });
   };
 }
 function renderPicksTab() {
