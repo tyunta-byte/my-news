@@ -47,6 +47,26 @@ const shots = process.argv[3];
       await undo.click();
       if ((await stored()).split(',').length !== 1 || !(await stored())) ng('last one not restored');
     }
+    // 登録・解除・「元に戻す」で記事の一覧の高さが変わっても、見ている欄は動かない（スマホは欄が一覧の下）。
+    // Safari のようにブラウザ任せの位置合わせがない場合（none）も確かめる
+    const word = await p.evaluate(() => { localStorage.setItem('muteWords', '[]'); localStorage.setItem('muteSources', '[]'); return latest.filter(i => !i.en && !i.p).flatMap(i => [...titleWords(i.t)])[0]; });
+    for (const anchor of ['auto', 'none']) {
+      await p.reload(); await p.waitForSelector('.hero');
+      await p.addStyleTag({ content: `* { overflow-anchor:${anchor} !important; }` });
+      for (const [form, attr, v] of [['#muteForm', 'data-unmute', word], ['#muteSrcForm', 'data-unmutesrc', src]]) {
+        await p.evaluate(f => document.querySelector(f).scrollIntoView({ block: 'center' }), form); await p.waitForTimeout(200);
+        const st = () => p.evaluate(f => [document.querySelector(f).getBoundingClientRect().top, document.querySelector('main').offsetHeight], form);
+        const s = [await st()], chip = p.locator(`[${attr}="${v}"]`), step = async f => { await f(); await p.waitForTimeout(300); s.push(await st()); };
+        if (form === '#muteForm') await p.fill('#muteIn', v); else await p.selectOption('#muteSrcIn', v);
+        await step(() => p.locator(form + ' button').click());
+        await step(() => chip.click());
+        await step(() => undo.click());
+        await step(() => chip.click());
+        console.log(`[${name}] ${form} (${anchor}) top/main:`, s.map(a => a.map(Math.round).join('/')).join(' '));
+        if (s.some(a => Math.abs(a[0] - s[0][0]) > 2)) ng(`${form} moved (${anchor})`);
+        if (name === 'mobile' && s[1][1] === s[0][1]) ng(`${form}: main height did not change, nothing tested`);
+      }
+    }
     await c.close();
   }));
   await b.close();

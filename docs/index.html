@@ -1835,11 +1835,16 @@ $("#compact").addEventListener("change", e => { compact = e.target.checked; stor
 $("#savedTabs").addEventListener("change", e => { savedTabs = e.target.checked; store.set("savedTabs", savedTabs); renderTabs(); });
 $("#smallThumb").addEventListener("change", e => { smallThumb = e.target.checked; store.set("smallThumb", smallThumb); applySmallThumb(); render(); });
 
+// サイドバーの欄はスマホでは記事の一覧の下にあるので、描き直し（fn）で一覧の高さが変わっても、見えている欄（sel）の位置を保つ
+function keepAt(sel, fn) {
+  const { top, bottom } = $(sel).getBoundingClientRect(); fn();
+  if (bottom > 0 && top < innerHeight) window.scrollBy(0, $(sel).getBoundingClientRect().top - top);
+}
 // ミュートの語（isSrc なら媒体）を × で解除する。トーストの「元に戻す」で元の位置へ戻す
 function unmute(btn, v, isSrc) {
   const get = () => isSrc ? mutedSrc : muted, box = isSrc ? "#muteSrcList" : "#muteList";
   const put = list => { if (isSrc) mutedSrc = list; else muted = list;
-    store.set(isSrc ? "muteSources" : "muteWords", list); shown = 30; render(); renderSide(); };
+    store.set(isSrc ? "muteSources" : "muteWords", list); shown = 30; keepAt(box, () => { render(); renderSide(); }); };
   const at = get().indexOf(v); if (at < 0) return;
   const after = get().slice(at + 1), ch = [...v], byKey = document.activeElement === btn && btn.matches(":focus-visible");
   put(get().filter(x => x !== v));
@@ -1851,9 +1856,7 @@ function unmute(btn, v, isSrc) {
 // お気に入りの媒体をサイドバー（スマホは一覧の下）の欄の × で外す。トーストの「元に戻す」で元の位置へ戻す
 function unfav(btn, s) {
   const at = favSrc.indexOf(s); if (at < 0) return;
-  // スマホでは欄が記事の一覧の下にあるので、描き直しで一覧の高さが変わっても、見えている欄の位置を保つ
-  const top = () => $("#favSrcList").getBoundingClientRect().top;
-  const put = list => { const y = top(); setFav(list); render(); renderSide(); if (y > 0 && y < innerHeight) window.scrollBy(0, top() - y); };
+  const put = list => keepAt("#favSrcList", () => { setFav(list); render(); renderSide(); });
   const after = favSrc.slice(at + 1), ch = [...s], byKey = document.activeElement === btn && btn.matches(":focus-visible");
   put(favSrc.filter(x => x !== s));
   if (byKey) { const xs = document.querySelectorAll("#favSrcList button"); (xs[Math.min(at, xs.length - 1)] || $("#favBox .fold-btn")).focus(); }  // キーボードで押したら次の媒体へ（最後の1つなら、欄の見出しのボタンへ）
@@ -1866,14 +1869,14 @@ $("#muteForm").addEventListener("submit", e => {
   const add = $("#muteIn").value.normalize("NFKC").split(/[\s,、]+/).map(w => w.trim()).filter(w => w && !muted.some(m => nz(m) === nz(w)));
   $("#muteIn").value = "";
   if (!add.length) return;
-  muted = [...muted, ...new Set(add)].slice(0, 100); store.set("muteWords", muted); shown = 30; render(); renderSide();
+  muted = [...muted, ...new Set(add)].slice(0, 100); store.set("muteWords", muted); shown = 30; keepAt("#muteForm", () => { render(); renderSide(); });
 });
 
 $("#muteSrcForm").addEventListener("submit", e => {
   e.preventDefault();
   const s = $("#muteSrcIn").value;
   if (!s || mutedSrc.includes(s)) return;
-  mutedSrc = [...mutedSrc, s].slice(0, 100); store.set("muteSources", mutedSrc); shown = 30; render(); renderSide();
+  mutedSrc = [...mutedSrc, s].slice(0, 100); store.set("muteSources", mutedSrc); shown = 30; keepAt("#muteSrcForm", () => { render(); renderSide(); });
   toast(`${s} をミュートしました`);
 });
 
