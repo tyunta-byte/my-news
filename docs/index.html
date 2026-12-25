@@ -1575,11 +1575,29 @@ function cleanOldPicks() {
 }
 // マイピックの上のボタン（すべて／未読／読了・並び順・整理・書き出し）をキーボードで使っているとき、描き直しで選択位置が消えないよう同じものへ戻す。
 // 「古い読了を整理」のように押すと消えるボタンのあとは、いま選ばれている絞り込みへ。マウス・指の操作では何もしない
+// 記事の中のボタン（⏰ 今日中・📝 メモなど）は keepPickRowFocus
 function keepPickFocus() {
   const a = document.activeElement;
+  if (a?.closest("#pickbody article")) return keepPickRowFocus(a);
   if (!a?.closest("#pickbody .pickview") || !a.matches(":focus-visible")) return () => {};
   const k = a.getAttributeNames().find(n => n.startsWith("data-")), sel = `[${k}="${CSS.escape(a.getAttribute(k))}"]`;
   return () => ($("#pickbody .pickview " + sel) || $("#pickbody .pickview .on"))?.focus({ preventScroll:true });
+}
+// 記事の中のボタンは、並びが変わっても同じ記事の同じボタンへ。メモの「保存」「やめる」など閉じると消えるものは「📝 メモ」へ、
+// 記事ごと一覧から消えたときは同じ位置に来た記事の同じボタンへ。「今日中」で上へ移るなど画面の外に出たら、見える所まで動かす
+function keepPickRowFocus(a) {
+  if (!a.matches(":focus-visible")) return () => {};
+  const rows = () => [...document.querySelectorAll("#pickbody article")], linkOf = r => r.querySelector("a[data-link]").dataset.link;
+  const seen = el => { const b = el.getBoundingClientRect(); return b.top >= 48 && b.bottom <= innerHeight; };  // 48：上に固定されるタブ欄
+  const row = a.closest("article"), l = linkOf(row), at = rows().indexOf(row), was = seen(a);
+  const k = a.getAttributeNames().find(n => n.startsWith("data-"));
+  return () => {
+    const list = rows(), to = list.find(r => linkOf(r) === l) || list[Math.min(at, list.length - 1)];
+    const el = to ? to.querySelector(`[${k}]`) || to.querySelector(k.startsWith("data-memo") ? "[data-memo]" : "a[data-link]") : $("#pickbody .pickview .on");
+    if (!el) return;
+    el.focus({ preventScroll:true });
+    if (was && !seen(el)) el.scrollIntoView({ block:"center", behavior:"instant" });
+  };
 }
 function renderPicksTab() {
   const n = picks.length, refocus = keepPickFocus();
@@ -2004,6 +2022,8 @@ document.addEventListener("click", e => {
   if (me) { memoEdit = me.dataset.memo; render();
     const ta = [...document.querySelectorAll("[data-memoinput]")].find(x => x.dataset.memoinput === memoEdit);
     if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } return; }
+  // iPhone はボタンを押しても入力欄が選ばれたままなので、指・マウスで押したときは外す（キーボードのときだけ選択位置を「📝 メモ」へ戻す）
+  if (e.detail && e.target.closest(".memoed button")) document.activeElement?.closest("[data-memoinput]")?.blur();
   const ms = e.target.closest("[data-memosave]");
   if (ms) { const ta = ms.closest(".memoed").querySelector("textarea"); saveMemo(ms.dataset.memosave, ta.value); return; }
   const md = e.target.closest("[data-memodel]");

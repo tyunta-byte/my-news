@@ -1,4 +1,4 @@
-// マイピックの上のボタンをキーボードで使ったあと、選択位置が残ることの確認：node tests/pickfocus.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
+// マイピックの上のボタンや記事の中のボタンをキーボードで使ったあと、選択位置が残ることの確認：node tests/pickfocus.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
 const { chromium, devices } = require('playwright');
 const url = process.argv[2] || 'http://localhost:8765/';
 const shots = process.argv[3];
@@ -48,6 +48,27 @@ const shots = process.argv[3];
     await p.evaluate(() => document.activeElement.blur());
     await mark(); await p.locator('[data-pickview="all"]').click(); await redrawn();
     if (await p.evaluate(() => document.activeElement !== document.body)) ng(`focus after a mouse click: ${await who()}`);
+    // 記事の中のボタン：同じ記事の同じボタンに残る（「今日中」で記事が上へ移っても、画面の中に見える）
+    const P = n => `https://example.com/p${n}`, inView = () => p.evaluate(() => { const b = document.activeElement.getBoundingClientRect(); return b.top >= 48 && b.bottom <= innerHeight; });
+    await press(`[data-today="${P(3)}"]`);
+    if (await p.locator('#pickbody article a[data-link]').first().getAttribute('data-link') !== P(3)) ng('today did not move the pick up');
+    if (!await inView()) ng('focused button is off screen after moving up');
+    if (shots) await p.screenshot({ path: `${shots}/${name}-pickrow.png` });
+    await press(`[data-today="${P(3)}"]`);
+    // メモ：開くと入力欄へ。保存・やめる・Ctrl+Enter・Esc・消す のあとは、その記事の「📝 メモ」へ
+    const memo = `[data-memo="${P(2)}"]`, open = async () => { await press(memo, '[data-memoinput]'); };
+    await open(); await p.keyboard.type('あとで'); await press('[data-memosave]', memo);
+    if (await p.locator('#pickbody .memo').innerText() !== '📝 あとで') ng('memo not saved');
+    await open(); await press('[data-memocancel]', memo, 'Space');
+    await open(); await press('[data-memoinput]', memo, 'Escape');
+    await open(); await press('[data-memoinput]', memo, 'Control+Enter');
+    await open(); await press('[data-memodel]', memo);
+    // ピックを外して記事が消えたら、同じ位置に来た記事の同じボタンへ
+    const order = await p.locator('#pickbody article [data-pick]').evaluateAll(x => x.map(b => b.dataset.pick));
+    await press(`#pickbody [data-pick="${order[0]}"]`, `#pickbody [data-pick="${order[1]}"]`);
+    // マウス・指で保存したときは選択位置を付けない
+    await p.locator(memo).click(); await p.keyboard.type('x'); await mark(); await p.locator('[data-memosave]').click(); await redrawn();
+    if (await p.evaluate(() => document.activeElement !== document.body)) ng(`focus after saving a memo by mouse: ${await who()}`);
     // 絞り込み欄で打っている間は絞り込み欄のまま
     await p.locator('[data-pickq]').focus(); await mark(); await p.keyboard.type('1'); await redrawn();
     if (!await at('[data-pickq]')) ng(`typing → ${await who()}`);
