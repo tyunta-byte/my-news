@@ -61,6 +61,17 @@ const shots = process.argv[3];
     if (await go.count()) ng('go button remains with no favorites');
     await undo.click();
     if (await stored() !== src) ng('last one not restored');
+    // 媒体名を押すと、その媒体だけの一覧が先頭から開く（お気に入りは外れない）。名前と × は重ならず、× は指で押せる大きさ
+    const nm = p.locator(`#favSrcList [data-isrc="${src}"]`), a = await nm.boundingBox(), d = await x(src).boundingBox();
+    if (a.x + a.width > d.x + 1 || d.width < 32 || d.height < 32 || d.x + d.width > await p.evaluate(() => innerWidth)) ng(`chip layout ${JSON.stringify([a, d])}`);
+    if (shots) { await p.locator('#favBox').scrollIntoViewIfNeeded(); await p.locator('#favBox').screenshot({ path: `${shots}/${name}-favchip.png` }); }
+    await nm.click(); await p.waitForFunction(() => !document.querySelector('#main .loading'));
+    await p.waitForSelector('#main article');
+    const o = await p.evaluate(s => ({ f: srcFilter, tab, y: scrollY, head: document.querySelector('#main').textContent.includes(`🗞 ${s} の記事`), n: lastSearch.items.length, only: lastSearch.items.every(i => i.s === s) }), src);
+    console.log(`[${name}] fav source list:`, JSON.stringify(o));
+    if (o.f !== src || o.tab !== 'all' || o.y > 0 || !o.head || !o.n || !o.only) ng('source list not opened');
+    if (await stored() !== src) ng('favorite removed by opening the list');
+    if (shots) await p.screenshot({ path: `${shots}/${name}-favopen.png` });
     await c.close();
   }));
   await b.close();

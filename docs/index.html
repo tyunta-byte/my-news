@@ -254,8 +254,12 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .favbtn.on { background:#e64980; color:#fff; }
   .badge.fav { color:#e64980; background:transparent; border:1px solid #e64980; }
   #favNote { margin:8px 0 0; }
-  .chips.fav button { display:inline-flex; align-items:center; gap:4px; }
-  .chips.fav button b { color:var(--sub); font-weight:400; }
+  /* 1つの札を2つのボタンに分ける：媒体名＝その媒体の記事の一覧、×＝お気に入りから外す */
+  .chips.fav .fchip { display:inline-flex; max-width:100%; }
+  .chips.fav button { min-height:32px; }
+  .chips.fav .go { min-width:0; border-radius:999px 0 0 999px; text-align:left; overflow-wrap:anywhere; }
+  .chips.fav .x { flex:none; min-width:34px; padding:4px 10px 4px 8px; border-left:0; border-radius:0 999px 999px 0; color:var(--sub); }
+  @media (hover:hover) { .chips.fav button:hover { border-color:var(--pick); color:var(--pick); } .chips.fav .x:hover { box-shadow:-1px 0 0 var(--pick); } }
   .badge.cov { color:#fff; background:#364fc7; border:0; cursor:pointer; font:inherit; font-size:11px; font-weight:700; }
   .badge.hb { color:#00a4de; border:1px solid #00a4de; }
   .badge.tp { color:#c92a2a; border:1px solid #c92a2a; }
@@ -1719,8 +1723,9 @@ function renderSide() {
   const msrc = [...new Set(latest.map(i => i.s))].filter(s => !mutedSrc.includes(s)).sort((a, b) => a.localeCompare(b, "ja"));
   $("#muteSrcIn").innerHTML = '<option value="">媒体を選んでミュート…</option>' + msrc.map(s => `<option>${esc(s)}</option>`).join("");
   $("#favCount").textContent = favSrc.length ? `${favSrc.length}媒体` : "";
-  $("#favSrcList").innerHTML = favSrc.map(s => `<button data-unfav="${esc(s)}" aria-label="${esc(s)} をお気に入りから外す">♥ ${esc(s)} <b>×</b></button>`).join("");
-  $("#favNote").textContent = favSrc.length ? "この媒体の記事に ♥ をつけ、注目度順で少し上に出します"
+  $("#favSrcList").innerHTML = favSrc.map(s => `<span class="fchip"><button class="go" data-isrc="${esc(s)}" title="「${esc(s)}」の記事を一覧で見る">♥ ${esc(s)}</button>` +
+    `<button class="x" data-unfav="${esc(s)}" title="お気に入りから外す" aria-label="${esc(s)} をお気に入りから外す">×</button></span>`).join("");
+  $("#favNote").textContent = favSrc.length ? "媒体名を押すとその媒体の記事の一覧、× で外します。この媒体の記事には ♥ をつけ、注目度順で少し上に出します"
     : "記事の「⋯」から媒体をお気に入りにすると、その記事に ♥ をつけ注目度順で少し上に出します";
   $("#muteSrcList").innerHTML = mutedSrc.map(s => `<button data-unmutesrc="${esc(s)}" aria-label="${esc(s)} のミュートを解除">📰 ${esc(s)} <b>×</b></button>`).join("");
   const hidden = latest.filter(isMuted).length;
@@ -1859,7 +1864,7 @@ function unfav(btn, s) {
   const put = list => keepAt("#favSrcList", () => { setFav(list); render(); renderSide(); });
   const after = favSrc.slice(at + 1), ch = [...s], byKey = document.activeElement === btn && btn.matches(":focus-visible");
   put(favSrc.filter(x => x !== s));
-  if (byKey) { const xs = document.querySelectorAll("#favSrcList button"); (xs[Math.min(at, xs.length - 1)] || $("#favBox .fold-btn")).focus(); }  // キーボードで押したら次の媒体へ（最後の1つなら、欄の見出しのボタンへ）
+  if (byKey) { const xs = document.querySelectorAll("#favSrcList [data-unfav]"); (xs[Math.min(at, xs.length - 1)] || $("#favBox .fold-btn")).focus(); }  // キーボードで押したら次の媒体へ（最後の1つなら、欄の見出しのボタンへ）
   toast(`「${ch.length > 7 ? ch.slice(0, 6).join("") + "…" : s}」を外しました`, { label:"元に戻す", fn: () => {
     if (favSet.has(s)) return;  // その間に登録し直していたら何もしない
     const k = favSrc.findIndex(x => after.includes(x)), a = [...favSrc]; a.splice(k < 0 ? a.length : k, 0, s); put(a); } });
