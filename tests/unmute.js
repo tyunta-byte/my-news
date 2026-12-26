@@ -49,6 +49,17 @@ const shots = process.argv[3];
       await undo.click();
       if ((await stored()).split(',').length !== 1 || !(await stored())) ng('last one not restored');
     }
+    // 札ごとに、直近の記事のうち当てはまる件数が出る。当てはまらない語は 0件（薄い色）。画面の幅に収まる
+    const chipW = await p.evaluate(s => { const w = latest.filter(i => !i.en && !i.p).flatMap(i => [...titleWords(i.t)])[0];
+      localStorage.setItem('muteWords', JSON.stringify([w, 'とても長いミュートワードのテスト用の語', 'zzz先'])); localStorage.setItem('muteSources', JSON.stringify([s])); return w; }, src);
+    await p.reload(); await p.waitForSelector('.hero');
+    const want = await p.evaluate(([w, s]) => [latest.filter(i => has(i._h, nz(w))).length, 0, 0, latest.filter(i => i.s === s).length].map(n => n.toLocaleString() + '件').join(), [chipW, src]);
+    const chips = await p.locator('#muteBox .chips button').evaluateAll(l => l.map(x => ({ n: x.querySelector('small').textContent, zero: x.querySelector('small').className === 'zero', aria: x.getAttribute('aria-label'), r: x.getBoundingClientRect().right })));
+    console.log(`[${name}] mute chips:`, chips.map(x => x.n).join());
+    if (chips.map(x => x.n).join() !== want || /^0件|,0件$/.test(want)) ng(`chip counts: ${chips.map(x => x.n)} / ${want}`);
+    if (chips.some(x => x.zero !== (x.n === '0件') || !x.aria.includes(x.n) || x.r > p.viewportSize().width)) ng(`chips: ${JSON.stringify(chips)}`);
+    await p.locator('#muteBox').evaluate(e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200);
+    if (shots) await p.screenshot({ path: `${shots}/${name}-mutechips.png` });
     // 登録すると隠れた件数と「元に戻す」が出て、押すと登録前に戻る。画面の幅に収まる
     const w1 = await p.evaluate(() => { localStorage.setItem('muteWords', '["zzz先"]'); localStorage.setItem('muteSources', '[]'); return latest.filter(i => !i.en && !i.p).flatMap(i => [...titleWords(i.t)])[0]; });
     await p.reload(); await p.waitForSelector('.hero');

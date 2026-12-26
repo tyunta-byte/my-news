@@ -515,6 +515,8 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .mute input { flex:1; min-width:0; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font-size:13px; }
   .mute .chips button { display:inline-flex; align-items:center; gap:4px; }
   .mute .chips button b { color:var(--sub); font-weight:400; }
+  .mute .chips button small { flex:none; margin-left:0; }
+  .mute .chips button small.zero { color:var(--sub); font-weight:400; }
   details summary { cursor:pointer; }
   details ul { margin:6px 0 0; padding-left:18px; max-height:240px; overflow:auto; }
   /* 取得元の状態（status.json）：失敗している取得元を上に */
@@ -1785,7 +1787,10 @@ function renderSide() {
     .map(([w, n]) => `<button data-q="${esc(w)}">#${esc(w)}<small>${n}</small></button>`).join("");
 
   $("#muteCount").textContent = [muted.length ? `${muted.length}語` : "", mutedSrc.length ? `${mutedSrc.length}媒体` : ""].filter(Boolean).join("・");
-  $("#muteList").innerHTML = muted.map(w => `<button data-unmute="${esc(w)}" aria-label="${esc(w)} のミュートを解除">${esc(w)} <b>×</b></button>`).join("");
+  // 札ごとに、直近の記事のうち当てはまる件数を出す（ほかの語・媒体と重なる分も数える）。効いていない語や広すぎる語を見直せるように
+  const muteChip = (attr, v, icon, hit) => { const n = latest.filter(hit).length.toLocaleString();
+    return `<button ${attr}="${esc(v)}" title="直近の記事 ${n}件が当てはまります。押すとミュートを解除" aria-label="${esc(v)}（直近 ${n}件）のミュートを解除">${icon}${esc(v)} <small${n === "0" ? ' class="zero"' : ""}>${n}件</small> <b>×</b></button>`; };
+  $("#muteList").innerHTML = muted.map(w => { const z = nz(w); return muteChip("data-unmute", w, "", i => has(i._h, z)); }).join("");
   const msrc = [...new Set(latest.map(i => i.s))].filter(s => !mutedSrc.includes(s)).sort((a, b) => a.localeCompare(b, "ja"));
   $("#muteSrcIn").innerHTML = '<option value="">媒体を選んでミュート…</option>' + msrc.map(s => `<option>${esc(s)}</option>`).join("");
   $("#favCount").textContent = favSrc.length ? `${favSrc.length}媒体` : "";
@@ -1793,9 +1798,9 @@ function renderSide() {
     `<button class="x" data-unfav="${esc(s)}" title="お気に入りから外す" aria-label="${esc(s)} をお気に入りから外す">×</button></span>`).join("");
   $("#favNote").textContent = favSrc.length ? "媒体名を押すとその媒体の記事の一覧、× で外します。この媒体の記事には ♥ をつけ、注目度順で少し上に出します"
     : "記事の「⋯」から媒体をお気に入りにすると、その記事に ♥ をつけ注目度順で少し上に出します";
-  $("#muteSrcList").innerHTML = mutedSrc.map(s => `<button data-unmutesrc="${esc(s)}" aria-label="${esc(s)} のミュートを解除">📰 ${esc(s)} <b>×</b></button>`).join("");
+  $("#muteSrcList").innerHTML = mutedSrc.map(s => muteChip("data-unmutesrc", s, "📰 ", i => i.s === s)).join("");
   const hidden = latest.filter(isMuted).length;
-  $("#muteNote").textContent = muteN() || hiddenArts.length ? `直近の記事のうち ${hidden.toLocaleString()}件を非表示中（マイピックには表示されます）`
+  $("#muteNote").textContent = muteN() || hiddenArts.length ? `直近の記事のうち ${hidden.toLocaleString()}件を非表示中（マイピックには表示されます）${muteN() ? "。札の数字は、それぞれに当てはまる直近の記事の件数です" : ""}`
     : "登録した語を含む記事や、選んだ媒体の記事は、一覧や検索結果に表示しません";
   $("#hiddenNote").innerHTML = hiddenArts.length
     ? `🙈 ⋯ メニューで隠した記事 ${hiddenArts.length.toLocaleString()}件 <span class="hidacts"><button class="btn" data-hidlist aria-expanded="${!!hidShown}">${hidShown ? "一覧を閉じる" : "一覧を見る"}</button>` +
