@@ -270,7 +270,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .badge.tp { color:#c92a2a; border:1px solid #c92a2a; }
   .badge.done { color:var(--pick); border:1px solid var(--pick); }
   .pickview { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 10px; }
-  .pickview .exp { margin-left:auto; }
+  .pickview .exp { margin-left:auto; display:flex; gap:8px; }
   .pickview .clean { margin-left:auto; }
   .pickview .clean + .exp { margin-left:0; }
   .pickview select { background:var(--bg); color:inherit; border:1px solid var(--line); border-radius:6px; padding:5px 6px; font-size:13px; }
@@ -1067,19 +1067,28 @@ function importSettings() {
 }
 $("#bkOut").addEventListener("click", exportSettings);
 $("#bkIn").addEventListener("click", importSettings);
+// Markdown に入れる文字とリンク：記号が書式として働いたり、リンクが途中で切れたりしないように
+const mdEsc = t => String(t).replace(/([\\\[\]<*`])/g, "\\$1"), mdUrl = u => String(u).replace(/[()\s]/g, c => ({ "(":"%28", ")":"%29" })[c] || encodeURIComponent(c));
 // マイピックの書き出し：表示中のピック（すべて／未読／読了・絞り込み欄に従う）を「・見出し（媒体）＋リンク」の形でコピー
-function exportPicks() {
+// fmt が "md" のときは Markdown（見出し＋「- [見出し](リンク)（媒体）」、メモは1段下げた項目）。ジャンルごとのときはジャンル名の見出しで区切る
+function exportPicks(fmt) {
   const items = sortPicks(pickQueryFilter(picks).filter(i => pickView === "all" || (pickView === "done") === read.has(i.l)));
   if (!items.length) return;
-  const head = `マイピック（${items.length}件・${new Date().toLocaleDateString("ja-JP")}）`;
-  const line = i => `・${i.t}${i.s ? `（${i.s}）` : ""}\n  ${i.l}${i.m ? `\n  メモ：${i.m.replace(/\s*\n\s*/g, " ／ ")}` : ""}`;
-  if (pickSort === "genre") { // ジャンルごとのときは【ジャンル名】の見出しで区切る
-    const out = [head]; let prev = null;
-    for (const i of items) { const r = pickGenreRank(i); if (r !== prev) { const g = gOf(i); out.push("", `【${g.id === "other" ? "その他" : g.name}】`); prev = r; } out.push(line(i)); }
-    copyText(out.join("\n"), `${items.length}件の見出しとリンクをジャンルごとにコピーしました`); return;
+  const md = fmt === "md", byGenre = pickSort === "genre";
+  const line = i => {
+    const src = i.s ? `（${md ? mdEsc(i.s) : i.s}）` : "", memo = i.m ? i.m.replace(/\s*\n\s*/g, " ／ ") : "";
+    return md ? `- [${mdEsc(i.t)}](${mdUrl(i.l)})${src}${memo ? `\n  - メモ：${mdEsc(memo)}` : ""}`
+      : `・${i.t}${src}\n  ${i.l}${memo ? `\n  メモ：${memo}` : ""}`;
+  };
+  const out = [`${md ? "## " : ""}マイピック（${items.length}件・${new Date().toLocaleDateString("ja-JP")}）`];
+  if (!byGenre) out.push("");
+  let prev = null;
+  for (const i of items) {
+    const r = pickGenreRank(i);
+    if (byGenre && r !== prev) { const g = gOf(i), n = g.id === "other" ? "その他" : g.name; out.push("", ...(md ? [`### ${n}`, ""] : [`【${n}】`])); prev = r; }
+    out.push(line(i));
   }
-  copyText([head, "", ...items.map(i => `・${i.t}${i.s ? `（${i.s}）` : ""}\n  ${i.l}${i.m ? `\n  メモ：${i.m.replace(/\s*\n\s*/g, " ／ ")}` : ""}`)].join("\n"),
-    `${items.length}件の見出しとリンクをコピーしました`);
+  copyText(out.join("\n"), md ? `${items.length}件を${byGenre ? "ジャンルごとに " : " "}Markdown 形式でコピーしました` : `${items.length}件の見出しとリンクを${byGenre ? "ジャンルごとに" : ""}コピーしました`);
 }
 // 検索結果の書き出し：表示中の検索結果（期間・媒体・並び順に従う）を「・見出し（媒体・日付）＋リンク」で最大100件コピー
 // fmt が "md" のときは Markdown（見出し＋「- [見出し](リンク)（媒体・日付）」）
@@ -1091,7 +1100,6 @@ function exportSearch(fmt) {
   const cond = [r.src && `媒体：${r.src}`, pl].filter(Boolean).join("・");
   const head = `${r.q ? `「${r.q}」の検索結果` : r.src ? `${r.src} の記事` : "すべての記事"}（${r.items.length > 100 ? `${r.items.length}件中 上位100件` : `${r.items.length}件`}${cond ? `・${cond}` : ""}・${new Date().toLocaleDateString("ja-JP")}）`;
   if (fmt === "md") {
-    const mdEsc = t => String(t).replace(/([\\\[\]])/g, "\\$1"), mdUrl = u => String(u).replace(/[()\s]/g, c => encodeURIComponent(c));
     copyText([`## ${head}`, "", ...items.map(i => { const m = [i.s, md(i.d)].filter(Boolean).join("・"); return `- [${mdEsc(i.t)}](${mdUrl(i.l)})${m ? `（${m}）` : ""}`; })].join("\n"),
       `${items.length}件を Markdown 形式でコピーしました`);
     return;
@@ -1739,7 +1747,7 @@ function renderPickBody() {
     : !all.length ? `「${esc(pickQ.trim())}」に一致するピックはありません`
     : pickView === "unread" ? "未読のピックはありません 🎉" : "まだ読み終えたピックはありません";
   const memo = i => { const h = memoHtml(i); return ws.length && memoEdit !== i.l && i.m ? `<p class="memo" title="メモ">📝 ${hl(i.m, ws)}</p>` : h; };
-  box.innerHTML = `${picks.length ? `<div class="filters pickview">${b("all", "すべて", all.length)}${b("unread", "未読", nNew)}${b("done", "読了", nDone)}${all.length >= 2 ? `<select data-picksort aria-label="ピックの並び順" title="ピックの並び順">${Object.entries(PICK_SORTS).map(([k, l]) => `<option value="${k}"${pickSort === k ? " selected" : ""}>↕ ${l}</option>`).join("")}</select>` : ""}${(nOld => nOld ? `<button class="btn clean" data-cleanpicks title="開いたことがあり、記事の日付が30日以上前のピックをまとめて外します（メモつき・今日中に読む・最近開いたものは残します。外した後に元に戻せます）">🧹 古い読了 ${nOld}件を整理</button>` : "")(oldDonePicks().length)}${items.length ? `<button class="btn exp" data-exportpicks title="表示中のピックの見出しとリンクをまとめてコピー（メモやメールに貼れます）">📋 書き出し</button>` : ""}</div>` : ""}
+  box.innerHTML = `${picks.length ? `<div class="filters pickview">${b("all", "すべて", all.length)}${b("unread", "未読", nNew)}${b("done", "読了", nDone)}${all.length >= 2 ? `<select data-picksort aria-label="ピックの並び順" title="ピックの並び順">${Object.entries(PICK_SORTS).map(([k, l]) => `<option value="${k}"${pickSort === k ? " selected" : ""}>↕ ${l}</option>`).join("")}</select>` : ""}${(nOld => nOld ? `<button class="btn clean" data-cleanpicks title="開いたことがあり、記事の日付が30日以上前のピックをまとめて外します（メモつき・今日中に読む・最近開いたものは残します。外した後に元に戻せます）">🧹 古い読了 ${nOld}件を整理</button>` : "")(oldDonePicks().length)}${items.length ? `<span class="exp"><button class="btn" data-exportpicks title="表示中のピックの見出しとリンクをまとめてコピー（メモやメールに貼れます）">📋 書き出し</button><button class="btn" data-exportpicks="md" title="同じ内容を Markdown 形式（- [見出し](リンク)）でコピー（メモアプリやブログに貼るとリンクになります）">Ⓜ MD</button></span>` : ""}</div>` : ""}
     <div class="feed">${items.length ? items.map((i, k) => sep(i, k) + (isFolded(i, k) ? "" : rowHtml(i, ws, fu(i) + (read.has(i.l) ? done : "") +
         `<button class="memobtn tdbtn ${isTodayPick(i) ? "on" : ""}" data-today="${esc(i.l)}" aria-pressed="${isTodayPick(i)}" title="${isTodayPick(i) ? "「今日中に読む」を外す" : "今日中に読むピックとして上にまとめる（日付が変わると外れます）"}">⏰<span class="lbl"> 今日中</span></button>` +
         `<button class="memobtn" data-memo="${esc(i.l)}" title="このピックに一言メモを付ける">📝 ${i.m ? "メモを編集" : "メモ"}</button>`, memo(i)))).join("")
@@ -2135,7 +2143,8 @@ document.addEventListener("click", e => {
   if (e.target.closest("[data-pickqclear]")) { pickQ = ""; render(); $("main [data-pickq]")?.focus(); return; }
   const pf = e.target.closest("[data-pickfold]");
   if (pf) { togglePickFold(pf.dataset.pickfold); return; }
-  if (e.target.closest("[data-exportpicks]")) { exportPicks(); return; }
+  const xp = e.target.closest("[data-exportpicks]");
+  if (xp) { exportPicks(xp.dataset.exportpicks); return; }
   const xs = e.target.closest("[data-exportsearch]");
   if (xs) { exportSearch(xs.dataset.exportsearch); return; }
   if (e.target.closest("[data-cleanpicks]")) { cleanOldPicks(); return; }

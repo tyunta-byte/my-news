@@ -306,17 +306,27 @@ const shots = process.argv[3];
     if (tdTop !== td2 || !tdSep.includes('今日中に読む 1件') || tdLs !== 1 || !tdSide.startsWith('⏰') || tdOff) { errors++; console.log(`[${name}] NG: read today`); }
     // マイピックの書き出し：表示中のピックの見出しとリンクがコピーされる
     await p.evaluate(() => { window.__copied = null; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied = t; } } }); } catch (e) {} });
-    await p.locator('[data-exportpicks]').click(); await p.waitForTimeout(150);
+    await p.locator('[data-exportpicks=""]').click(); await p.waitForTimeout(150);
     const cp = await p.evaluate(() => window.__copied || ''), ct = await p.locator('#toast').textContent();
     console.log(`[${name}] export picks:`, JSON.stringify(cp.split('\n').slice(0, 3)), '|', ct);
     if (!cp.startsWith('マイピック（2件') || !cp.includes('\n  メモ：あとで<b>詳しく</b>読む') || (cp.match(/\n  http/g) || []).length !== 2 || !ct.includes('2件')) { errors++; console.log(`[${name}] NG: export picks`); }
+    // Markdown 形式：記号・かっこを含む見出しやリンクも壊れず、メモは1段下げる。ジャンルごとのときは「### ジャンル名」で区切る
+    {
+      const md = async () => { await p.locator('[data-exportpicks="md"]').click(); await p.waitForTimeout(150); return p.evaluate(() => window.__copied || ''); };
+      const m1 = await md(), mt = await p.locator('#toast').textContent();
+      const m2 = await p.evaluate(() => { const o = [picks, pickSort]; pickSort = 'genre';
+        picks = [{ t: '[速報] A*B <b>', l: 'https://example.com/a_(b)', s: 'テスト', g: [], d: '' }]; exportPicks('md'); [picks, pickSort] = o; return window.__copied; });
+      console.log(`[${name}] export picks md:`, JSON.stringify(m1.split('\n').slice(0, 3)), '|', mt, '|', JSON.stringify(m2));
+      if (!m1.startsWith('## マイピック（2件') || (m1.match(/^- \[.+\]\(https?:\/\/[^\s()]+\)/gm) || []).length !== 2 || !m1.includes('\n  - メモ：あとで\\<b>詳しく\\</b>読む') || !mt.includes('2件を Markdown')
+        || !m2.endsWith('\n\n### その他\n\n- [\\[速報\\] A\\*B \\<b>](https://example.com/a_%28b%29)（テスト）')) { errors++; console.log(`[${name}] NG: export picks markdown`); }
+    }
     // マイピックの絞り込み：メモの語で1件に絞れる、一致なしは案内、× で戻る（書き出しも絞り込みに従う）
     await p.locator('main [data-pickq]').fill('ｸﾜｼｸ'); await p.waitForTimeout(100);
     const pq0 = await p.locator('main article').count();
     await p.locator('main [data-pickq]').fill('詳しく'); await p.waitForTimeout(100);
     const pq1 = await p.locator('main article').count(), pqm = await p.locator('main .memo mark').count();
     await p.evaluate(() => { window.__copied = null; });
-    await p.locator('[data-exportpicks]').click(); await p.waitForTimeout(150);
+    await p.locator('[data-exportpicks=""]').click(); await p.waitForTimeout(150);
     const pqc = await p.evaluate(() => window.__copied || '');
     if (shots) await p.screenshot({ path: `${shots}/${name}-pickq.png` });
     await p.locator('main [data-pickqclear]').click(); await p.waitForTimeout(100);
