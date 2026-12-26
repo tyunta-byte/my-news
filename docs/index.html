@@ -213,6 +213,9 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .score { font-size:11px; color:var(--sub); border:1px dashed var(--line); border-radius:3px; padding:0 4px; flex:none; }
   .nohit { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:12px; font-size:14px; line-height:1.8; }
   .nohit a { color:var(--accent); font-weight:700; }
+  .nohit .relax { margin:4px 0 0; }
+  .nohit .relaxb { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 10px; }
+  .nohit .relaxb .btn { min-height:36px; border-color:var(--pick); font-weight:700; }
   .badge { font-size:11px; font-weight:700; border-radius:3px; padding:0 5px; flex:none; }
   .badge.paper { color:#0b7285; border:1px solid #0b7285; }
   .badge.rt { color:var(--sub); border:1px solid currentColor; font-weight:600; }
@@ -1114,13 +1117,13 @@ function rowHtml(i, words, extra, after = "") {
 }
 
 const inTab = i => tab === "all" || (tab === "other" ? !i.g.length : i.g.includes(tab));
-function baseFilter(items) {
-  return items.filter(i => inTab(i) &&
+// drop：外して数える絞り込み（tab＝ジャンル、kind＝論文／ニュース・注目誌）。検索結果が0件のときの案内（relaxOptions）で使う
+function baseFilter(items, drop = {}) {
+  return items.filter(i => (drop.tab || inTab(i)) &&
     ($("#en").checked || !i.en) &&
     (!$("#hideRead").checked || !read.has(i.l)) &&
     !isMuted(i) &&
-    (kind === "all" || (kind === "paper") === !!i.p) &&
-    (!hotOnly || i.hot));
+    (drop.kind || ((kind === "all" || (kind === "paper") === !!i.p) && (!hotOnly || i.hot))));
 }
 function subFilterHtml(pool) {
   if (!pool.some(i => i.p && inTab(i))) return "";
@@ -1370,6 +1373,46 @@ function qSrcHtml(srcCounts, newCounts) {
 }
 const newBadge = i => isNewHit(i) ? '<span class="badge nw" title="前回この語で検索した後に出た記事">NEW</span>' : "";
 
+// 検索結果が0件のとき：かけている絞り込みを1つ外せば見つかる件数をボタンで出す（1つずつでは見つからなければ、まとめて外す）
+// 件数は押したあとの結果と同じ数え方。期間を外す件数は過去の記事をすべて読んでから出すので、読み込み中は null を返す
+const widest = q => q ? "all" : "30d";  // 語がないときに全期間へ戻すと検索の画面を離れるので、30日にする
+function relaxOptions(q, pq, cut) {
+  const on = { period: period !== "all" && period !== widest(q), src: !!srcFilter, tab: tab !== "all", kind: kind !== "all" || hotOnly };
+  const ks = Object.keys(on).filter(k => on[k]);
+  if (!ks.length) return [];
+  if (on.period) {
+    const rest = (archiveIndex || []).filter(d => !dayCache[d.date]);
+    if (rest.length) {
+      Promise.all(rest.map(d => loadDay(d.date))).then(() => { if ($("#q").value.trim() === q && tab !== "picks" && !clusterView && (q || period !== "all")) renderSearch(q); });
+      return null;
+    }
+  }
+  const pool = searchPool(archiveIndex || []).filter(i => matches(i, pq));
+  const wide = q ? "" : new Date(Date.now() - PERIODS["30d"] * 864e5).toISOString();
+  const count = drop => { const hit = baseFilter(pool, drop).filter(i => i.d >= (drop.period ? wide : cut) && (drop.src || !srcFilter || i.s === srcFilter));
+    return sortBy === "pop" ? collapse(hit.sort(byRank)).length : hit.length; };
+  const label = { period: q ? "期間を全期間に" : "期間を30日に", src: "すべての媒体に", tab: "すべてのジャンルに", kind: "論文・ニュースの絞り込みを外す" };
+  const one = ks.map(k => ({ k, label: label[k], n: count({ [k]: true }) })).filter(o => o.n);
+  if (one.length || ks.length < 2) return one;
+  const n = count({ period: true, src: true, tab: true, kind: true });
+  return n ? [{ k: ks.join(" "), label: "絞り込みをすべて外す", n }] : [];
+}
+function relaxHtml(opts) {
+  return opts === null ? '<p class="relax" role="status">絞り込みを外すと見つかるか確認しています…</p>'
+    : `<p class="relax">絞り込みを外すと見つかります：</p><div class="relaxb">${opts.map(o =>
+      `<button class="btn" data-relax="${o.k}">${o.label}（${o.n.toLocaleString()}件）</button>`).join("")}</div>`;
+}
+function relaxSearch(ks, byKey) {
+  const q = $("#q").value.trim();
+  if (ks.includes("period")) period = widest(q);
+  if (ks.includes("src")) srcFilter = "";
+  if (ks.includes("kind")) { kind = "all"; hotOnly = false; }
+  if (ks.includes("tab")) { markSeen(tab); tab = "all"; markSeen(tab); store.set("tab", tab); }
+  shown = 30;
+  // 押したボタンは消えるので、キーボードのときは見つかった最初の記事の見出しへ選択位置を移す
+  Promise.resolve(render()).then(() => { if (byKey) $("#main article a[data-link]")?.focus(); });
+}
+
 let searchSeq = 0, rerenderTimer = null;
 let lastSearch = null;  // 書き出し用：直近に描いた検索結果（絞り込み・並び順を反映済み）
 async function renderSearch(q) {
@@ -1430,6 +1473,7 @@ async function renderSearch(q) {
   const totalSearched = pool.length;
   const mutedN = muteN() ? pool.filter(i => isMuted(i) && (noQuery || matches(i, pq))).length : 0;
 
+  const relax = !items.length && !pending.length ? relaxOptions(q, pq, cut) : [], canRelax = !relax || relax.length > 0;
   const refocus = keepSearchFocus(), refocusRow = keepRowFocus();
   $("#main").innerHTML = `
     <div class="sbox">
@@ -1469,10 +1513,11 @@ async function renderSearch(q) {
         ${q ? `<a href="${gnews}" target="_blank" rel="noopener">Googleニュースでも探す ↗</a>` : ""}</p>
     </div>
     ${subFilterHtml(pool)}
-    ${q && items.length < 5 && !pending.length ? `<div class="nohit">
-      ${items.length ? "ぴったり一致する記事は少なめです。" : "このサイトに集めた記事の中には、すべての語を含む記事がありませんでした。"}<br>
-      ・ワードを減らす／言い換える（例：「週10時間」→「雇用保険」だけ）<br>
-      ・最新の記事を直接探す → <a href="${gnews}" target="_blank" rel="noopener">Googleニュースで「${esc(q)}」を検索 ↗</a></div>` : ""}
+    ${canRelax || q && items.length < 5 && !pending.length ? `<div class="nohit">
+      ${canRelax ? `今の絞り込みに合う記事はありませんでした。${relaxHtml(relax)}`
+        : (items.length ? "ぴったり一致する記事は少なめです。" : "このサイトに集めた記事の中には、すべての語を含む記事がありませんでした。") + "<br>"}
+      ${q ? `・ワードを減らす／言い換える（例：「週10時間」→「雇用保険」だけ）<br>
+      ・最新の記事を直接探す → <a href="${gnews}" target="_blank" rel="noopener">Googleニュースで「${esc(q)}」を検索 ↗</a>` : ""}</div>` : ""}
     ${items.length && !srcFilter && searchView === "src" ? srcGroupsHtml(items, pq.words) : items.length ? `<div class="feed">
       ${sortBy === "pop" ? items.slice(0, shown).map(i => rowHtml(i, pq.words)).join("") : rowsWithDays(items.slice(0, shown), pq.words, q ? newBadge : null)}
       ${items.length > shown ? `<button class="more" data-more="${shown}">もっと見る（残り${(items.length - shown).toLocaleString()}件）</button>` : ""}
@@ -2073,6 +2118,8 @@ document.addEventListener("click", e => {
   if (e.target.closest("[data-hot]")) { hotOnly = !hotOnly; shown = 30; render(); return; }
   const sv2 = e.target.closest("[data-sview]");
   if (sv2) { searchView = sv2.dataset.sview; store.set("searchView", searchView); shown = 30; render(); return; }
+  const rx = e.target.closest("[data-relax]");
+  if (rx) { relaxSearch(rx.dataset.relax.split(" "), rx.matches(":focus-visible")); return; }
   const qs = e.target.closest("[data-qsrc]");
   if (qs) { srcFilter = srcFilter === qs.dataset.qsrc ? "" : qs.dataset.qsrc; shown = 30; render(); return; }
   const as = e.target.closest("[data-allsrc]");
