@@ -49,6 +49,38 @@ const shots = process.argv[3];
     if ((await btns())[0] !== '期間を30日に（6件）') ng(`no query: ${await btns()}`);
     else { await p.locator('[data-relax]').first().click(); await p.waitForTimeout(300);
       if (await total() !== 6 || !(await p.locator('.sbox .head').textContent()).includes('媒体A')) ng('no query: result after the click'); }
+    // 表示設定（英語記事・既読）で隠れているとき：件数つきのボタンで知らせ、押すまで設定は変えない。「元に戻す」で戻る
+    await p.evaluate(() => { const add = (t, l, x) => latest.push({ t, l: 'https://example.com/' + l, s: '媒体A', d: new Date(Date.now() - 5 * 864e5).toISOString(), g: ['life'], _h: t, ...x });
+      for (const k of [1, 2]) add(`設定確認英語 ${k}`, 'se' + k, { en: true });
+      for (const k of [1, 2, 3]) { add(`設定確認既読 ${k}`, 'sr' + k); read.add('https://example.com/sr' + k); }
+      add('設定確認両方', 'sb1', { en: true }); read.add('https://example.com/sb1'); });
+    const setting = (en, hide) => p.evaluate(([en, hide]) => { document.querySelector('#en').checked = en; store.set('en', en); document.querySelector('#hideRead').checked = hide; store.set('hideRead', hide); }, [en, hide]);
+    const now = () => p.evaluate(() => ['en', 'hideRead'].map(k => `${document.querySelector('#' + k).checked}/${store.get(k, false)}`).join(' '));
+    for (const [label, o, q, want, n, after] of [
+      ['english', {}, '設定確認英語', '英語記事も表示する（2件）', 2, 'true/true true/true'],
+      ['read', {}, '設定確認既読', '既読も表示する（3件）', 3, 'false/false false/false'],
+      ['both settings', {}, '設定確認両方', '英語記事も既読も表示する（1件）', 1, 'true/true false/false'],
+      ['filter and setting', { period: '1d' }, '設定確認既読', '絞り込みをすべて外し、既読も表示する（3件）', 3, 'false/false false/false'],
+    ]) {
+      await setting(false, true); await search(o, q); const got = (await btns()).join('|');
+      if (got !== want) { ng(`${label}: buttons "${got}" (want "${want}")`); continue; }
+      if (await now() !== 'false/false true/true') ng(`${label}: setting changed before the click`);
+      const w = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); if (w > 0) ng(`${label}: overflows by ${w}px`);
+      if (shots && label === 'filter and setting') await p.screenshot({ path: `${shots}/${name}-relax-setting.png` });
+      await p.locator('[data-relax]').click(); await p.waitForTimeout(300);
+      if (await total() !== n || await now() !== after) ng(`${label}: ${await total()} results, settings ${await now()} after the click`);
+      if (shots && label === 'both settings') await p.screenshot({ path: `${shots}/${name}-relax-toast.png` });
+      const undo = p.getByRole('button', { name: '元に戻す', exact: true });
+      const out = await undo.evaluate(b => { const t = b.parentElement.getBoundingClientRect(); return t.left < 0 || t.right > innerWidth; }); if (out) ng(`${label}: toast does not fit the screen`);
+      await undo.click(); await p.waitForTimeout(300);
+      if (await total() !== 0 || await now() !== 'false/false true/true') ng(`${label}: not restored (${await now()})`);
+    }
+    // 絞り込みでも設定でも見つかるときは、両方を分けて出す
+    await p.evaluate(() => latest.push({ t: '設定確認英語 最近', l: 'https://example.com/se3', s: '媒体A', d: new Date(Date.now() - 36e5).toISOString(), g: ['life'], en: true, _h: '設定確認英語 最近' }, { t: '設定確認英語 前', l: 'https://example.com/se4', s: '媒体A', d: new Date(Date.now() - 5 * 864e5).toISOString(), g: ['life'], _h: '設定確認英語 前' }));
+    await search({ period: '1d' }, '設定確認英語');
+    if ((await btns()).join('|') !== '期間を全期間に（1件）|英語記事も表示する（1件）') ng(`filter or setting: ${await btns()}`);
+    if (shots) await p.screenshot({ path: `${shots}/${name}-relax-either.png` });
+    await setting(false, false);
     // キーボードで押すと、見つかった最初の記事の見出しへ選択位置が移る
     await search({ period: '1d' }); await p.keyboard.press('Shift'); await p.locator('[data-relax]').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
     if (!await p.evaluate(() => document.activeElement === document.querySelector('#main article a[data-link]'))) ng('focus after Enter');

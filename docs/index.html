@@ -1119,11 +1119,11 @@ function rowHtml(i, words, extra, after = "") {
 }
 
 const inTab = i => tab === "all" || (tab === "other" ? !i.g.length : i.g.includes(tab));
-// drop：外して数える絞り込み（tab＝ジャンル、kind＝論文／ニュース・注目誌）。検索結果が0件のときの案内（relaxOptions）で使う
+// drop：外して数える絞り込み（tab＝ジャンル、kind＝論文／ニュース・注目誌、en＝英語記事を出さない設定、read＝既読を隠す設定）。検索結果が0件のときの案内（relaxOptions）で使う
 function baseFilter(items, drop = {}) {
   return items.filter(i => (drop.tab || inTab(i)) &&
-    ($("#en").checked || !i.en) &&
-    (!$("#hideRead").checked || !read.has(i.l)) &&
+    (drop.en || $("#en").checked || !i.en) &&
+    (drop.read || !$("#hideRead").checked || !read.has(i.l)) &&
     !isMuted(i) &&
     (drop.kind || ((kind === "all" || (kind === "paper") === !!i.p) && (!hotOnly || i.hot))));
 }
@@ -1376,10 +1376,12 @@ function qSrcHtml(srcCounts, newCounts) {
 const newBadge = i => isNewHit(i) ? '<span class="badge nw" title="前回この語で検索した後に出た記事">NEW</span>' : "";
 
 // 検索結果が0件のとき：かけている絞り込みを1つ外せば見つかる件数をボタンで出す（1つずつでは見つからなければ、まとめて外す）
+// 「英語記事も表示」「既読を隠す」の設定で隠れている件数も同じように出す。設定は保存されるので分けて案内し、押したあとも元に戻せる
 // 件数は押したあとの結果と同じ数え方。期間を外す件数は過去の記事をすべて読んでから出すので、読み込み中は null を返す
 const widest = q => q ? "all" : "30d";  // 語がないときに全期間へ戻すと検索の画面を離れるので、30日にする
 function relaxOptions(q, pq, cut) {
-  const on = { period: period !== "all" && period !== widest(q), src: !!srcFilter, tab: tab !== "all", kind: kind !== "all" || hotOnly };
+  const on = { period: period !== "all" && period !== widest(q), src: !!srcFilter, tab: tab !== "all", kind: kind !== "all" || hotOnly,
+    en: !$("#en").checked, read: $("#hideRead").checked };
   const ks = Object.keys(on).filter(k => on[k]);
   if (!ks.length) return [];
   if (on.period) {
@@ -1393,16 +1395,28 @@ function relaxOptions(q, pq, cut) {
   const wide = q ? "" : new Date(Date.now() - PERIODS["30d"] * 864e5).toISOString();
   const count = drop => { const hit = baseFilter(pool, drop).filter(i => i.d >= (drop.period ? wide : cut) && (drop.src || !srcFilter || i.s === srcFilter));
     return sortBy === "pop" ? collapse(hit.sort(byRank)).length : hit.length; };
-  const label = { period: q ? "期間を全期間に" : "期間を30日に", src: "すべての媒体に", tab: "すべてのジャンルに", kind: "論文・ニュースの絞り込みを外す" };
+  const label = { period: q ? "期間を全期間に" : "期間を30日に", src: "すべての媒体に", tab: "すべてのジャンルに", kind: "論文・ニュースの絞り込みを外す",
+    en: "英語記事も表示する", read: "既読も表示する" };
   const one = ks.map(k => ({ k, label: label[k], n: count({ [k]: true }) })).filter(o => o.n);
   if (one.length || ks.length < 2) return one;
-  const n = count({ period: true, src: true, tab: true, kind: true });
-  return n ? [{ k: ks.join(" "), label: "絞り込みをすべて外す", n }] : [];
+  const all = ks => count(Object.fromEntries(ks.map(k => [k, true])));
+  const fs = ks.filter(k => !RELAX_SET.includes(k)), n = all(fs);
+  if (n) return [{ k: fs.join(" "), label: "絞り込みをすべて外す", n }];
+  if (!all(ks)) return [];
+  // 設定も変えないと見つからないとき。変えなくてよい設定は外す
+  let need = ks;
+  for (const k of RELAX_SET) { const less = need.filter(x => x !== k); if (less.length < need.length && all(less)) need = less; }
+  if (all(need.filter(k => RELAX_SET.includes(k)))) need = need.filter(k => RELAX_SET.includes(k));
+  const st = need.filter(k => RELAX_SET.includes(k)), stLabel = st.length > 1 ? "英語記事も既読も表示する" : label[st[0]];
+  return [{ k: need.join(" "), label: need.length > st.length ? "絞り込みをすべて外し、" + stLabel : stLabel, n: all(need) }];
 }
+const RELAX_SET = ["en", "read"];
 function relaxHtml(opts) {
-  return opts === null ? '<p class="relax" role="status">絞り込みを外すと見つかるか確認しています…</p>'
-    : `<p class="relax">絞り込みを外すと見つかります：</p><div class="relaxb">${opts.map(o =>
-      `<button class="btn" data-relax="${o.k}">${o.label}（${o.n.toLocaleString()}件）</button>`).join("")}</div>`;
+  if (opts === null) return '今の絞り込みに合う記事はありませんでした。<p class="relax" role="status">絞り込みを外すと見つかるか確認しています…</p>';
+  const btns = os => `<div class="relaxb">${os.map(o => `<button class="btn" data-relax="${o.k}">${o.label}（${o.n.toLocaleString()}件）</button>`).join("")}</div>`;
+  const isSet = o => o.k.split(" ").some(k => RELAX_SET.includes(k)), fs = opts.filter(o => !isSet(o)), st = opts.filter(isSet);
+  return (fs.length ? `今の絞り込みに合う記事はありませんでした。<p class="relax">絞り込みを外すと見つかります：</p>${btns(fs)}` : "今の設定で表示できる記事はありませんでした。") +
+    (st.length ? `<p class="relax">表示設定で隠れている記事があります（押すと設定が変わり、ほかの一覧にも反映されます）：</p>${btns(st)}` : "");
 }
 function relaxSearch(ks, byKey) {
   const q = $("#q").value.trim();
@@ -1410,6 +1424,10 @@ function relaxSearch(ks, byKey) {
   if (ks.includes("src")) srcFilter = "";
   if (ks.includes("kind")) { kind = "all"; hotOnly = false; }
   if (ks.includes("tab")) { markSeen(tab); tab = "all"; markSeen(tab); store.set("tab", tab); }
+  const st = [["en", "en", true, "英語記事も"], ["read", "hideRead", false, "既読も"]].filter(([k]) => ks.includes(k));
+  const setTo = undo => { for (const [, id, v] of st) { $("#" + id).checked = v !== undo; store.set(id, v !== undo); } };
+  if (st.length) { setTo(false);
+    toast(`${st.map(x => x[3]).join("")}表示します`, { label:"元に戻す", fn: () => { setTo(true); render(); } }); }
   shown = 30;
   // 押したボタンは消えるので、キーボードのときは見つかった最初の記事の見出しへ選択位置を移す
   Promise.resolve(render()).then(() => { if (byKey) $("#main article a[data-link]")?.focus(); });
@@ -1516,7 +1534,7 @@ async function renderSearch(q) {
     </div>
     ${subFilterHtml(pool)}
     ${canRelax || q && items.length < 5 && !pending.length ? `<div class="nohit">
-      ${canRelax ? `今の絞り込みに合う記事はありませんでした。${relaxHtml(relax)}`
+      ${canRelax ? relaxHtml(relax)
         : (items.length ? "ぴったり一致する記事は少なめです。" : "このサイトに集めた記事の中には、すべての語を含む記事がありませんでした。") + "<br>"}
       ${q ? `・ワードを減らす／言い換える（例：「週10時間」→「雇用保険」だけ）<br>
       ・最新の記事を直接探す → <a href="${gnews}" target="_blank" rel="noopener">Googleニュースで「${esc(q)}」を検索 ↗</a>` : ""}</div>` : ""}
