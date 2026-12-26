@@ -1,5 +1,5 @@
 // ⋯ メニューの「既読にする／未読に戻す」の確認：node tests/menuread.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
-const { chromium, devices } = require('playwright');
+const { chromium, devices } = require('./lib/pw');
 const url = process.argv[2] || 'http://localhost:8765/';
 const shots = process.argv[3];
 (async () => {

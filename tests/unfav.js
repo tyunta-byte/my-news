@@ -1,5 +1,5 @@
 // お気に入りの媒体を × で外したときの「元に戻す」の確認：node tests/unfav.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
-const { chromium, devices } = require('playwright');
+const { chromium, devices } = require('./lib/pw');
 const url = process.argv[2] || 'http://localhost:8765/';
 const shots = process.argv[3];
 // パソコン・横向きタブレット（2列になる幅の下限）・スマホ（欄は記事の一覧の下。タブ下の「♥ 媒体」から移る）で確かめる

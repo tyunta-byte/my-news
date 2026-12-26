@@ -1,5 +1,5 @@
 // 一覧・検索結果の記事の中のボタンをキーボードで使ったあと、選択位置が残ることの確認：node tests/rowfocus.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
-const { chromium, devices } = require('playwright');
+const { chromium, devices } = require('./lib/pw');
 const url = process.argv[2] || 'http://localhost:8765/';
 const shots = process.argv[3];
 (async () => {

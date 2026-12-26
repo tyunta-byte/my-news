@@ -1,5 +1,5 @@
 // 「最近開いた記事」の絞り込み・日付の小見出し・1件ずつ消す × の確認：node tests/history.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
-const { chromium, devices } = require('playwright');
+const { chromium, devices } = require('./lib/pw');
 const url = process.argv[2] || 'http://localhost:8765/';
 const shots = process.argv[3];
 (async () => {

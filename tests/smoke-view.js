@@ -1,6 +1,6 @@
 // 画面の動作確認（⋯ メニューからの一覧・ジャンル、ミュート欄、表示の設定、履歴、オフライン）：node tests/smoke-view.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
 // 時間短縮のため smoke*.js に分けて同時に走らせる。ページのエラーが出ないこと、主な操作が動くことを、パソコンとスマホの画面サイズで確かめる
-const { chromium, devices } = require('playwright');
+const { chromium, devices } = require('./lib/pw');
 const url = process.argv[2] || 'http://localhost:8765/';
 const shots = process.argv[3];
 (async () => {
@@ -230,7 +230,7 @@ const shots = process.argv[3];
     if (!hs.length || !hn || hn > 8 || h1 !== hs[0].l || !hs[0].t || !hs[0].s) { errors++; console.log(`[${name}] NG: history not recorded`); }
     if (name === 'mobile') { await p.locator('#quick [data-gohist]').click(); await p.waitForTimeout(600);
       const top = await p.locator('#histBox').evaluate(e => e.getBoundingClientRect().top);
-      if (top < 0 || top > 300) { errors++; console.log(`[${name}] NG: history button did not scroll (${top})`); } }
+      if (top < 46 || top > 300) { errors++; console.log(`[${name}] NG: history button did not scroll (${top})`); } }
     else await p.locator('#histBox').scrollIntoViewIfNeeded();
     if (shots) await p.screenshot({ path: `${shots}/${name}-history.png` });
     await p.locator('[data-histclear]').click(); await p.waitForTimeout(150);

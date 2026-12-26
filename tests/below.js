@@ -1,6 +1,6 @@
 // ⋯ メニューの「この記事より下を既読にする」の確認：node tests/below.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
 // 注目・新着の両方で、押した記事と上の記事は未読のまま、下の記事だけが既読になり、「元に戻す」で戻ることを確かめる
-const { chromium, devices } = require('playwright');
+const { chromium, devices } = require('./lib/pw');
 const url = process.argv[2] || 'http://localhost:8765/';
 const shots = process.argv[3];
 (async () => {

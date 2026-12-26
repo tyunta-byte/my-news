@@ -1,6 +1,6 @@
 // 画面の動作確認（記事の ⋯ メニュー（媒体のミュート・お気に入り・隠す・語のミュート））：node tests/smoke-menu.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
 // 時間短縮のため smoke*.js に分けて同時に走らせる。ページのエラーが出ないこと、主な操作が動くことを、パソコンとスマホの画面サイズで確かめる
-const { chromium, devices } = require('playwright');
+const { chromium, devices } = require('./lib/pw');
 const url = process.argv[2] || 'http://localhost:8765/';
 const shots = process.argv[3];
 (async () => {

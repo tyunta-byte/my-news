@@ -1,5 +1,5 @@
 // m キー（選んでいる記事の既読／未読の切り替え）の確認：node tests/keyread.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
-const { chromium } = require('playwright');
+const { chromium } = require('./lib/pw');
 const url = process.argv[2] || 'http://localhost:8765/';
 const shots = process.argv[3];
 (async () => {

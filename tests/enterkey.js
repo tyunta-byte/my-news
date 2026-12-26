@@ -1,5 +1,5 @@
 // j/k で記事を選んでいるときの Enter の行き先の確認：node tests/enterkey.js http://localhost:8765/
-const { chromium } = require('playwright');
+const { chromium } = require('./lib/pw');
 const url = process.argv[2] || 'http://localhost:8765/';
 (async () => {
   const b = await chromium.launch();

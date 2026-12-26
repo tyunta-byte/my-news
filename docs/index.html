@@ -469,7 +469,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .rank li::before { content:counter(r); font-weight:800; color:var(--pick); min-width:14px; }
   .rank li.small::before { content:none; }
   .rank a { color:inherit; text-decoration:none; } .rank a:hover { color:var(--accent); }
-  #digestBox { scroll-margin-top:56px; }
+  #digestBox, #histBox { scroll-margin-top:56px; }
   /* サイドバーの欄の折りたたみ */
   aside .box[data-fold] > .sec-title { cursor:pointer; user-select:none; }
   aside .box[data-fold] > .sec-title > span:first-child { flex:1; }

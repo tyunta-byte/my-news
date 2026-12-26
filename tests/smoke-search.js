@@ -1,6 +1,6 @@
 // 画面の動作確認（検索（候補・保存した検索・結果の書き出し・媒体ごと・期間・NEW 印・共有））：node tests/smoke-search.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
 // 時間短縮のため smoke*.js に分けて同時に走らせる。ページのエラーが出ないこと、主な操作が動くことを、パソコンとスマホの画面サイズで確かめる
-const { chromium, devices } = require('playwright');
+const { chromium, devices } = require('./lib/pw');
 const url = process.argv[2] || 'http://localhost:8765/';
 const shots = process.argv[3];
 (async () => {
