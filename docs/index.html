@@ -507,6 +507,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .fsz { display:flex; align-items:center; gap:6px; font-size:13px; padding:4px 0; }
   .svsort[hidden] { display:none; }
   .svsort .btn { font-size:12px; }
+  #muteSortBox { padding-bottom:10px; }
   .fsz .btn.on { background:var(--text); border-color:var(--text); color:var(--card); }
   .small { font-size:12px; color:var(--sub); line-height:1.7; }
   .mute form { display:flex; gap:6px; margin-bottom:8px; }
@@ -602,6 +603,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     </div>
     <div class="box mute" id="muteBox" data-fold="mute">
       <p class="sec-title"><span>🔇 ミュート（語・媒体）</span><span id="muteCount"></span></p>
+      <div class="fsz svsort" id="muteSortBox" role="group" aria-label="ミュートの札の並べ替え" hidden><button class="btn" data-mutesort="added">登録した順</button><button class="btn" data-mutesort="count">件数の多い順</button></div>
       <form id="muteForm"><input type="text" id="muteIn" placeholder="見たくない語（例: 芸能 不倫）" enterkeyhint="done" autocomplete="off">
         <button class="btn" type="submit">追加</button></form>
       <div class="chips" id="muteList"></div>
@@ -784,6 +786,7 @@ applySmallThumb();
 let savedTabs = store.get("savedTabs", true) !== false;
 $("#savedTabs").checked = savedTabs;
 // サイドバーの「保存した検索ワード」の並び：saved＝保存した順（最初）、new＝新着のある語を先に（ブラウザに保存）
+let muteSort = store.get("muteSort", "added") === "count" ? "count" : "added";
 let savedSort = store.get("savedSort", "saved") === "new" ? "new" : "saved";
 const THEMES = { auto:"自動", light:"ライト", dark:"ダーク" };
 const THEME_ICON = { auto:"🌗", light:"☀️", dark:"🌙" };
@@ -1039,7 +1042,7 @@ async function copyText(text, okMsg) {
 }
 // 設定の引っ越し：ブラウザに保存した設定を JSON にまとめてコピー／貼り付けた JSON を読み込んで再読み込み
 const BK_KEYS = ["picks", "muteWords", "muteSources", "favSources", "savedSearches", "recentQ", "qSeen", "hiddenArts", "hiddenInfo", "history", "read", "tabSeen", "tabOrder", "tabHidden",
-  "theme", "fontSize", "compact", "smallThumb", "savedTabs", "savedSort", "en", "hideRead", "readLast", "folded", "pickView", "pickSort", "pickFold", "searchView", "browseSort"];
+  "theme", "fontSize", "compact", "smallThumb", "savedTabs", "savedSort", "muteSort", "en", "hideRead", "readLast", "folded", "pickView", "pickSort", "pickFold", "searchView", "browseSort"];
 function exportSettings() {
   const data = {};
   for (const k of BK_KEYS) { try { const v = localStorage.getItem(k); if (v !== null) data[k] = JSON.parse(v); } catch (e) {} }
@@ -1806,9 +1809,14 @@ function renderSide() {
 
   $("#muteCount").textContent = [muted.length ? `${muted.length}語` : "", mutedSrc.length ? `${mutedSrc.length}媒体` : ""].filter(Boolean).join("・");
   // 札ごとに、直近の記事のうち当てはまる件数を出す（ほかの語・媒体と重なる分も数える）。効いていない語や広すぎる語を見直せるように
-  const muteChip = (attr, v, icon, hit) => { const n = latest.filter(hit).length.toLocaleString();
+  const muteChip = (attr, icon) => ([v, cnt]) => { const n = cnt.toLocaleString();
     return `<button ${attr}="${esc(v)}" title="直近の記事 ${n}件が当てはまります。押すとミュートを解除" aria-label="${esc(v)}（直近 ${n}件）のミュートを解除">${icon}${esc(v)} <small${n === "0" ? ' class="zero"' : ""}>${n}件</small> <b>×</b></button>`; };
-  $("#muteList").innerHTML = muted.map(w => { const z = nz(w); return muteChip("data-unmute", w, "", i => has(i._h, z)); }).join("");
+  // 語か媒体が10件以上になったら並べ替えを出す（件数順にした後で減らしても、2件以上あるうちは元に戻せるように残す）。変えるのは見た目の並びだけで、登録の順番はそのまま
+  const canSort = Math.max(muted.length, mutedSrc.length) >= (muteSort === "count" ? 2 : 10);
+  $("#muteSortBox").hidden = !canSort;
+  for (const b of $("#muteSortBox").children) { const on = b.dataset.mutesort === muteSort; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
+  const muteOrder = l => muteSort === "count" ? l.sort((a, b) => b[1] - a[1]) : l;  // 同じ件数どうしは登録した順
+  $("#muteList").innerHTML = muteOrder(muted.map(w => { const z = nz(w); return [w, latest.filter(i => has(i._h, z)).length]; })).map(muteChip("data-unmute", "")).join("");
   const msrc = [...new Set(latest.map(i => i.s))].filter(s => !mutedSrc.includes(s)).sort((a, b) => a.localeCompare(b, "ja"));
   $("#muteSrcIn").innerHTML = '<option value="">媒体を選んでミュート…</option>' + msrc.map(s => `<option>${esc(s)}</option>`).join("");
   $("#favCount").textContent = favSrc.length ? `${favSrc.length}媒体` : "";
@@ -1816,7 +1824,7 @@ function renderSide() {
     `<button class="x" data-unfav="${esc(s)}" title="お気に入りから外す" aria-label="${esc(s)} をお気に入りから外す">×</button></span>`).join("");
   $("#favNote").textContent = favSrc.length ? "媒体名を押すとその媒体の記事の一覧、× で外します。この媒体の記事には ♥ をつけ、注目度順で少し上に出します"
     : "記事の「⋯」から媒体をお気に入りにすると、その記事に ♥ をつけ注目度順で少し上に出します";
-  $("#muteSrcList").innerHTML = mutedSrc.map(s => muteChip("data-unmutesrc", s, "📰 ", i => i.s === s)).join("");
+  $("#muteSrcList").innerHTML = muteOrder(mutedSrc.map(s => [s, latest.filter(i => i.s === s).length])).map(muteChip("data-unmutesrc", "📰 ")).join("");
   const hidden = latest.filter(isMuted).length;
   $("#muteNote").textContent = muteN() || hiddenArts.length ? `直近の記事のうち ${hidden.toLocaleString()}件を非表示中（マイピックには表示されます）${muteN() ? "。札の数字は、それぞれに当てはまる直近の記事の件数です" : ""}`
     : "登録した語を含む記事や、選んだ媒体の記事は、一覧や検索結果に表示しません";
@@ -1941,8 +1949,9 @@ function unmute(btn, v, isSrc) {
     store.set(isSrc ? "muteSources" : "muteWords", list); shown = 30; keepAt(box, () => { render(); renderSide(); }); };
   const at = get().indexOf(v); if (at < 0) return;
   const after = get().slice(at + 1), ch = [...v], byKey = document.activeElement === btn && btn.matches(":focus-visible");
+  const pos = [...document.querySelectorAll(box + " button")].indexOf(btn);  // 件数順に並べているときは登録の順番と違う
   put(get().filter(x => x !== v));
-  if (byKey) { const xs = document.querySelectorAll(box + " button"); (xs[Math.min(at, xs.length - 1)] || $(isSrc ? "#muteSrcIn" : "#muteIn")).focus(); }  // キーボードで押したら次の語へ
+  if (byKey) { const xs = document.querySelectorAll(box + " button"); (xs[Math.min(pos, xs.length - 1)] || $(isSrc ? "#muteSrcIn" : "#muteIn")).focus(); }  // キーボードで押したら次の語へ
   toast(`「${ch.length > 7 ? ch.slice(0, 6).join("") + "…" : v}」を解除しました`, { label:"元に戻す", fn: () => {
     const now = get(); if (now.some(x => isSrc ? x === v : nz(x) === nz(v))) return;  // その間に登録し直していたら何もしない
     const k = now.findIndex(x => after.includes(x)), a = [...now]; a.splice(k < 0 ? a.length : k, 0, v); put(a); } });
@@ -2077,6 +2086,8 @@ document.addEventListener("click", e => {
     if (saved.some(s => s.q === w)) { unsaveSearch(w, "を外しました"); return; }
     if (toast.key === "unsave:" + w) $("#toast").classList.remove("show", "act");  // 保存し直したら、出ている「元に戻す」は用済み
     putSaved([{ q:w, seen:newestD() }, ...saved]); return; }
+  const mso = e.target.closest("[data-mutesort]");
+  if (mso) { muteSort = mso.dataset.mutesort; store.set("muteSort", muteSort); keepAt("#muteSortBox", renderSide); return; }
   const svo = e.target.closest("[data-svsort]");
   if (svo) { savedSort = svo.dataset.svsort; store.set("savedSort", savedSort); renderSide(); return; }
   const us = e.target.closest("[data-unsave]");
