@@ -70,7 +70,7 @@ const shots = process.argv[3];
       else { await p.fill('#muteIn', v); await p.press('#muteIn', 'Enter'); }
       const n = await nHid() - h0, t = await p.locator('#toast').textContent(), r = await p.locator('#toast').boundingBox();
       console.log(`[${name}] mute toast:`, t.replace('\n', ' '));
-      if (!t.includes(n ? `（${n.toLocaleString()}件を隠しました）` : '新しく隠れた記事はありません') || (v.includes(' ') && !t.includes('など2語'))) ng(`mute toast text: ${t} (${n})`);
+      if (!t.includes(n ? `（${n.toLocaleString()}件を隠しました）` : '新しく隠れた記事はありません') || (!isSrc && v.includes(' ') && !t.includes('など2語'))) ng(`mute toast text: ${t} (${n})`);
       if (v !== `${long} zzzc` && !n) ng(`${v} hid nothing`);
       if (r.x < 0 || r.x + r.width > await p.evaluate(() => innerWidth)) ng(`mute toast off screen ${JSON.stringify(r)}`);
       if (!isSrc && await p.evaluate(() => document.activeElement.id === 'muteIn') !== (name === 'desktop')) ng('focus after adding a word');

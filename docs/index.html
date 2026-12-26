@@ -261,6 +261,8 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .chips.fav .fchip { display:inline-flex; max-width:100%; }
   .chips.fav button { min-height:32px; }
   .chips.fav .go { min-width:0; border-radius:999px 0 0 999px; text-align:left; overflow-wrap:anywhere; }
+  .chips.fav .go small { white-space:nowrap; }
+  .chips.fav .go small.zero { color:var(--sub); font-weight:400; }
   .chips.fav .x { flex:none; min-width:34px; padding:4px 10px 4px 8px; border-left:0; border-radius:0 999px 999px 0; color:var(--sub); }
   @media (hover:hover) { .chips.fav button:hover { border-color:var(--pick); color:var(--pick); } .chips.fav .x:hover { box-shadow:-1px 0 0 var(--pick); } }
   .badge.cov { color:#fff; background:#364fc7; border:0; cursor:pointer; font:inherit; font-size:11px; font-weight:700; }
@@ -1820,9 +1822,13 @@ function renderSide() {
   const msrc = [...new Set(latest.map(i => i.s))].filter(s => !mutedSrc.includes(s)).sort((a, b) => a.localeCompare(b, "ja"));
   $("#muteSrcIn").innerHTML = '<option value="">媒体を選んでミュート…</option>' + msrc.map(s => `<option>${esc(s)}</option>`).join("");
   $("#favCount").textContent = favSrc.length ? `${favSrc.length}媒体` : "";
-  $("#favSrcList").innerHTML = favSrc.map(s => `<span class="fchip"><button class="go" data-isrc="${esc(s)}" title="「${esc(s)}」の記事を一覧で見る">♥ ${esc(s)}</button>` +
-    `<button class="x" data-unfav="${esc(s)}" title="お気に入りから外す" aria-label="${esc(s)} をお気に入りから外す">×</button></span>`).join("");
-  $("#favNote").textContent = favSrc.length ? "媒体名を押すとその媒体の記事の一覧、× で外します。この媒体の記事には ♥ をつけ、注目度順で少し上に出します"
+  // 札ごとに、その媒体の直近の記事の件数を出す（ミュートの札と同じ見せ方・同じ数え方）
+  const perSrc = new Map();
+  if (favSrc.length) for (const i of latest) perSrc.set(i.s, (perSrc.get(i.s) || 0) + 1);
+  $("#favSrcList").innerHTML = favSrc.map(s => { const n = (perSrc.get(s) || 0).toLocaleString();
+    return `<span class="fchip"><button class="go" data-isrc="${esc(s)}" title="「${esc(s)}」の記事を一覧で見る（直近の記事 ${n}件）" aria-label="${esc(s)}（直近 ${n}件）の記事を一覧で見る">♥ ${esc(s)} <small${n === "0" ? ' class="zero"' : ""}>${n}件</small></button>` +
+      `<button class="x" data-unfav="${esc(s)}" title="お気に入りから外す" aria-label="${esc(s)} をお気に入りから外す">×</button></span>`; }).join("");
+  $("#favNote").textContent = favSrc.length ? "媒体名を押すとその媒体の記事の一覧、× で外します。数字は直近の記事の件数です。この媒体の記事には ♥ をつけ、注目度順で少し上に出します"
     : "記事の「⋯」から媒体をお気に入りにすると、その記事に ♥ をつけ注目度順で少し上に出します";
   $("#muteSrcList").innerHTML = muteOrder(mutedSrc.map(s => [s, latest.filter(i => i.s === s).length])).map(muteChip("data-unmutesrc", "📰 ")).join("");
   const hidden = latest.filter(isMuted).length;

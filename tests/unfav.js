@@ -35,6 +35,14 @@ const shots = process.argv[3];
       console.log(`[${name}] fav box top:`, y, y1, y2);
       if (Math.abs(y1 - y) > 2 || Math.abs(y2 - y) > 2) ng('fav box moved');
     }
+    // 札ごとに直近の記事の件数が出る。記事のない媒体は 0件（薄い色）。画面の幅に収まる
+    const want = await p.evaluate(l => l.map(s => latest.filter(i => i.s === s).length.toLocaleString() + '件').join(), list);
+    const chips = await p.locator('#favSrcList .go').evaluateAll(l => l.map(e => { const m = e.querySelector('small'); return { n: m.textContent, zero: m.className === 'zero', aria: e.getAttribute('aria-label'), r: e.parentNode.getBoundingClientRect().right }; }));
+    console.log(`[${name}] fav counts:`, chips.map(k => k.n).join());
+    if (chips.map(k => k.n).join() !== want || !/^0件,[1-9].*,0件$/.test(want)) ng(`fav counts: ${chips.map(k => k.n)} / ${want}`);
+    const vw = await p.evaluate(() => innerWidth);
+    if (chips.some(k => k.zero !== (k.n === '0件') || !k.aria.includes(k.n) || k.r > vw)) ng(`fav chips: ${JSON.stringify(chips)}`);
+    if (shots) await p.locator('#favBox').screenshot({ path: `${shots}/${name}-favcount.png` });
     const h0 = await hearts();
     if (!h0) ng('no hearts at start');
     for (const s of list) {
