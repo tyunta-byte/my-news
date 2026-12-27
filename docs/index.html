@@ -737,12 +737,22 @@ function toggleHistPick(btn) {
     });
     [...document.querySelectorAll("#hist [data-histpick]")].find(b => b.dataset.histpick === l)?.focus({ preventScroll:true });
   };
-  if (at < 0) { put([pickOf(searchPool(archiveIndex || []).find(v => v.l === l) || h), ...picks]); toast("★ マイピックに入れました"); return; }
-  const gone = picks[at], after = new Set(picks.slice(at + 1).map(v => v.l));
+  if (at < 0) { if (repick(l)) return;
+    put([pickOf(searchPool(archiveIndex || []).find(v => v.l === l) || h), ...picks]); toast("★ マイピックに入れました"); return; }
+  unpick(at, put);
+}
+// マイピックから外す（履歴の ★ と一覧の「✓ ピック済」で共通）。トーストの「元に戻す」で、メモなども元のまま元の位置へ。put は新しい並びを保存して描き直す関数
+function unpick(at, put) {
+  const gone = picks[at], l = gone.l, after = new Set(picks.slice(at + 1).map(v => v.l));
   put(picks.filter(v => v.l !== l));
-  toast("マイピックから外しました", { label:"元に戻す", fn: () => {  // メモなども元のまま、元の位置へ
+  toast("マイピックから外しました", { label:"元に戻す", key:"unpick:" + l, fn: () => {
     if (isPicked(l)) return;
     const k = picks.findIndex(v => after.has(v.l)), a = [...picks]; a.splice(k < 0 ? a.length : k, 0, gone); put(a); } });
+}
+// 外した直後（「元に戻す」が出ている間）に同じ記事をもう一度ピックしたら、「元に戻す」と同じ扱いにしてメモを失わない
+function repick(l) {
+  const t = $("#toast"); if (!t || toast.key !== "unpick:" + l || !t.classList.contains("show")) return false;
+  t.querySelector("button").click(); return true;
 }
 // 履歴の絞り込み：語（空白区切り）をすべて見出し・媒体に含むものだけ
 const histWords = () => nz($("#histQ").value).split(/\s+/).filter(Boolean);
@@ -2209,11 +2219,11 @@ document.addEventListener("click", e => {
   const sh = e.target.closest("[data-share]");
   if (sh) { shareLink(sh.dataset.stitle, sh.dataset.share); return; }
   const p = e.target.closest("[data-pick]");
-  if (p) { const l = p.dataset.pick;
-    if (isPicked(l)) picks = picks.filter(x => x.l !== l);
-    else { const i = searchPool(archiveIndex || []).find(x => x.l === l);
-           if (i) picks.unshift(pickOf(i)); }
-    store.set("picks", picks); render(); renderSide(); return; }
+  if (p) { const l = p.dataset.pick, at = picks.findIndex(x => x.l === l);
+    const put = list => { picks = list; store.set("picks", picks); render(); renderSide(); };
+    if (at >= 0) unpick(at, put);
+    else if (!repick(l)) { const i = searchPool(archiveIndex || []).find(x => x.l === l); put(i ? [pickOf(i), ...picks] : picks); }
+    return; }
   const um = e.target.closest("[data-unmute]");
   if (um) { unmute(um, um.dataset.unmute, false); return; }
   const us2 = e.target.closest("[data-unmutesrc]");
