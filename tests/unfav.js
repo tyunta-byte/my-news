@@ -66,7 +66,8 @@ const shots = process.argv[3];
       if (f !== (k === 2 ? 'fold' : true)) ng(`focus after key ${k}: ${f}`);
     }
     if (await stored() !== '') ng('not empty after keys');
-    if (await go.count()) ng('go button remains with no favorites');
+    // 0件になっても、スマホのボタンは「♡ 媒体を登録」として残る（追加欄へ移れるように）
+    if (!(await go.textContent()).includes('媒体を登録') || await go.isVisible() !== (name === 'mobile')) ng(`go button with no favorites: ${await go.textContent()}`);
     await undo.click();
     if (await stored() !== src) ng('last one not restored');
     // 媒体名を押すと、その媒体だけの一覧が先頭から開く（お気に入りは外れない）。名前と × は重ならず、× は指で押せる大きさ

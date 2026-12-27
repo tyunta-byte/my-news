@@ -1219,7 +1219,7 @@ function renderQuick(browse) {
     `<button class="${hide ? "on" : ""}" data-toggle="hideRead" aria-pressed="${hide}">既読を隠す</button>` +
     (hist.length ? `<button data-gohist>🕘 履歴</button>` : "") +
     `<button class="${muteN() ? "on" : ""}" data-gomute>🔇 ミュート${muteN() ? `（${muteN()}）` : ""}</button>` +
-    (favSrc.length ? `<button data-gofav aria-label="お気に入りの媒体の一覧へ（${favSrc.length}媒体）">♥ 媒体（${favSrc.length}）</button>` : "") +
+    `<button data-gofav aria-label="${favSrc.length ? `お気に入りの媒体の一覧へ（${favSrc.length}媒体）` : "お気に入りの媒体を選ぶ欄へ"}">${favSrc.length ? `♥ 媒体（${favSrc.length}）` : "♡ 媒体を登録"}</button>` +
     `<button class="${compact ? "on" : ""}" data-compactnext aria-pressed="${compact}">☰ コンパクト</button>` +
     (compact ? "" : `<button class="${smallThumb ? "on" : ""}" data-stnext aria-pressed="${smallThumb}">🖼 写真小</button>`) +
     `<button data-fsnext aria-label="文字サイズを切り替え（いま${FS[fontSize]}）">Aa 文字${FS[fontSize]}</button>` +
