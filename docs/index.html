@@ -514,9 +514,9 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   #muteSortBox, #favSortBox { padding-bottom:10px; }
   .fsz .btn.on { background:var(--text); border-color:var(--text); color:var(--card); }
   .small { font-size:12px; color:var(--sub); line-height:1.7; }
-  .mute form { display:flex; gap:6px; margin-bottom:8px; }
+  .mute form, #favForm { display:flex; gap:6px; margin-bottom:8px; }
   .mute #muteSrcForm { margin-top:4px; }
-  .mute select { flex:1; min-width:0; width:0; background:var(--bg); color:inherit; border:1px solid var(--line); border-radius:6px; padding:5px 6px; font-size:13px; }
+  .mute select, #favForm select { flex:1; min-width:0; width:0; background:var(--bg); color:inherit; border:1px solid var(--line); border-radius:6px; padding:5px 6px; font-size:13px; }
   .mute input { flex:1; min-width:0; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font-size:13px; }
   .mute .chips button { display:inline-flex; align-items:center; gap:4px; }
   .mute .chips button b { color:var(--sub); font-weight:400; }
@@ -631,6 +631,8 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     <div class="box" id="favBox" data-fold="fav">
       <p class="sec-title"><span>♥ お気に入りの媒体</span><span id="favCount"></span></p>
       <div class="fsz svsort" id="favSortBox" role="group" aria-label="お気に入りの媒体の並べ替え" hidden><button class="btn" data-favsort="added">登録した順</button><button class="btn" data-favsort="count">件数の多い順</button></div>
+      <form id="favForm"><select id="favIn" aria-label="お気に入りにする媒体"></select>
+        <button class="btn" type="submit">媒体を追加</button></form>
       <div class="chips fav" id="favSrcList"></div>
       <p class="small" id="favNote"></p>
     </div>
@@ -751,7 +753,8 @@ let recentQ = store.get("recentQ", []);     // 最近検索した語（新しい
 let muted = store.get("muteWords", []);   // 見たくない語（含む記事を隠す）
 let favSrc = store.get("favSources", []);   // お気に入りの媒体（♥ の印をつけ、注目度順で少し上に）
 let favSet = new Set(favSrc);
-const setFav = a => { favSrc = a.slice(0, 50); favSet = new Set(favSrc); store.set("favSources", favSrc); };
+const FAV_MAX = 50, FAV_FULL = `お気に入りにできるのは${FAV_MAX}媒体までです`;
+const setFav = a => { favSrc = a.slice(0, FAV_MAX); favSet = new Set(favSrc); store.set("favSources", favSrc); };
 let mutedSrc = store.get("muteSources", []);  // 見たくない媒体（その媒体の記事を隠す）
 const muteN = () => muted.length + mutedSrc.length;
 let hiddenArts = store.get("hiddenArts", []);  // ⋯ メニューで隠した記事のリンク（新しい順・最大1000件）
@@ -1878,6 +1881,7 @@ function renderSide() {
   $("#muteList").innerHTML = muteOrder(muted.map(w => { const z = nz(w); return [w, latest.filter(i => has(i._h, z)).length]; })).map(muteChip("data-unmute", "")).join("");
   const msrc = [...new Set(latest.map(i => i.s))].filter(s => !mutedSrc.includes(s)).sort((a, b) => a.localeCompare(b, "ja"));
   $("#muteSrcIn").innerHTML = '<option value="">媒体を選んでミュート…</option>' + msrc.map(s => `<option>${esc(s)}</option>`).join("");
+  $("#favIn").innerHTML = '<option value="">媒体を選んで追加…</option>' + msrc.filter(s => !favSet.has(s)).map(s => `<option>${esc(s)}</option>`).join("");  // ミュート中の媒体は出さない（⋯ メニューと同じ）
   $("#favCount").textContent = favSrc.length ? `${favSrc.length}媒体` : "";
   // 札ごとに、その媒体の直近の記事の件数を出す（ミュートの札と同じ見せ方・同じ数え方）
   const perSrc = new Map();
@@ -1887,7 +1891,7 @@ function renderSide() {
     return `<span class="fchip"><button class="go" data-isrc="${esc(s)}" title="「${esc(s)}」の記事を一覧で見る（直近の記事 ${n}件）" aria-label="${esc(s)}（直近 ${n}件）の記事を一覧で見る">♥ ${esc(s)} <small${n === "0" ? ' class="zero"' : ""}>${n}件</small></button>` +
       `<button class="x" data-unfav="${esc(s)}" title="お気に入りから外す" aria-label="${esc(s)} をお気に入りから外す">×</button></span>`; }).join("");
   $("#favNote").textContent = favSrc.length ? "媒体名を押すとその媒体の記事の一覧、× で外します。数字は直近の記事の件数です。この媒体の記事には ♥ をつけ、注目度順で少し上に出します"
-    : "記事の「⋯」から媒体をお気に入りにすると、その記事に ♥ をつけ注目度順で少し上に出します";
+    : "上の欄か記事の「⋯」から媒体をお気に入りにすると、その記事に ♥ をつけ注目度順で少し上に出します";
   $("#muteSrcList").innerHTML = muteOrder(mutedSrc.map(s => [s, latest.filter(i => i.s === s).length])).map(muteChip("data-unmutesrc", "📰 ")).join("");
   const hidden = latest.filter(isMuted).length;
   $("#muteNote").textContent = muteN() || hiddenArts.length ? `直近の記事のうち ${hidden.toLocaleString()}件を非表示中（マイピックには表示されます）${muteN() ? "。札の数字は、それぞれに当てはまる直近の記事の件数です" : ""}`
@@ -2061,6 +2065,16 @@ $("#muteSrcForm").addEventListener("submit", e => {
   if (s && !mutedSrc.includes(s)) addMute([s], true);
 });
 
+// お気に入りの媒体を欄から選んで追加する（記事の ⋯ メニューからと同じ登録）。欄の位置は保つ
+$("#favForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const s = $("#favIn").value, ch = [...s]; if (!s || favSet.has(s)) return;
+  if (favSrc.length >= FAV_MAX) { toast(FAV_FULL); return; }
+  const put = list => keepAt("#favForm", () => { setFav(list); render(); renderSide(); });
+  put([...favSrc, s]);
+  toast(`♥「${ch.length > 7 ? ch.slice(0, 6).join("") + "…" : s}」を追加しました`, { label:"元に戻す", fn: () => put(favSrc.filter(x => x !== s)) });
+});
+
 document.addEventListener("change", e => {
   if (e.target.id === "period") { period = e.target.value; shown = 30; render(); }
   if (e.target.id === "src") { srcFilter = e.target.value; shown = 30; render(); }
@@ -2075,6 +2089,7 @@ document.addEventListener("click", e => {
   // 媒体のお気に入り：登録・解除（トーストの「元に戻す」で取り消し）
   const ifv = e.target.closest("[data-ifav]");
   if (ifv) { const s = ifv.dataset.ifav, before = favSrc;
+    if (!favSet.has(s) && favSrc.length >= FAV_MAX) { toast(FAV_FULL); return; }
     setFav(favSet.has(s) ? favSrc.filter(x => x !== s) : [...favSrc, s]); render(); renderSide();
     toast(favSet.has(s) ? `♥ ${s} をお気に入りにしました` : `${s} をお気に入りから外しました`,
       { label:"元に戻す", fn: () => { setFav(before); render(); renderSide(); } });
