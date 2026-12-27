@@ -1,4 +1,4 @@
-// 「最近開いた記事」の絞り込み・日付の小見出し・1件ずつ消す × の確認：node tests/history.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
+// 「最近開いた記事」の絞り込み・日付の小見出し・1件ずつ消す ×・書き出しの確認：node tests/history.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
 const { chromium, devices } = require('./lib/pw');
 const url = process.argv[2] || 'http://localhost:8765/';
 const shots = process.argv[3];
@@ -25,7 +25,7 @@ const shots = process.argv[3];
     await p.fill('#histQ', 'ai 半導体');
     console.log(`[${name}] history filter:`, await rows(), await cnt());
     if (await rows() !== 2 || await cnt() !== '2／12件' || !await p.locator('#hist mark').count() || await p.locator('#hist b').count()) ng('filter by title');
-    if (await p.locator('#histActs button').count()) ng('buttons shown while filtering');
+    if (await p.locator('[data-histall], [data-histclear]').count() || await p.locator('#histActs button').count() !== 2) ng('buttons while filtering');
     await p.locator('#histBox').evaluate(e => e.scrollIntoView({ block: 'center' }));
     if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) ng('horizontal overflow');
     if (shots) await p.screenshot({ path: `${shots}/${name}-histq.png` });
@@ -60,6 +60,21 @@ const shots = process.argv[3];
     await p.locator('[data-histall]').click(); if (await rows() !== 10 || (await seps()).length !== 3) ng('day headings in full list');
     await p.fill('#histQ', '見出し1'); if ((await seps()).join() !== '昨日' || await rows() !== 2) ng('day headings while filtering');
     await p.fill('#histQ', '該当なしの語'); if ((await seps()).length) ng('day headings without results');
+    if (await p.locator('#histActs button').count()) ng('export shown without results');
+    // 書き出し：8件しか見えていなくても全部を、開いた日（日付）ごとに。Markdown も同じ件数で、記号で崩れない。絞り込み中は一致した分だけ
+    await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied = t; } } }));
+    const copy = async f => { await p.locator(`[data-exporthist="${f}"]`).click(); await p.waitForTimeout(100); return p.evaluate(() => window.__copied); };
+    await p.locator('#histQClear').click(); await p.locator('[data-histall]').click();
+    const txt = await copy(''), md = await copy('md'), n = (s, re) => (s.match(re) || []).length;
+    console.log(`[${name}] history export:`, JSON.stringify(txt.split('\n').slice(0, 5)), '|', await p.locator('#toast').textContent());
+    if (await rows() !== 8 || !txt.startsWith('最近開いた記事（10件・') || n(txt, /^・.+（テスト新聞）\n  https:/gm) !== 10 || n(txt, /^【\d+月\d+日（.）】$/gm) !== 4 || /今日|昨日/.test(txt)) ng(`export text\n${txt}`);
+    if (!md.startsWith('## 最近開いた記事（10件・') || n(md, /^- \[.+\]\(https:[^\s()]+\)（テスト新聞）$/gm) !== 10 || n(md, /^### \d+月\d+日（.）$/gm) !== 4) ng(`export markdown\n${md}`);
+    await p.fill('#histQ', '見出し1');
+    const part = await copy(''); if (!part.startsWith('最近開いた記事（「見出し1」で絞り込み・2件・') || n(part, /^・見出し1 /gm) !== 2 || n(part, /^・/gm) !== 2) ng(`export filtered\n${part}`);
+    await p.evaluate(() => localStorage.setItem('history', JSON.stringify([{ t: '[速報] A*B', l: 'https://example.com/a(1)', s: '', at: 'x' }])));
+    await p.reload(); await p.waitForSelector('.hero');
+    await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied = t; } } }));
+    const odd = await copy('md'); if (!odd.endsWith('### 日付不明\n\n- [\\[速報\\] A\\*B](https://example.com/a%281%29)')) ng(`export odd item\n${odd}`);
     // 行の × で1件だけ消し、トーストの「元に戻す」で元の位置へ戻る（既読の印はそのまま）
     const links = () => p.evaluate(() => JSON.parse(localStorage.getItem('history')).map(h => h.l.replace('https://example.com/h', '')).join());
     const undo = async () => { await p.locator('#toast button').click(); await p.waitForTimeout(100); };
