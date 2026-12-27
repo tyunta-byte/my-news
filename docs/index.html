@@ -1578,8 +1578,11 @@ async function renderSearch(q) {
   const newCounts = {};  // 前回この語で検索した後に出た記事の数（媒体ごと、既読も含む）
   if (q && newMark.since) for (const i of allHits) if (i.d > newMark.since) newCounts[i.s] = (newCounts[i.s] || 0) + 1;
   const nwN = q && sortBy !== "pop" ? items.filter(isNewHit).length : 0;
-  const topSrc = Object.entries(srcCounts).sort((a, b) => b[1] - a[1]).slice(0, 50);
-  if (srcFilter && !topSrc.some(([s]) => s === srcFilter)) topSrc.push([srcFilter, srcCounts[srcFilter] || 0]);
+  // 媒体の選択欄：お気に入りの媒体を上にまとめ（件数が少なくても必ず出す）、ほかは件数の多い順に50まで
+  const srcRank = Object.entries(srcCounts).sort((a, b) => b[1] - a[1]);
+  const favOpt = srcRank.filter(([s]) => favSet.has(s)), topSrc = srcRank.filter(([s]) => !favSet.has(s)).slice(0, 50);
+  if (srcFilter && ![...favOpt, ...topSrc].some(([s]) => s === srcFilter)) (favSet.has(srcFilter) ? favOpt : topSrc).push([srcFilter, srcCounts[srcFilter] || 0]);
+  const srcOpts = l => l.map(([s, n]) => `<option value="${esc(s)}" ${s === srcFilter ? "selected" : ""}>${esc(s)}（${n}）</option>`).join("");
   const gq = encodeURIComponent(q);
   const gnews = `https://news.google.com/search?q=${gq}&hl=ja&gl=JP&ceid=JP:ja`;
   const aliasUsed = pq.groups.filter(g => aliasRaw[g[0]]).map(g => `${g[0]} → ${aliasRaw[g[0]].join("／")}`);
@@ -1606,7 +1609,7 @@ async function renderSearch(q) {
         </select>
         <select id="src">
           <option value="">すべての媒体</option>
-          ${topSrc.map(([s, n]) => `<option value="${esc(s)}" ${s === srcFilter ? "selected" : ""}>${esc(s)}（${n}）</option>`).join("")}
+          ${favOpt.length ? `<optgroup label="♥ お気に入りの媒体">${srcOpts(favOpt)}</optgroup>${topSrc.length ? `<optgroup label="ほかの媒体">${srcOpts(topSrc)}</optgroup>` : ""}` : srcOpts(topSrc)}
         </select>
         <select id="sort">
           <option value="pop" ${sortBy === "pop" ? "selected" : ""}>🔥 注目度順</option>
