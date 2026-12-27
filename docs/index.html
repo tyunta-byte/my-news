@@ -499,6 +499,9 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .hist li > div { flex:1; min-width:0; }
   .hist .x { flex:none; align-self:center; min-width:36px; min-height:36px; margin:-4px -8px -4px -4px; padding:0; background:none; border:0; color:var(--sub); font-size:15px; line-height:1; cursor:pointer; }
   .hist .x:hover { color:var(--accent); }
+  .hist .pk { flex:none; align-self:center; min-width:36px; min-height:36px; margin:-4px 0; padding:0; background:none; border:0; color:var(--sub); font-size:18px; line-height:1; cursor:pointer; }
+  .hist .pk:hover { color:var(--accent); }
+  .hist .pk.on { color:var(--pick); }
   .histq[hidden] { display:none; }
   .rank.hist > li.hsep { padding:10px 0 4px; font-size:12px; font-weight:700; color:var(--sub); }
   .histq input { background:var(--bg); }
@@ -701,13 +704,14 @@ const read = new Set(store.get("read", []));
 // 既読は新しい順に最大1万件まで覚える（「すべて既読」で一度に数千件増えても、前の既読が押し出されにくいように）
 const saveRead = () => store.set("read", [...read].slice(-10000));
 let picks = store.get("picks", []);
-// 最近開いた記事（新しい順に最大50件。{t:見出し, l:リンク, s:媒体, at:開いた時刻}）
+const pickOf = i => ({ t:i.t, l:i.l, s:i.s, d:i.d, en:i.en, g:i.g || [], p:i.p, hot:i.hot });  // ピックとして覚える項目
+// 最近開いた記事（新しい順に最大50件。ピックと同じ項目＋ at:開いた時刻。2026-12-27 より前に開いた分は t・l・s・at だけ）
 let hist = store.get("history", []); if (!Array.isArray(hist)) hist = [];
 let histAll = false;  // 履歴の欄で50件すべてを見せるか（最初は8件）
 function addHist(l) {
   const i = searchPool(archiveIndex || []).find(v => v.l === l) || picks.find(v => v.l === l) || hist.find(v => v.l === l);
   if (!i) return;
-  hist = [{ t:i.t, l:i.l, s:i.s, at:new Date().toISOString() }, ...hist.filter(v => v.l !== l)].slice(0, 50);
+  hist = [{ ...pickOf(i), at:new Date().toISOString() }, ...hist.filter(v => v.l !== l)].slice(0, 50);
   store.set("history", hist); renderHist();
 }
 function ago(iso) {
@@ -715,6 +719,30 @@ function ago(iso) {
   if (m < 1) return "たった今"; if (m < 60) return `${m}分前`;
   const h = Math.round(m / 60); if (h < 24) return `${h}時間前`;
   return new Date(iso).toLocaleDateString("ja-JP", { month:"numeric", day:"numeric" });
+}
+// 履歴の行の ☆／★：押すとその記事をマイピックに入れる／外す（記事が一覧から消えた後でも、履歴に残した内容で入れられる）
+function histPickBtn(h) {
+  const on = isPicked(h.l);
+  return `<button class="pk${on ? " on" : ""}" data-histpick="${esc(h.l)}" aria-pressed="${on}" title="${on ? "マイピックから外す" : "マイピックに入れる"}" aria-label="「${esc(h.t)}」をマイピックに入れる">${on ? "★" : "☆"}</button>`;
+}
+function toggleHistPick(btn) {
+  const l = btn.dataset.histpick, h = hist.find(v => v.l === l), at = picks.findIndex(v => v.l === l); if (!h) return;
+  const put = list => {
+    picks = list; store.set("picks", picks);
+    keepAt("#histBox", () => {
+      if (tab === "picks" && !clusterView) render();
+      else { renderTabs();  // 一覧は描き直さず（開いた「関連する記事」などを残し）、同じ記事のピックのボタンだけ合わせる
+        for (const b of document.querySelectorAll("#main [data-pick]")) if (b.dataset.pick === l) { const on = isPicked(l); b.classList.toggle("on", on); b.textContent = on ? "✓ ピック済" : "＋ ピック"; } }
+      renderSide();
+    });
+    [...document.querySelectorAll("#hist [data-histpick]")].find(b => b.dataset.histpick === l)?.focus({ preventScroll:true });
+  };
+  if (at < 0) { put([pickOf(searchPool(archiveIndex || []).find(v => v.l === l) || h), ...picks]); toast("★ マイピックに入れました"); return; }
+  const gone = picks[at], after = new Set(picks.slice(at + 1).map(v => v.l));
+  put(picks.filter(v => v.l !== l));
+  toast("マイピックから外しました", { label:"元に戻す", fn: () => {  // メモなども元のまま、元の位置へ
+    if (isPicked(l)) return;
+    const k = picks.findIndex(v => after.has(v.l)), a = [...picks]; a.splice(k < 0 ? a.length : k, 0, gone); put(a); } });
 }
 // 履歴の絞り込み：語（空白区切り）をすべて見出し・媒体に含むものだけ
 const histWords = () => nz($("#histQ").value).split(/\s+/).filter(Boolean);
@@ -738,6 +766,7 @@ function renderHist() {
   $("#hist").innerHTML = list.length
     ? list.map(h => `${sep(h)}<li><div><a href="${esc(h.l)}" target="_blank" rel="noopener" data-link="${esc(h.l)}">${hl(h.t, ws)}</a>` +
         `<span class="ds">${hl(h.s || "", ws)}・<time datetime="${esc(h.at)}" title="開いた日時：${esc(fullDate(h.at))}">${when(h)}</time></span></div>` +
+        histPickBtn(h) +
         `<button class="x" data-histdel="${esc(h.l)}" title="この記事を履歴から消す" aria-label="「${esc(h.t)}」を履歴から消す">×</button></li>`).join("")
     : ws.length ? `<li class="small">「${esc(inp.value.trim())}」に一致する記事は履歴にありません</li>`
     : '<li class="small">記事を開くと、ここに新しい順で残ります（直近50件・このブラウザだけに保存）</li>';
@@ -1002,7 +1031,7 @@ function metaHtml(i, extra = "") {
     ${i.p ? '<span class="badge paper">📄 論文</span>' : ""}${i.rt ? `<span class="badge rt" title="要旨を読む時間の目安">⏱ 要旨 約${i.rt}分</span>` : ""}${i.hot ? '<span class="badge hot">★ 注目誌</span>' : ""}
     ${i.n > 1 ? `<button class="badge cov" data-cluster="${esc(i.c)}" title="同じニュースを報じた記事を見る">📰 ${i.n}社が報道</button>` : ""}
     ${i.tp ? '<span class="badge tp">主要ニュース</span>' : ""}${i.hb >= 3 ? `<span class="badge hb">🔖 はてブ ${i.hb}</span>` : ""}${favSet.has(i.s) ? `<span class="badge fav" title="お気に入りの媒体（${esc(i.s)}）">♥</span>` : ""}${extra}
-    <span class="srcname">${esc(i.s)}</span><span>${agoT(i.d)}</span>
+    <span class="srcname">${esc(i.s)}</span>${i.d ? `<span>${agoT(i.d)}</span>` : ""}
     ${i.en ? '<span class="en">EN</span>' : ""}
     <span class="acts"><button class="morebtn" data-imenu="${esc(i.l)}" title="その他の操作（見出しとリンクのコピー・この語で検索・ジャンルのタブ・媒体の記事・お気に入り・ミュート・記事を隠す・既読／未読・下を既読に）" aria-label="その他の操作" aria-haspopup="menu">⋯</button><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
   </div>`;
@@ -2183,7 +2212,7 @@ document.addEventListener("click", e => {
   if (p) { const l = p.dataset.pick;
     if (isPicked(l)) picks = picks.filter(x => x.l !== l);
     else { const i = searchPool(archiveIndex || []).find(x => x.l === l);
-           if (i) picks.unshift({ t:i.t, l:i.l, s:i.s, d:i.d, en:i.en, g:i.g, p:i.p, hot:i.hot }); }
+           if (i) picks.unshift(pickOf(i)); }
     store.set("picks", picks); render(); renderSide(); return; }
   const um = e.target.closest("[data-unmute]");
   if (um) { unmute(um, um.dataset.unmute, false); return; }
@@ -2252,6 +2281,8 @@ document.addEventListener("click", e => {
   const a = e.target.closest("a[data-link]");
   if (e.target.closest("[data-closerel]")) { e.target.closest(".related").remove(); return; }
   if (e.target.closest("[data-histall]")) { histAll = !histAll; renderHist(); return; }
+  const hp = e.target.closest("[data-histpick]");
+  if (hp) { toggleHistPick(hp); return; }
   const hd = e.target.closest("[data-histdel]");
   if (hd) {  // 履歴を1件だけ消す（既読の印はそのまま）。トーストの「元に戻す」で元の位置へ戻す
     const l = hd.dataset.histdel, at = hist.findIndex(h => h.l === l); if (at < 0) return;
