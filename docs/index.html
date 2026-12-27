@@ -95,9 +95,9 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .tabed li.off label { color:var(--sub); text-decoration:line-through; }
   .tabed li.fix { color:var(--sub); font-size:13px; }
   .tabed label { flex:1; display:flex; align-items:center; gap:8px; cursor:pointer; min-width:0; }
-  .tabed .mv { flex:none; width:32px; height:30px; background:var(--bg); border:1px solid var(--line); border-radius:6px;
+  .tabed .mv, .saved .mv { flex:none; width:32px; height:30px; background:var(--bg); border:1px solid var(--line); border-radius:6px;
                color:var(--ink); font-size:13px; cursor:pointer; }
-  .tabed .mv:disabled { opacity:.35; cursor:default; }
+  .tabed .mv:disabled, .saved .mv:disabled { opacity:.35; cursor:default; }
   .tabed .tf { padding:8px 14px 0; border-top:1px solid var(--line); }
   .tabed .tf button { background:none; border:0; color:var(--accent); font-size:13px; cursor:pointer; padding:0; }
 
@@ -509,6 +509,8 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .fsz { display:flex; align-items:center; gap:6px; font-size:13px; padding:4px 0; }
   .svsort[hidden] { display:none; }
   .svsort .btn { font-size:12px; }
+  #savedSortBox { flex-wrap:wrap; }
+  #savedSortBox .btn { padding-left:9px; padding-right:9px; }
   #muteSortBox, #favSortBox { padding-bottom:10px; }
   .fsz .btn.on { background:var(--text); border-color:var(--text); color:var(--card); }
   .small { font-size:12px; color:var(--sub); line-height:1.7; }
@@ -586,7 +588,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     </div>
     <div class="box" data-fold="saved">
       <p class="sec-title"><span>保存した検索ワード</span></p>
-      <div class="fsz svsort" id="savedSortBox" role="group" aria-label="保存した検索の並べ替え" hidden><button class="btn" data-svsort="saved">保存した順</button><button class="btn" data-svsort="new">新着のある順</button></div>
+      <div class="fsz svsort" id="savedSortBox" role="group" aria-label="保存した検索の並べ替え" hidden><button class="btn" data-svsort="saved">保存した順</button><button class="btn" data-svsort="new">新着のある順</button><button class="btn" data-svedit title="▲▼ で自分の好きな順に入れ替える">並べ替え</button></div>
       <ul class="saved" id="saved"></ul>
     </div>
     <div class="box" data-fold="kw">
@@ -798,6 +800,7 @@ $("#savedTabs").checked = savedTabs;
 let muteSort = store.get("muteSort", "added") === "count" ? "count" : "added";
 let favSort = store.get("favSort", "added") === "count" ? "count" : "added";
 let savedSort = store.get("savedSort", "saved") === "new" ? "new" : "saved";
+let savedEdit = false;  // 「並べ替え」を押している間だけ、保存した順の一覧に ▲▼ を出す（ブラウザには保存しない）
 const THEMES = { auto:"自動", light:"ライト", dark:"ダーク" };
 const THEME_ICON = { auto:"🌗", light:"☀️", dark:"🌙" };
 let theme = store.get("theme", "auto"); if (!THEMES[theme]) theme = "auto";
@@ -1379,6 +1382,17 @@ function unsaveSearch(w, msg) {
     if (saved.some(s => s.q === w)) return;  // その間に保存し直していたら何もしない
     const k = saved.findIndex(s => after.includes(s.q)), a = [...saved]; a.splice(k < 0 ? a.length : k, 0, gone); putSaved(a); } });
 }
+// 保存した検索を1つ上（-1）・下（1）へ。タブと検索欄の候補の並びにも反映する。続けて押せるよう、動かした語の同じボタンに選択を残す
+function moveSaved(w, dir) {
+  const k = saved.findIndex(s => s.q === w), j = k + dir;
+  if (k < 0 || j < 0 || j >= saved.length) return;
+  const a = [...saved]; [a[k], a[j]] = [a[j], a[k]];
+  saved = a; store.set("savedSearches", saved);
+  if (savedSort !== "saved") { savedSort = "saved"; store.set("savedSort", savedSort); }  // 決めた並びがそのまま見えるように
+  renderSide(); renderTabs();
+  const bs = [...document.querySelectorAll("#saved [data-svmv]")].filter(b => b.dataset.svmv === w && !b.disabled);
+  (bs.find(b => +b.dataset.dir === dir) || bs[0])?.focus({ preventScroll:true });
+}
 // 保存した検索の新着件数：前回開いた後に出た未読記事（ミュート以外・英語の設定に従う、同じニュースは1件）
 function savedNew(s, hits) {
   if (!s.seen) return 0;
@@ -1823,10 +1837,17 @@ function renderSide() {
   // 新着＝前回この検索を開いた後に出た記事（未読・ミュート以外・英語の設定に従う、同じニュースは1件）
   const svs = saved.map(s => { const pq = parseQuery(s.q), hits = latest.filter(i => matches(i, pq)); return { q:s.q, n:hits.length, nw:savedNew(s, hits) }; });
   // 「新着のある順」でも見た目の並びだけを変え、保存の順番（saved）はそのまま。新着の有無が同じ語どうしは保存した順
-  if (savedSort === "new") svs.sort((a, b) => !!b.nw - !!a.nw);
+  // ▲▼ で並べ替えている間は、いつも保存の順番で見せる
+  if (saved.length < 2) savedEdit = false;
+  const svSort = savedEdit ? "saved" : savedSort, svLast = svs.length - 1;
+  if (svSort === "new") svs.sort((a, b) => !!b.nw - !!a.nw);
   $("#savedSortBox").hidden = saved.length < 2;
-  for (const b of $("#savedSortBox").children) { const on = b.dataset.svsort === savedSort; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
-  $("#saved").innerHTML = svs.length ? svs.map(({ q, n, nw }) =>
+  const sve = $("[data-svedit]"); sve.textContent = savedEdit ? "✓ 完了" : "並べ替え"; sve.classList.toggle("on", savedEdit);
+  for (const b of $("#savedSortBox").querySelectorAll("[data-svsort]")) { const on = b.dataset.svsort === svSort; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
+  $("#saved").innerHTML = svs.length ? svs.map(({ q, n, nw }, k) => savedEdit ?
+    `<li><button class="go" data-q="${esc(q)}">🔍 ${esc(q)}</button>` +
+      `<button class="mv" data-svmv="${esc(q)}" data-dir="-1" aria-label="${esc(q)}を上へ" ${k ? "" : "disabled"}>▲</button>` +
+      `<button class="mv" data-svmv="${esc(q)}" data-dir="1" aria-label="${esc(q)}を下へ" ${k < svLast ? "" : "disabled"}>▼</button></li>` :
     `<li><button class="go" data-q="${esc(q)}">🔍 ${esc(q)}</button>` +
       (nw ? `<span class="nw" title="前回この検索を開いた後に出た未読記事" aria-label="新着${nw}件">新着${nw > 99 ? "99+" : nw}</span>` : "") +
       `${n ? `<span class="n" title="直近の件数">${n}件</span>` : ""}<button class="x" data-unsave="${esc(q)}" aria-label="削除">×</button></li>`
@@ -2135,7 +2156,10 @@ document.addEventListener("click", e => {
   const fso = e.target.closest("[data-favsort]");
   if (fso) { favSort = fso.dataset.favsort; store.set("favSort", favSort); keepAt("#favSortBox", renderSide); return; }
   const svo = e.target.closest("[data-svsort]");
-  if (svo) { savedSort = svo.dataset.svsort; store.set("savedSort", savedSort); renderSide(); return; }
+  if (svo) { savedSort = svo.dataset.svsort; store.set("savedSort", savedSort); savedEdit = false; renderSide(); return; }
+  if (e.target.closest("[data-svedit]")) { savedEdit = !savedEdit; renderSide(); return; }
+  const svm = e.target.closest("[data-svmv]");
+  if (svm) { moveSaved(svm.dataset.svmv, +svm.dataset.dir); return; }
   const us = e.target.closest("[data-unsave]");
   if (us) { unsaveSearch(us.dataset.unsave, "を消しました"); return; }
   const sh = e.target.closest("[data-share]");
