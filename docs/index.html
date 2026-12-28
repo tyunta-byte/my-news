@@ -747,7 +747,7 @@ function toggleHistPick(btn) {
 function unpick(at, put) {
   const gone = picks[at], l = gone.l, after = new Set(picks.slice(at + 1).map(v => v.l));
   put(picks.filter(v => v.l !== l));
-  toast("マイピックから外しました", { label:"元に戻す", key:"unpick:" + l, fn: () => {
+  toast("マイピックから外しました", { label:"元に戻す", key:"unpick:" + l, back:[l, "data-pick"], fn: () => {
     if (isPicked(l)) return;
     const k = picks.findIndex(v => after.has(v.l)), a = [...picks]; a.splice(k < 0 ? a.length : k, 0, gone); put(a); } });
 }
@@ -1053,9 +1053,22 @@ function toast(msg, action) {
   if (!t) { t = document.createElement("div"); t.id = "toast"; t.className = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
   t.textContent = msg; t.classList.toggle("act", !!action);
   if (action) { const b = document.createElement("button"); b.textContent = action.label;
-    b.onclick = () => { t.classList.remove("show", "act"); action.fn(); }; t.appendChild(b); }
+    b.onclick = () => { const byKey = document.activeElement === b && b.matches(":focus-visible");
+      t.classList.remove("show", "act"); action.fn(); if (byKey && action.back) focusBack(b, ...action.back); }; t.appendChild(b); }
   t.classList.add("show"); toast.key = action && action.key;  // key：いま出ている取り消しが何のものか（要るときだけ）
   clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show", "act"), action ? 6000 : 1800);
+}
+// キーボードで「元に戻す」を押したあと：選択位置を、戻した記事（l）の元のボタン（attr。なければ見出し）へ移し、画面の外なら見える所まで動かす。
+// 取り消しの処理がほかへ移したとき（履歴の ★ など）や、その記事が今の一覧にないときは何もしない。マウス・指の操作では呼ばない
+function focusBack(b, l, attr = "data-imenu") {
+  setTimeout(() => {  // 一覧の描き直しが済んでから
+    const a = document.activeElement; if (a && a !== b && a !== document.body) return;
+    const row = kbList().find(x => x.querySelector("a[data-link]").dataset.link === l);
+    const el = row && (row.querySelector(`[${attr}]`) || row.querySelector("a[data-link]")); if (!el) return;
+    el.focus({ preventScroll:true });
+    if (!inView(el)) el.scrollIntoView({ block:"center", behavior:"instant" });
+    if (kbLink) { kbLink = l; kbMark(); }  // j/k の続きもその記事から
+  }, 0);
 }
 // このタブで表示中の記事（同じニュースのまとめに含まれる記事も）をまとめて既読にする。トーストから元に戻せる
 function markAllRead() { markRead(baseFilter(latest).map(i => i.l)); }
@@ -1072,12 +1085,12 @@ function unreadBelow(l) {
   }
   return [...ls].filter(v => !read.has(v));
 }
-function markRead(links) {
+function markRead(links, from) {
   const add = links.filter(l => !read.has(l));
   if (!add.length) return;
   for (const l of add) read.add(l);
   saveRead(); render();
-  toast(`${add.length.toLocaleString()}件を既読にしました`, { label:"元に戻す", fn: () => {
+  toast(`${add.length.toLocaleString()}件を既読にしました`, { label:"元に戻す", back: from && [from], fn: () => {
     for (const l of add) read.delete(l); saveRead(); render(); } });
 }
 // 共有：スマホなどは共有シート、使えなければリンクをコピー
@@ -1715,7 +1728,7 @@ function saveMemo(l, text) {
   const old = p.m || ""; text = (text || "").trim().slice(0, 200);
   if (text) p.m = text; else delete p.m;
   memoEdit = null; store.set("picks", picks); render(); renderSide();
-  if (text !== old) toast(text ? "メモを保存しました" : "メモを消しました", text ? null : { label:"元に戻す", fn: () => {
+  if (text !== old) toast(text ? "メモを保存しました" : "メモを消しました", text ? null : { label:"元に戻す", back:[l, "data-memo"], fn: () => {
     const q = picks.find(x => x.l === l); if (q) { q.m = old; store.set("picks", picks); render(); renderSide(); } } });
 }
 // 今日中に読む：ピックに日本時間の日付 td を付け、その日のうちはマイピックの上にまとめる（日付が変わると印は自然に消える）
@@ -1727,7 +1740,7 @@ function toggleToday(l) {
   if (on) p.td = jstDay(Date.now()); else delete p.td;
   store.set("picks", picks); render(); renderSide();
   // 外すと一覧の途中へ移って見失いやすいので、「元に戻す」で印を付け直せる（ピックの順番は変えていないので、元の位置に戻る）
-  toast(on ? "⏰ 今日中に読むピックにしました" : "「今日中に読む」を外しました", on ? null : { label:"元に戻す", fn: () => {
+  toast(on ? "⏰ 今日中に読むピックにしました" : "「今日中に読む」を外しました", on ? null : { label:"元に戻す", back:[l, "data-today"], fn: () => {
     const q = picks.find(x => x.l === l); if (q) { q.td = old; store.set("picks", picks); render(); renderSide(); } } });
 }
 // マイピックの絞り込み：見出し・媒体・メモに、空白で区切った語をすべて含むピックだけ表示（全角半角・大文字小文字は区別しない）
@@ -2091,7 +2104,7 @@ function unfav(btn, s) {
     const k = favSrc.findIndex(x => after.includes(x)), a = [...favSrc]; a.splice(k < 0 ? a.length : k, 0, s); put(a); } });
 }
 // 語（isSrc なら媒体）をミュートに登録する。隠れた件数（直近の記事）をトーストに出し、「元に戻す」で取り消せる
-// fromMenu：記事の ⋯ メニューから。見ているのは一覧の方なので、ミュート欄の位置は保たず「もっと見る」で開いた分もそのまま
+// fromMenu：記事の ⋯ メニューから（その記事のリンク）。見ているのは一覧の方なので、ミュート欄の位置は保たず「もっと見る」で開いた分もそのまま
 function addMute(add, isSrc, fromMenu) {
   const get = () => isSrc ? mutedSrc : muted, form = isSrc ? "#muteSrcForm" : "#muteForm", hiddenN = () => latest.filter(isMuted).length;
   const put = list => { if (isSrc) mutedSrc = list; else muted = list;
@@ -2103,7 +2116,7 @@ function addMute(add, isSrc, fromMenu) {
   const n = hiddenN() - before, ch = [...added[0]], many = added.length > 1, max = many ? 6 : 7;  // 幅360pxのスマホに収まる長さに
   toast(`「${ch.length > max ? ch.slice(0, max - 1).join("") + "…" : added[0]}」${many ? `など${added.length}語をミュート` : "をミュートしました"}` +
     (n ? `\n（${n.toLocaleString()}件を隠しました）` : fromMenu ? "" : "\n（新しく隠れた記事はありません）"),  // メニューからは、直近にない過去の記事だけが隠れることもあるので 0件とは言わない
-    { label:"元に戻す", fn: () => put(get().filter(x => !added.includes(x))) });
+    { label:"元に戻す", back: fromMenu && [fromMenu], fn: () => put(get().filter(x => !added.includes(x))) });
 }
 $("#muteForm").addEventListener("submit", e => {
   e.preventDefault();
@@ -2146,22 +2159,22 @@ document.addEventListener("click", e => {
     if (!favSet.has(s) && favSrc.length >= FAV_MAX) { toast(FAV_FULL); return; }
     setFav(favSet.has(s) ? favSrc.filter(x => x !== s) : [...favSrc, s]); render(); renderSide();
     toast(favSet.has(s) ? `♥ ${s} をお気に入りにしました` : `${s} をお気に入りから外しました`,
-      { label:"元に戻す", fn: () => { setFav(before); render(); renderSide(); } });
+      { label:"元に戻す", back:[$("#imenu").dataset.link], fn: () => { setFav(before); render(); renderSide(); } });
     return; }
   const ufv = e.target.closest("[data-unfav]");
   if (ufv) { unfav(ufv, ufv.dataset.unfav); return; }
   // この語をミュート：見出しの語をミュートワードに加える。トーストの「元に戻す」で取り消し
   const imw = e.target.closest("[data-imuteword]");
   if (imw) { const w = imw.dataset.imuteword; closeIMenu();
-    if (!muted.some(m => nz(m) === nz(w))) addMute([w], false, true);
+    if (!muted.some(m => nz(m) === nz(w))) addMute([w], false, $("#imenu").dataset.link);
     return; }
   const ims = e.target.closest("[data-imutesrc]");
   if (ims) { const s = ims.dataset.imutesrc;
-    if (!mutedSrc.includes(s)) addMute([s], true, true);
+    if (!mutedSrc.includes(s)) addMute([s], true, $("#imenu").dataset.link);
     return; }
   // 見出しとリンクをコピー：共有シートを使わずにすぐクリップボードへ
   const ibl = e.target.closest("[data-ibelow]");
-  if (ibl) { const l = ibl.dataset.ibelow; closeIMenu(); markRead(unreadBelow(l)); return; }
+  if (ibl) { const l = ibl.dataset.ibelow; closeIMenu(); markRead(unreadBelow(l), l); return; }
   const ird = e.target.closest("[data-iread]");
   if (ird) { setReadOne(ird.dataset.iread, ird.dataset.on === "1", true); return; }
   const icp = e.target.closest("[data-icopy]");
@@ -2173,7 +2186,7 @@ document.addEventListener("click", e => {
   if (ihd) { const l = ihd.dataset.ihide;
     if (!hiddenSet.has(l)) { const i = findItem(l); if (i) hiddenInfo[l] = { t:i.t, s:i.s };
       setHidden([l, ...hiddenArts]); render(); renderSide();
-      toast("この記事を隠しました", { label:"元に戻す", fn: () => { setHidden(hiddenArts.filter(x => x !== l)); render(); renderSide(); } }); }
+      toast("この記事を隠しました", { label:"元に戻す", back:[l], fn: () => { setHidden(hiddenArts.filter(x => x !== l)); render(); renderSide(); } }); }
     return; }
   // 隠した記事の一覧：開閉・続きを見る・1件ずつ戻す
   if (e.target.closest("[data-hidlist]")) { hidShown = hidShown ? 0 : 10; renderSide(); $("[data-hidlist]")?.focus({ preventScroll:true }); return; }
@@ -2555,7 +2568,7 @@ function setReadOne(l, on, undo) {
     renderPickBody();
     if (kbLink === l && !kbMark()) { kbLink = links[at + 1] || links[at - 1] || null; kbMark()?.scrollIntoView({ block: "nearest" }); }
   }
-  toast(on ? "✓ 既読にしました" : "未読に戻しました", undo ? { label:"元に戻す", fn: () => setReadOne(l, !on) } : null);
+  toast(on ? "✓ 既読にしました" : "未読に戻しました", undo ? { label:"元に戻す", back:[l], fn: () => setReadOne(l, !on) } : null);
 }
 // . キー：選んでいる記事の ⋯ メニューを開く。画面が動くとメニューは閉じるので、一気に動かし、止まってから開く。
 // 記事の上が固定のタブ欄（約47px）に隠れているときは、記事を画面の中ほどへ戻す
