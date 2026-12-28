@@ -1,4 +1,4 @@
-// 検索結果の媒体の選択欄で、お気に入りの媒体が先頭にまとまることの確認：node tests/favfilter.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
+// 検索結果の媒体の選択欄で、お気に入りの媒体が先頭にまとまること、「媒体ごと」の表示でもお気に入りが先に並ぶことの確認：node tests/favfilter.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
 const { chromium, devices } = require('./lib/pw');
 const url = process.argv[2] || 'http://localhost:8765/';
 const shots = process.argv[3];
@@ -33,6 +33,20 @@ const shots = process.argv[3];
     if (shots) await p.screenshot({ path: `${shots}/${name}-favfilter.png` });
     // 選んでいる媒体に当てはまる記事がなくても、選択は残る
     for (const s of ['媒体3', '媒体5']) { await search(['媒体3'], s, 'どこにもない語ZZZ'); if (await p.locator('#src').inputValue() !== s) ng(`selection lost: ${s}`); }
+    // 「媒体ごと」：お気に入りが先（その中は件数の多い順）、ほかは件数の多い順。お気に入りがなければ従来どおり
+    const heads = () => p.locator('#main .sgrp .sname').evaluateAll(l => l.map(e => [e.dataset.allsrc, !!e.querySelector('.fvm')]));
+    const lead = () => p.locator('#main p.hint', { hasText: '媒体が報じています' }).textContent();
+    await p.evaluate(() => { searchView = 'src'; scrollTo(0, 0); });
+    await search([]);
+    let h = await heads(); if (h.slice(0, 3).map(x => x[0]).join() !== '媒体0,媒体1,媒体2' || h.some(x => x[1]) || (await lead()).includes('♥')) ng(`by source, no favorites: ${JSON.stringify(h)}`);
+    await search(['媒体59', '媒体3', 'この検索にない媒体']);
+    h = await heads(); console.log(`[${name}] by source:`, h.slice(0, 5).map(x => (x[1] ? '♥' : '') + x[0]).join(' '));
+    if (h.slice(0, 5).map(x => x[0]).join() !== '媒体3,媒体59,媒体0,媒体1,媒体2' || h.filter(x => x[1]).length !== 2 || new Set(h.map(x => x[0])).size !== h.length || !(await lead()).includes('♥ お気に入りが先')) ng(`by source: ${JSON.stringify(h)}`);
+    if (shots) { await p.evaluate(() => scrollTo(0, document.querySelector('#main .sgrp').getBoundingClientRect().top + scrollY - 120)); await p.waitForTimeout(100);
+      await p.screenshot({ path: `${shots}/${name}-favgroups.png` }); }
+    // 見出しを押すと、これまでどおりその媒体に絞り込む
+    await p.locator('#main .sgrp .sname').nth(1).click(); await p.waitForTimeout(300);
+    if (await p.locator('#src').inputValue() !== '媒体59' || await p.locator('#main .row').count() !== 1) ng('favorite heading does not filter');
     await c.close();
   }));
   await b.close();

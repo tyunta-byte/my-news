@@ -115,6 +115,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .sbox .vsw .btn { border-radius:0; } .sbox .vsw .btn:first-child { border-radius:6px 0 0 6px; } .sbox .vsw .btn:last-child { border-radius:0 6px 6px 0; margin-left:-1px; }
   .sgrp { margin-bottom:12px; }
   .sgrp .sec-title { margin-bottom:6px; } .sgrp .sname { background:none; border:0; padding:0; color:var(--text); font:inherit; font-size:14px; font-weight:700; cursor:pointer; text-align:left; }
+  .sgrp .fvm { color:#e64980; }
   .sgrp .allsrc { display:block; width:100%; padding:9px; border:0; border-top:1px solid var(--line); background:none; color:var(--accent); font-size:13px; cursor:pointer; }
   .sbox select { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font-size:13px; max-width:200px; }
   .btn { background:var(--bg); border:1px solid var(--line); border-radius:999px; padding:4px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
@@ -1655,15 +1656,16 @@ function keepSearchFocus() {
   return () => { if (sel) ($("#main .sbox " + sel) || $("#main .subf " + sel) || $("#main #src"))?.focus({ preventScroll:true }); };
 }
 
-// 検索結果を媒体ごとにまとめる：件数の多い媒体から、各3件まで。「すべて見る」でその媒体に絞り込む
+// 検索結果を媒体ごとにまとめる：お気に入りの媒体を先頭に、ほかは件数の多い媒体から、各3件まで。「すべて見る」でその媒体に絞り込む
 function srcGroupsHtml(items, words) {
   const by = new Map();
   for (const i of items) { if (!by.has(i.s)) by.set(i.s, []); by.get(i.s).push(i); }
-  const groups = [...by].sort((a, b) => b[1].length - a[1].length);
+  const groups = [...by].sort((a, b) => favSet.has(b[0]) - favSet.has(a[0]) || b[1].length - a[1].length);
+  const hasFav = groups.length > 0 && favSet.has(groups[0][0]);
   const nG = Math.ceil(shown / 3);
-  return `<p class="hint" style="margin:0 0 8px">${groups.length}媒体が報じています（件数の多い順・各3件まで）</p>` +
+  return `<p class="hint" style="margin:0 0 8px">${groups.length}媒体が報じています（${hasFav ? "♥ お気に入りが先・" : ""}件数の多い順・各3件まで）</p>` +
     groups.slice(0, nG).map(([s, list]) => `<section class="sgrp">
-      <p class="sec-title"><button class="sname" data-allsrc="${esc(s)}" title="${esc(s)}の記事だけを見る">🗞 ${esc(s)} ›</button><span>${list.length.toLocaleString()}件</span></p>
+      <p class="sec-title"><button class="sname" data-allsrc="${esc(s)}" title="${esc(s)}の記事だけを見る">${favSet.has(s) ? '<span class="fvm" role="img" aria-label="お気に入りの媒体">♥</span>' : "🗞"} ${esc(s)} ›</button><span>${list.length.toLocaleString()}件</span></p>
       <div class="feed">${list.slice(0, 3).map(i => rowHtml(i, words)).join("")}
         ${list.length > 3 ? `<button class="allsrc" data-allsrc="${esc(s)}">${esc(s)}の記事をすべて見る（${list.length.toLocaleString()}件）→</button>` : ""}</div>
     </section>`).join("") +
