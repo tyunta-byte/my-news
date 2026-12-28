@@ -505,6 +505,8 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .hist .pk:hover { color:var(--accent); }
   .hist .pk.on { color:var(--pick); }
   .histq[hidden] { display:none; }
+  .histfav { margin:0 0 8px; }
+  .histfav .favbtn { padding:4px 11px; }
   .rank.hist > li.hsep { padding:10px 0 4px; font-size:12px; font-weight:700; color:var(--sub); }
   .histq input { background:var(--bg); }
   .histq input::-webkit-search-cancel-button { display:none; }
@@ -607,6 +609,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     <div class="box" id="histBox" data-fold="hist">
       <p class="sec-title"><span>🕘 最近開いた記事</span><span id="histCount"></span></p>
       <div class="pickq histq" id="histQBox" hidden><input type="search" id="histQ" placeholder="🔎 履歴を絞り込む" aria-label="最近開いた記事を絞り込む（見出し・媒体）" enterkeyhint="search" autocomplete="off"><button class="btn" id="histQClear" title="絞り込みをやめる" aria-label="絞り込みをやめる" hidden>×</button></div>
+      <div class="histfav" id="histFavBox" hidden><button class="fubtn favbtn" id="histFav" aria-pressed="false"></button></div>
       <ol class="rank hist" id="hist"></ol>
       <div class="histacts" id="histActs"></div>
     </div>
@@ -710,6 +713,7 @@ const pickOf = i => ({ t:i.t, l:i.l, s:i.s, d:i.d, en:i.en, g:i.g || [], p:i.p, 
 // 最近開いた記事（新しい順に最大50件。ピックと同じ項目＋ at:開いた時刻。2026-12-27 より前に開いた分は t・l・s・at だけ）
 let hist = store.get("history", []); if (!Array.isArray(hist)) hist = [];
 let histAll = false;  // 履歴の欄で50件すべてを見せるか（最初は8件）
+let histFav = false;  // 履歴の欄でお気に入りの媒体だけを見せるか（保存しない）
 function addHist(l) {
   const i = searchPool(archiveIndex || []).find(v => v.l === l) || picks.find(v => v.l === l) || hist.find(v => v.l === l);
   if (!i) return;
@@ -759,15 +763,22 @@ function repick(l) {
 // 履歴の絞り込み：語（空白区切り）をすべて見出し・媒体に含むものだけ
 const histWords = () => nz($("#histQ").value).split(/\s+/).filter(Boolean);
 const histMatch = ws => ws.length ? hist.filter(h => { const t = nz(`${h.t} ${h.s || ""}`); return ws.every(w => t.includes(w)); }) : hist;
+const histFavFilter = list => histFav ? list.filter(h => favSet.has(h.s)) : list;
 function renderHist() {
   // 9件以上あるときだけ絞り込み欄を出す（語があるときは50件すべてから探して全部見せる。語は保存しない）
   const box = $("#histQBox"), inp = $("#histQ");
   // （絞り込み中に × で8件以下へ減ったときは、語を消すまで欄を残す）
   box.hidden = hist.length <= 8 && !(hist.length && inp.value.trim()); if (box.hidden) inp.value = "";
-  const ws = histWords();
+  const ws = histWords(), found = histMatch(ws);
   $("#histQClear").hidden = !inp.value;
-  const list = ws.length ? histMatch(ws) : histAll ? hist : hist.slice(0, 8);
-  $("#histCount").textContent = !hist.length ? "" : ws.length ? `${list.length}／${hist.length}件` : `${hist.length}件`;
+  // お気に入りの媒体の記事が履歴にあるときだけ「♥ お気に入り N」を出す（語の絞り込みと重ねて使える。押している間は一致した分を全部見せる）
+  const hasFav = hist.length >= 2 && hist.some(h => favSet.has(h.s)), fb = $("#histFav"); if (!hasFav) histFav = false;
+  $("#histFavBox").hidden = !hasFav; fb.classList.toggle("on", histFav); fb.setAttribute("aria-pressed", histFav);
+  fb.title = histFav ? "すべての媒体の履歴に戻す" : "お気に入りの媒体の履歴だけを表示";
+  fb.innerHTML = `♥ お気に入り ${found.filter(h => favSet.has(h.s)).length}${histFav ? " <span>✕</span>" : ""}`;
+  const narrowed = ws.length > 0 || histFav;
+  const list = narrowed ? histFavFilter(found) : histAll ? hist : hist.slice(0, 8);
+  $("#histCount").textContent = !hist.length ? "" : narrowed ? `${list.length}／${hist.length}件` : `${hist.length}件`;
   // 9件以上あるときは、開いた日（日本時間）で「今日」「昨日」「それ以前」の小見出しで区切る
   const today = jstDay(Date.now()), yest = jstDay(Date.now() - 864e5);
   const dayOf = h => { const k = Date.parse(h.at) ? jstDay(h.at) : ""; return k >= today ? "今日" : k === yest ? "昨日" : "それ以前"; };
@@ -780,14 +791,14 @@ function renderHist() {
         `<span class="ds">${hl(h.s || "", ws)}・<time datetime="${esc(h.at)}" title="開いた日時：${esc(fullDate(h.at))}">${when(h)}</time></span></div>` +
         histPickBtn(h) +
         `<button class="x" data-histdel="${esc(h.l)}" title="この記事を履歴から消す" aria-label="「${esc(h.t)}」を履歴から消す">×</button></li>`).join("")
-    : ws.length ? `<li class="small">「${esc(inp.value.trim())}」に一致する記事は履歴にありません</li>`
+    : ws.length ? `<li class="small">「${esc(inp.value.trim())}」に一致する${histFav ? "お気に入りの媒体の" : ""}記事は履歴にありません</li>`
     : '<li class="small">記事を開くと、ここに新しい順で残ります（直近50件・このブラウザだけに保存）</li>';
-  const what = ws.length ? "絞り込んだ履歴" : "履歴すべて";
-  $("#histActs").innerHTML = (hist.length > 8 && !ws.length
+  const what = narrowed ? "絞り込んだ履歴" : "履歴すべて";
+  $("#histActs").innerHTML = (hist.length > 8 && !narrowed
       ? `<button class="btn" data-histall>${histAll ? "閉じる" : `すべて見る（${hist.length}件）`}</button>` : "") +
     (list.length ? `<button class="btn" data-exporthist title="${what}の見出しとリンクを、開いた日ごとにまとめてコピー（メモやメールに貼れます）">📋 書き出し</button>` +
       `<button class="btn" data-exporthist="md" title="${what}を Markdown 形式（- [見出し](リンク)）でコピー（メモアプリやブログに貼るとリンクになります）">Ⓜ MD</button>` : "") +
-    (hist.length && !ws.length ? `<button class="btn" data-histclear>🗑 履歴を消す</button>` : "");
+    (hist.length && !narrowed ? `<button class="btn" data-histclear>🗑 履歴を消す</button>` : "");
 }
 let saved = store.get("savedSearches", []);
 let recentQ = store.get("recentQ", []);     // 最近検索した語（新しい順・最大5件）
@@ -1161,9 +1172,9 @@ function exportPicks(fmt) {
 // 履歴の書き出し：最近開いた記事（「すべて見る」を押していなくても全部。絞り込み中は一致した分だけ）を、開いた日（日本時間）ごとにコピー
 // あとで読み返しても分かるよう、「今日」「昨日」ではなく日付で区切る。fmt が "md" のときは Markdown
 function exportHist(fmt) {
-  const ws = histWords(), items = histMatch(ws), md = fmt === "md"; if (!items.length) return;
+  const ws = histWords(), items = histFavFilter(histMatch(ws)), md = fmt === "md"; if (!items.length) return;
   const esc1 = t => md ? mdEsc(t) : t, q = $("#histQ").value.trim();
-  const out = [`${md ? "## " : ""}最近開いた記事（${ws.length ? `「${esc1(q)}」で絞り込み・` : ""}${items.length}件・${new Date().toLocaleDateString("ja-JP")}）`];
+  const out = [`${md ? "## " : ""}最近開いた記事（${histFav ? "お気に入りの媒体・" : ""}${ws.length ? `「${esc1(q)}」で絞り込み・` : ""}${items.length}件・${new Date().toLocaleDateString("ja-JP")}）`];
   let prev = null;
   for (const h of items) {
     const k = Date.parse(h.at) ? jstDay(h.at) : "";
@@ -2479,6 +2490,7 @@ window.addEventListener("scroll", closeIMenu, { passive:true });
 // 「最近開いた記事」の絞り込み（Esc か × でやめる）
 $("#histQ").addEventListener("input", renderHist);
 $("#histQ").addEventListener("keydown", e => { if (e.key === "Escape" && !e.isComposing && e.target.value) { e.preventDefault(); e.stopPropagation(); e.target.value = ""; renderHist(); } });
+$("#histFav").addEventListener("click", () => { histFav = !histFav; renderHist(); });
 $("#histQClear").addEventListener("click", () => { $("#histQ").value = ""; renderHist(); $("#histQ").focus(); });
 window.addEventListener("resize", closeIMenu);
 
