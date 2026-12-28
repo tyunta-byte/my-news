@@ -11,17 +11,6 @@ const shots = process.argv[3];
     const c = await b.newContext(ctxOpt); const p = await c.newPage(); p.setDefaultTimeout(10000);
     p.on('pageerror', e => { errors++; console.log(`[${name}] PAGE ERROR:`, e.message); });
     await p.goto(url); await p.waitForSelector('.hero', { timeout: 10000 });
-    // タブの未読件数バッジ：前に開いた時刻より新しい記事の件数が出て、開くと消える
-    await p.evaluate(() => localStorage.setItem('tabSeen', JSON.stringify({ all: '2000-01-01', ai: '2000-01-01', life: '2000-01-01', other: '2000-01-01' })));
-    await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
-    const nbs = await p.locator('#tabs .nb').allTextContents();
-    console.log(`[${name}] tab badges:`, nbs.join(','));
-    if (!nbs.length) { errors++; console.log(`[${name}] NG: no tab badge`); }
-    if (await p.locator('#tabs [data-tab=all] .nb').count()) { errors++; console.log(`[${name}] NG: current tab has badge`); }
-    if (shots) await p.screenshot({ path: `${shots}/${name}-tabs.png` });
-    const bt = p.locator('#tabs button:has(.nb)').first(); const bid = await bt.getAttribute('data-tab');
-    await bt.click(); await p.waitForTimeout(150);
-    if (await p.locator(`#tabs [data-tab=${bid}] .nb`).count()) { errors++; console.log(`[${name}] NG: badge remains after opening ${bid}`); }
     for (const id of ['all', 'ai', 'bio', 'life', 'ent', 'picks']) {
       const t = p.locator(`#tabs [data-tab=${id}]`); if (await t.count()) { await t.click(); await p.waitForTimeout(150); }
       if (id === 'bio' && !(await p.locator('main .badge.rt').count())) { errors++; console.log(`[${name}] NG: no reading-time badge on papers`); }
@@ -214,9 +203,6 @@ const shots = process.argv[3];
       localStorage.setItem('picks', JSON.stringify(ls.map(l => ({ t: 'テスト記事 ' + l.slice(-6), l, s: 'テスト', d: new Date().toISOString(), g: [] }))));
       localStorage.setItem('read', JSON.stringify([ls[0]])); localStorage.removeItem('pickView'); });
     await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
-    // マイピックのタブに未読ピックの数（2件中1件が既読 → 1）
-    const pkb = await p.locator('#tabs [data-tab=picks] .nb.pk').textContent().catch(() => '');
-    if (pkb !== '1') { errors++; console.log(`[${name}] NG: pick tab badge "${pkb}"`); }
     await p.locator('#tabs [data-tab=picks]').click(); await p.waitForTimeout(150);
     const pv = await p.locator('.pickview [data-pickview]').allTextContents(), dn1 = await p.locator('main .badge.done').count();
     await p.locator('[data-pickview=unread]').click(); await p.waitForTimeout(100);
@@ -270,14 +256,11 @@ const shots = process.argv[3];
       console.log(`[${name}] clean old picks:`, JSON.stringify(cb), n1, cb1, '-> undo', n2);
       if (!cb.includes('1件') || n1 !== 2 || cb1 || n2 !== 3) { errors++; console.log(`[${name}] NG: clean old picks`); }
       await p.evaluate(() => { picks = picks.filter(x => x.l !== 'https://example.com/oldpick-test'); read.delete('https://example.com/oldpick-test'); saveRead(); store.set('picks', picks); render(); renderSide(); }); }
-    // 未読のピックを開くとタブの数が消える（開いたタブは popup になるので閉じる）
+    // 未読のピックを開く（開いたタブは popup になるので閉じる）
     const pop = p.context().waitForEvent('page', { timeout: 3000 }).catch(() => null);
     await p.locator('main article:not(.read) a[data-link]').first().click({ modifiers: [] });
     const pg = await pop; if (pg) await pg.close().catch(() => {});
     await p.waitForTimeout(150);
-    const pkb2 = await p.locator('#tabs [data-tab=picks] .nb').count();
-    console.log(`[${name}] pick tab badge:`, pkb, '->', pkb2);
-    if (pkb2) { errors++; console.log(`[${name}] NG: pick tab badge remains after opening`); }
     // 戻ってきたとき直前に開いた記事を光らせる：開いた記事に backflash が付き、少しして外れる
     const opened = await p.evaluate(() => sessionStorage.getItem('lastOpen'));
     await p.evaluate(() => flashBack());
@@ -354,16 +337,6 @@ const shots = process.argv[3];
       await p.evaluate(() => { latest.length = _pfu.n; mutedSrc.pop(); read.delete('https://example.com/pfu-new'); picks = _pfu.picks; render(); }); }
     await p.evaluate(() => { localStorage.removeItem('picks'); localStorage.removeItem('read'); });
     await p.locator('#tabs [data-tab=all]').click();
-    // すべて既読：タブの表示中の記事がまとめて既読になり、トーストの「元に戻す」で戻る
-    const ar0 = await p.locator('main article.read').count();
-    await p.locator('main [data-allread]').click(); await p.waitForTimeout(150);
-    const ar1 = await p.locator('main article').count(), ar2 = await p.locator('main article.read').count();
-    const tt = await p.locator('#toast').textContent();
-    if (shots) await p.screenshot({ path: `${shots}/${name}-allread.png` });
-    console.log(`[${name}] all read:`, `${ar2}/${ar1}`, '|', tt, '| button left', await p.locator('main [data-allread]').count());
-    if (!ar1 || ar1 !== ar2 || !/件を既読にしました/.test(tt) || await p.locator('main [data-allread]').count()) { errors++; console.log(`[${name}] NG: mark all read`); }
-    await p.locator('#toast button').click(); await p.waitForTimeout(150);
-    if (await p.locator('main article.read').count() !== ar0 || !await p.locator('main [data-allread]').count()) { errors++; console.log(`[${name}] NG: undo mark all read`); }
     await p.evaluate(() => localStorage.removeItem('read'));
     // 見出しの読み上げ：音声合成を差し替えて、見出しが順に渡され、次へ・読み終わり・止めるが働くか確かめる
     await p.evaluate(() => { window.__spoken = []; speechSynthesis.speak = u => { window.__spoken.push(u); }; speechSynthesis.cancel = () => {}; });

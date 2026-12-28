@@ -73,9 +73,6 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .tabs button { flex:none; background:none; border:0; padding:13px 14px 11px; font-size:14px; font-weight:600;
                  color:var(--sub); border-bottom:3px solid transparent; cursor:pointer; }
   .tabs button.on { color:var(--text); border-color:var(--text); }
-  .tabs .nb { display:inline-block; min-width:18px; margin-left:4px; padding:0 5px; border-radius:999px; background:var(--pick);
-              color:#fff; font-size:10px; line-height:16px; font-weight:700; text-align:center; vertical-align:2px; }
-  .tabs .nb.pk { background:none; color:var(--pick); box-shadow:inset 0 0 0 1.5px var(--pick); }
   /* 保存した検索のタブ（🔖 語）：ジャンルのタブと区別するため少し細く */
   .tabs button.sq { font-weight:500; max-width:13em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .tabs .in:has(.tabcfg) { padding-right:0; }
@@ -225,8 +222,6 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .badge.fu { color:#fff; background:#7048e8; }
   button.badge.fu { border:0; font-family:inherit; line-height:inherit; padding:2px 8px; border-radius:999px; cursor:pointer; }
   button.badge.fu:hover { background:#5f3dc4; }
-  .badge.nw { color:#fff; background:#2b8a3e; letter-spacing:.03em; }
-  .nwhint { display:flex; align-items:center; gap:6px; }
   /* 検索結果の上の「この語を多く報じた媒体」上位3つの札 */
   .qper { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; margin:8px 0 2px; }
   .qper .qst { font-size:11px; color:var(--sub); font-weight:700; margin-right:2px; }
@@ -239,10 +234,6 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     background:var(--card); color:inherit; font:inherit; font-size:12px; line-height:1.6; cursor:pointer; min-width:0; }
   .qsrc button:hover { border-color:var(--pick); }
   .qsrc button.on { border-color:var(--pick); background:var(--pick); color:#fff; }
-  .qsrc .qd { font-style:normal; font-size:10px; font-weight:700; color:#2b8a3e; font-variant-numeric:tabular-nums; }
-  .qsrc button.on .qd { color:#fff; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .qsrc .qd { color:#69db7c; } }
-  :root[data-theme=dark] .qsrc .qd { color:#69db7c; }
   .qsrc button.on b { color:#fff; }
   .qsrc span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   .qsrc b { flex:none; font-size:11px; color:var(--sub); font-variant-numeric:tabular-nums; }
@@ -287,7 +278,6 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .tdbtn.on { background:#f08c00; border-color:#f08c00; color:#fff; }
   .tdbtn.on:hover { color:#fff; border-color:#f08c00; }
   .daysep.tdsep { color:#e67700; }
-  .daysep.readsep { color:var(--sub); }
   .daysep.gsep small { color:var(--sub); font-weight:normal; margin-left:4px; }
   .daysep.gsep:has(> button) { padding:0; }
   .gsep > button { display:flex; align-items:center; width:100%; padding:10px 16px; background:none; border:0; color:inherit; font:inherit; text-align:left; cursor:pointer; }
@@ -466,7 +456,6 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .saved .go { background:none; border:0; padding:0; cursor:pointer; text-align:left; flex:1; font-weight:600; }
   .saved .go:hover { color:var(--accent); }
   .saved .n { font-size:11px; color:var(--sub); }
-  .saved .nw, .sugg .nw { flex:none; font-size:11px; font-weight:700; color:#fff; background:var(--pick); border-radius:999px; padding:1px 7px; white-space:nowrap; }
   .saved .x { background:none; border:0; color:var(--sub); cursor:pointer; }
   .rank { list-style:none; margin:0; padding:0; counter-reset:r; }
   .rank li { counter-increment:r; display:flex; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); font-size:13px; line-height:1.5; }
@@ -596,7 +585,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     </div>
     <div class="box" data-fold="saved">
       <p class="sec-title"><span>保存した検索ワード</span></p>
-      <div class="fsz svsort" id="savedSortBox" role="group" aria-label="保存した検索の並べ替え" hidden><button class="btn" data-svsort="saved">保存した順</button><button class="btn" data-svsort="new">新着のある順</button><button class="btn" data-svedit title="▲▼ で自分の好きな順に入れ替える">並べ替え</button></div>
+      <div class="fsz svsort" id="savedSortBox" role="group" aria-label="保存した検索の並べ替え" hidden><button class="btn" data-svedit title="▲▼ で自分の好きな順に入れ替える">並べ替え</button></div>
       <ul class="saved" id="saved"></ul>
     </div>
     <div class="box" data-fold="kw">
@@ -630,7 +619,6 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
       <p class="sec-title"><span>表示設定</span></p>
       <label><input type="checkbox" id="en"> 英語記事も表示</label>
       <label><input type="checkbox" id="hideRead"> 既読を隠す</label>
-      <label><input type="checkbox" id="readLast"> 既読の記事を一覧の下へ回す</label>
       <div class="fsz" id="fsz"></div>
       <div class="fsz" id="thm"></div>
       <label><input type="checkbox" id="compact"> コンパクト表示（写真・説明を省く）</label>
@@ -832,7 +820,6 @@ function hiddenListHtml() {
       `<button class="btn" data-unhide="${esc(l)}" aria-label="「${esc(h.t)}」を元に戻す">戻す</button></li>`; }).join("") + `</ul>` +
     (rest ? `<button class="btn" data-hidmore>さらに見る（残り${rest.toLocaleString()}件）</button>` : "");
 }
-let tabSeen = store.get("tabSeen", {});   // タブごとに最後に開いた時刻（未読件数バッジ用）
 let trendWords = [];                      // 話題のキーワード [語, 件数]（検索候補にも使う）
 const FS = { s:"小", m:"中", l:"大" };
 let fontSize = store.get("fontSize", "m"); if (!FS[fontSize]) fontSize = "m";
@@ -853,10 +840,8 @@ applySmallThumb();
 // 保存した検索をタブ列（マイピックの前）に「🔖 語」として並べる（最初はオン。ブラウザに保存）
 let savedTabs = store.get("savedTabs", true) !== false;
 $("#savedTabs").checked = savedTabs;
-// サイドバーの「保存した検索ワード」の並び：saved＝保存した順（最初）、new＝新着のある語を先に（ブラウザに保存）
 let muteSort = store.get("muteSort", "added") === "count" ? "count" : "added";
 let favSort = store.get("favSort", "added") === "count" ? "count" : "added";
-let savedSort = store.get("savedSort", "saved") === "new" ? "new" : "saved";
 let savedEdit = false;  // 「並べ替え」を押している間だけ、保存した順の一覧に ▲▼ を出す（ブラウザには保存しない）
 const THEMES = { auto:"自動", light:"ライト", dark:"ダーク" };
 const THEME_ICON = { auto:"🌗", light:"☀️", dark:"🌙" };
@@ -868,7 +853,6 @@ const applyTheme = () => {
 applyTheme();
 $("#en").checked = store.get("en", true);
 $("#hideRead").checked = store.get("hideRead", false);
-$("#readLast").checked = store.get("readLast", false);
 
 // ---------- データ ----------
 function prep(items) {
@@ -1058,7 +1042,7 @@ function metaHtml(i, extra = "") {
     ${i.tp ? '<span class="badge tp">主要ニュース</span>' : ""}${i.hb >= 3 ? `<span class="badge hb">🔖 はてブ ${i.hb}</span>` : ""}${favSet.has(i.s) ? `<span class="badge fav" title="お気に入りの媒体（${esc(i.s)}）">♥</span>` : ""}${extra}
     <span class="srcname">${esc(i.s)}</span>${i.d ? `<span>${agoT(i.d)}</span>` : ""}
     ${i.en ? '<span class="en">EN</span>' : ""}
-    <span class="acts"><button class="morebtn" data-imenu="${esc(i.l)}" title="その他の操作（見出しとリンクのコピー・この語で検索・ジャンルのタブ・媒体の記事・お気に入り・ミュート・記事を隠す・既読／未読・下を既読に）" aria-label="その他の操作" aria-haspopup="menu">⋯</button><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
+    <span class="acts"><button class="morebtn" data-imenu="${esc(i.l)}" title="その他の操作（見出しとリンクのコピー・この語で検索・ジャンルのタブ・媒体の記事・お気に入り・ミュート・記事を隠す・既読／未読）" aria-label="その他の操作" aria-haspopup="menu">⋯</button><button class="sharebtn" data-share="${esc(i.l)}" data-stitle="${esc(i.t)}" title="この記事を共有" aria-label="共有">↗<span class="lbl"> 共有</span></button><button class="pickbtn ${isPicked(i.l) ? "on" : ""}" data-pick="${esc(i.l)}">${isPicked(i.l) ? "✓ ピック済" : "＋ ピック"}</button></span>
   </div>`;
 }
 function toast(msg, action) {
@@ -1083,29 +1067,6 @@ function focusBack(b, l, attr = "data-imenu") {
     if (kbLink) { kbLink = l; kbMark(); }  // j/k の続きもその記事から
   }, 0);
 }
-// このタブで表示中の記事（同じニュースのまとめに含まれる記事も）をまとめて既読にする。トーストから元に戻せる
-function markAllRead() { markRead(baseFilter(latest).map(i => i.l)); }
-// 一覧でこの記事より下にある未読の記事（「もっと見る」の先も含む）。注目順では、下の記事と同じニュースのまとめに含まれる記事も
-let browseList = [];  // いま画面に出ているタブの一覧（表示順。renderBrowse が入れる）
-function unreadBelow(l) {
-  if (tab === "picks" || !browsing()) return [];
-  const k = browseList.findIndex(i => i.l === l);
-  if (k < 0) return [];
-  const below = browseList.slice(k + 1), ls = new Set(below.map(i => i.l));
-  if (browseSort === "pop") {
-    const cs = new Set(below.map(i => i.c).filter(Boolean));
-    for (const i of baseFilter(latest)) if (i.c && cs.has(i.c)) ls.add(i.l);
-  }
-  return [...ls].filter(v => !read.has(v));
-}
-function markRead(links, from) {
-  const add = links.filter(l => !read.has(l));
-  if (!add.length) return;
-  for (const l of add) read.add(l);
-  saveRead(); render();
-  toast(`${add.length.toLocaleString()}件を既読にしました`, { label:"元に戻す", back: from && [from], fn: () => {
-    for (const l of add) read.delete(l); saveRead(); render(); } });
-}
 // 共有：スマホなどは共有シート、使えなければリンクをコピー
 async function shareLink(title, url) {
   if (navigator.share) {
@@ -1124,8 +1085,8 @@ async function copyText(text, okMsg) {
   } catch (e) { toast("コピーできませんでした"); }
 }
 // 設定の引っ越し：ブラウザに保存した設定を JSON にまとめてコピー／貼り付けた JSON を読み込んで再読み込み
-const BK_KEYS = ["picks", "muteWords", "muteSources", "favSources", "savedSearches", "recentQ", "qSeen", "hiddenArts", "hiddenInfo", "history", "read", "tabSeen", "tabOrder", "tabHidden",
-  "theme", "fontSize", "compact", "smallThumb", "savedTabs", "savedSort", "muteSort", "favSort", "en", "hideRead", "readLast", "folded", "pickView", "pickSort", "pickFold", "searchView", "browseSort"];
+const BK_KEYS = ["picks", "muteWords", "muteSources", "favSources", "savedSearches", "recentQ", "hiddenArts", "hiddenInfo", "history", "read", "tabOrder", "tabHidden",
+  "theme", "fontSize", "compact", "smallThumb", "savedTabs", "muteSort", "favSort", "en", "hideRead", "folded", "pickView", "pickSort", "pickFold", "searchView", "browseSort"];
 function exportSettings() {
   const data = {};
   for (const k of BK_KEYS) { try { const v = localStorage.getItem(k); if (v !== null) data[k] = JSON.parse(v); } catch (e) {} }
@@ -1264,18 +1225,6 @@ function renderQuick(browse) {
     `<button data-thnext aria-label="配色を切り替え（いま${THEMES[theme]}）">${THEME_ICON[theme]} ${THEMES[theme]}</button>`;
 }
 
-// タブごとの未読件数：そのタブを最後に開いた後に出た、まだ読んでいない記事（同じニュースは1件、ミュート・英語の設定に従う）
-function markSeen(id) {
-  if (id === "picks") return;
-  tabSeen[id] = new Date().toISOString(); store.set("tabSeen", tabSeen);
-}
-function unreadCount(id) {
-  const since = tabSeen[id];
-  if (!since || id === tab || id === "picks") return 0;
-  const en = $("#en").checked;
-  return collapse(latest.filter(i => i.d > since && !read.has(i.l) && (en || !i.en) && !isMuted(i) &&
-    (id === "all" || (id === "other" ? !i.g.length : i.g.includes(id))))).length;
-}
 // 並べ替えできるタブ（保存した順。新しく増えたジャンルは元の位置関係のまま後ろに付く）
 function midTabs() {
   const base = [...meta.genres, { id:"other", name:"その他", emoji:"📰" }];
@@ -1284,17 +1233,12 @@ function midTabs() {
 }
 function renderTabs() {
   const tabs = [{ id:"all", name:"総合" }, ...midTabs().filter(g => !tabHidden.includes(g.id) || g.id === tab), { id:"picks", name:"マイピック", emoji:"⭐" }];
-  // マイピックは「まだ開いていないピック」の数を枠つきの丸で（後で読む用の目印。開くと減る）
-  const pickUnread = picks.filter(p => !read.has(p.l)).length;
   // 保存した検索のタブ：今その語で検索中なら、ジャンルのタブではなくこちらを選択中にする
   const cq = $("#q").value.trim(), sqs = savedTabs ? saved : [], sqOn = tab === "all" && !clusterView && sqs.some(s => s.q === cq);
-  const sqHtml = sqs.map(s => { const on = sqOn && s.q === cq, n = on ? 0 : savedNew(s);
-    return `<button data-sqtab="${esc(s.q)}" class="sq ${on ? "on" : ""}" title="保存した検索「${esc(s.q)}」" aria-pressed="${on}">🔖 ${esc(s.q)}` +
-      (n ? `<span class="nb" title="前回この検索を開いた後に出た未読記事" aria-label="新着${n}件">${n > 99 ? "99+" : n}</span>` : "") + `</button>`; }).join("");
-  $("#tabs").innerHTML = tabs.map(g => { const pk = g.id === "picks", n = pk ? pickUnread : unreadCount(g.id);
-    return (pk ? sqHtml : "") + `<button data-tab="${g.id}" class="${g.id === tab && !sqOn ? "on" : ""}">${g.emoji ? g.emoji + " " : ""}${esc(g.name)}` +
-      (n ? (pk ? `<span class="nb pk" title="まだ開いていないピック" aria-label="未読のピック${n}件">`
-               : `<span class="nb" title="前に開いてから新しく出た未読記事" aria-label="未読${n}件">`) + `${n > 99 ? "99+" : n}</span>` : "") + `</button>`; }).join("") +
+  const sqHtml = sqs.map(s => { const on = sqOn && s.q === cq;
+    return `<button data-sqtab="${esc(s.q)}" class="sq ${on ? "on" : ""}" title="保存した検索「${esc(s.q)}」" aria-pressed="${on}">🔖 ${esc(s.q)}</button>`; }).join("");
+  $("#tabs").innerHTML = tabs.map(g => { const pk = g.id === "picks";
+    return (pk ? sqHtml : "") + `<button data-tab="${g.id}" class="${g.id === tab && !sqOn ? "on" : ""}">${g.emoji ? g.emoji + " " : ""}${esc(g.name)}</button>`; }).join("") +
     `<button class="tabcfg" data-tabcfg title="タブの並び替え・表示" aria-label="タブの並び替え・表示" aria-haspopup="dialog" aria-expanded="${!!$("#tabed") && !$("#tabed").hidden}">⚙</button>`;
   const on = $("#tabs .on"), cfg = $("#tabs .tabcfg");
   if (on) { on.scrollIntoView({ block:"nearest", inline:"nearest" });
@@ -1382,14 +1326,10 @@ function renderBrowse() {
     (fuOnly ? `🔁 続報だけ表示中（${fuN}件） <span>✕ 解除</span>` : `🔁 続報 ${fuN}件 <span>押して絞り込む</span>`) + `</button>` : "";
   const fub = fub0 || favb ? `<div class="fubar">${fub0}${favb}</div>` : "";
   if (browseSort === "pop") items = collapse([...items].sort(byRank));
-  // 既読の記事を一覧の下へ：未読→既読の順に並べ直す（それぞれの中の順番はそのまま。開いた直後はその場に残し、次に描き直したとき下へ）
-  const readLast = $("#readLast").checked && !$("#hideRead").checked && !fuOnly;
-  if (readLast) items = [...items.filter(i => !read.has(i.l)), ...items.filter(i => read.has(i.l))];
   const sortbar = `<div class="sortbar"><button class="btn ${browseSort === "pop" ? "on" : ""}" data-bsort="pop">🔥 注目</button>
     <button class="btn ${browseSort === "new" ? "on" : ""}" data-bsort="new">🕒 新着</button></div>`;
   const span = g?.browse_days ? `ニュースは直近${meta.latest_hours || 48}時間・論文は直近${g.browse_days}日` : `直近${meta.latest_hours || 48}時間`;
   const gb = (tab === "all" && !fuOnly && !favOnly ? genreBarsHtml() : "") + fub;
-  browseList = items;
   if (!items.length) { $("#main").innerHTML = `${sortbar}${gb}${sub}<div class="feed"><div class="empty">該当する記事はありません</div></div>`; return; }
   const [top, ...rest] = items;
   const refocus = keepRowFocus();
@@ -1398,19 +1338,15 @@ function renderBrowse() {
       <a class="t" href="${esc(top.l)}" target="_blank" rel="noopener" data-link="${esc(top.l)}">${thumb(top)}<div class="body" style="padding-bottom:0"><h2>${esc(top.t)}</h2></div></a>
       <div class="body" style="padding-top:0">${metaHtml(top)}</div>
     </article>
-    <p class="sec-title"><span>${fuOnly ? "🔁 続報" : favOnly ? "♥ お気に入りの媒体" : browseSort === "pop" ? "注目のニュース" : "新着"}（${span}）</span><span class="cnt">${items.length.toLocaleString()}件${ttsBtn()}${items.some(i => !read.has(i.l))
-      ? `<button class="allread" data-allread title="このタブで表示中の記事をまとめて既読にする">✓ すべて既読</button>` : ""}</span></p>
-    <div class="feed">${browseRows(rest.slice(0, shown), readLast && !read.has(top.l))}
+    <p class="sec-title"><span>${fuOnly ? "🔁 続報" : favOnly ? "♥ お気に入りの媒体" : browseSort === "pop" ? "注目のニュース" : "新着"}（${span}）</span><span class="cnt">${items.length.toLocaleString()}件${ttsBtn()}</span></p>
+    <div class="feed">${browseRows(rest.slice(0, shown))}
       ${rest.length > shown ? `<button class="more" data-more="${shown}">もっと見る（残り${(rest.length - shown).toLocaleString()}件）</button>` : ""}</div>`;
   refocus();
 }
 
-// 一覧の行（新着は日付の区切りつき）。既読を下へ回しているときは未読と既読の境目に「✓ 既読の記事」の区切り
-function browseRows(list, split) {
-  const rows = l => browseSort === "new" ? rowsWithDays(l, []) : l.map(i => rowHtml(i, [])).join("");
-  const k = split ? list.findIndex(i => read.has(i.l)) : -1;
-  if (k < 0) return rows(list);
-  return rows(list.slice(0, k)) + `<div class="daysep readsep">✓ 既読の記事</div>` + rows(list.slice(k));
+// 一覧の行（新着は日付の区切りつき）
+function browseRows(list) {
+  return browseSort === "new" ? rowsWithDays(list, []) : list.map(i => rowHtml(i, [])).join("");
 }
 
 // 検索結果の「日別件数」ミニグラフ（日本時間の日付ごと。最初にヒットした日〜今日、最大30日）
@@ -1435,15 +1371,8 @@ function sparkHtml(items) {
   </div>`;
 }
 
-// 保存した検索を開いたら「ここまで見た」印を最新の記事の時刻に（サイドバーの新着件数が消える）
-const newestD = () => latest.reduce((m, i) => i.d > m ? i.d : m, "");
-function markSavedSeen(q) {
-  const s = saved.find(x => x.q === q), d = newestD();
-  if (!s || !d || s.seen === d) return;
-  s.seen = d; store.set("savedSearches", saved); renderSide(); renderTabs();
-}
 function putSaved(list) { saved = list; store.set("savedSearches", saved); render(); renderSide(); }
-// 保存した検索を消す（サイドバーの × と、検索結果の「★ 保存済み」で共通）。トーストの「元に戻す」で、元の位置へ新着の記録ごと戻す
+// 保存した検索を消す（サイドバーの × と、検索結果の「★ 保存済み」で共通）。トーストの「元に戻す」で、元の位置へ戻す
 function unsaveSearch(w, msg) {
   const at = saved.findIndex(s => s.q === w); if (at < 0) return;
   const gone = saved[at], after = saved.slice(at + 1).map(s => s.q), ch = [...w];
@@ -1458,45 +1387,20 @@ function moveSaved(w, dir) {
   if (k < 0 || j < 0 || j >= saved.length) return;
   const a = [...saved]; [a[k], a[j]] = [a[j], a[k]];
   saved = a; store.set("savedSearches", saved);
-  if (savedSort !== "saved") { savedSort = "saved"; store.set("savedSort", savedSort); }  // 決めた並びがそのまま見えるように
   renderSide(); renderTabs();
   const bs = [...document.querySelectorAll("#saved [data-svmv]")].filter(b => b.dataset.svmv === w && !b.disabled);
   (bs.find(b => +b.dataset.dir === dir) || bs[0])?.focus({ preventScroll:true });
 }
-// 保存した検索の新着件数：前回開いた後に出た未読記事（ミュート以外・英語の設定に従う、同じニュースは1件）
-function savedNew(s, hits) {
-  if (!s.seen) return 0;
-  const en = $("#en").checked;
-  if (!hits) { const pq = parseQuery(s.q); hits = latest.filter(i => i.d > s.seen && matches(i, pq)); }
-  return collapse(hits.filter(i => i.d > s.seen && !read.has(i.l) && (en || !i.en) && !isMuted(i))).length;
-}
-
-// 検索の NEW 印：語ごとに「前回検索したときの最新記事の時刻」を覚え（最大50語）、
-// 新しい順・古い順で見るとき、それより後に出た未読記事に「NEW」をつける
-let qSeen = store.get("qSeen", {}), newMark = { q: "", since: "" };
-function updateNewMark(q) {
-  if (!q || newMark.q === q) return;
-  const k = nz(q).trim(), d = newestD();
-  newMark = { q, since: qSeen[k] || "" };
-  if (!d) return;
-  delete qSeen[k]; qSeen[k] = d;
-  const ks = Object.keys(qSeen); for (const x of ks.slice(0, Math.max(0, ks.length - 50))) delete qSeen[x];
-  store.set("qSeen", qSeen);
-}
-const isNewHit = i => !!newMark.since && i.d > newMark.since && !read.has(i.l);
 // 検索結果の上に、この語を含む記事が多い媒体の上位3つを札で出す。押すとその媒体に絞り込み、絞り込み中の札をもう一度押すと解除
-// 前回この語で検索したことがあれば、その後に増えた件数を「+N」で添える（newCounts）
-function qSrcHtml(srcCounts, newCounts) {
+function qSrcHtml(srcCounts) {
   const top = Object.entries(srcCounts).filter(([s]) => s).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ja")).slice(0, 3);
   if (srcFilter && !top.some(([s]) => s === srcFilter)) top.push([srcFilter, srcCounts[srcFilter] || 0]);
   if (top.length < 2 || top[0][1] < 2) return "";  // 1件ずつしかないときは出さない
   return `<div class="qsrc" role="group" aria-label="この語を多く報じた媒体"><span class="qst">🗞 多く報じた媒体</span>` +
     top.map(([s, n]) => { const on = s === srcFilter;
       return `<button data-qsrc="${esc(s)}" class="${on ? "on" : ""}" aria-pressed="${on}" title="${on ? "絞り込みを解除" : `「${esc(s)}」の記事だけを見る`}">` +
-        `<span>${on ? "✓ " : ""}${esc(s)}</span><b>${n.toLocaleString()}</b>` +
-        (newCounts && newCounts[s] ? `<i class="qd" title="前回この語で検索した後に ${newCounts[s]}件増えました">+${newCounts[s].toLocaleString()}</i>` : "") + `</button>`; }).join("") + `</div>`;
+        `<span>${on ? "✓ " : ""}${esc(s)}</span><b>${n.toLocaleString()}</b>` + `</button>`; }).join("") + `</div>`;
 }
-const newBadge = i => isNewHit(i) ? '<span class="badge nw" title="前回この語で検索した後に出た記事">NEW</span>' : "";
 
 // 検索結果が0件のとき：かけている絞り込みを1つ外せば見つかる件数をボタンで出す（1つずつでは見つからなければ、まとめて外す）
 // 「英語記事も表示」「既読を隠す」の設定で隠れている件数も同じように出す。設定は保存されるので分けて案内し、押したあとも元に戻せる
@@ -1546,7 +1450,7 @@ function relaxSearch(ks, byKey) {
   if (ks.includes("period")) period = widest(q);
   if (ks.includes("src")) { srcFilter = ""; qFav = false; }
   if (ks.includes("kind")) { kind = "all"; hotOnly = false; }
-  if (ks.includes("tab")) { markSeen(tab); tab = "all"; markSeen(tab); store.set("tab", tab); }
+  if (ks.includes("tab")) { tab = "all"; store.set("tab", tab); }
   const st = [["en", "en", true, "英語記事も"], ["read", "hideRead", false, "既読も"]].filter(([k]) => ks.includes(k));
   const setTo = undo => { for (const [, id, v] of st) { $("#" + id).checked = v !== undo; store.set(id, v !== undo); } };
   if (st.length) { setTo(false);
@@ -1606,11 +1510,6 @@ async function renderSearch(q) {
 
   lastSearch = { q, src: srcFilter, fav: onlyFav, period, items };
   const isSaved = saved.some(s => s.q === q);
-  if (isSaved) markSavedSeen(q);
-  updateNewMark(q);
-  const newCounts = {};  // 前回この語で検索した後に出た記事の数（媒体ごと、既読も含む）
-  if (q && newMark.since) for (const i of allHits) if (i.d > newMark.since) newCounts[i.s] = (newCounts[i.s] || 0) + 1;
-  const nwN = q && sortBy !== "pop" ? items.filter(isNewHit).length : 0;
   // 媒体の選択欄：お気に入りの媒体を上にまとめ（件数が少なくても必ず出す）、ほかは件数の多い順に50まで
   const srcRank = Object.entries(srcCounts).sort((a, b) => b[1] - a[1]);
   const favOpt = srcRank.filter(([s]) => favSet.has(s)), topSrc = srcRank.filter(([s]) => !favSet.has(s)).slice(0, 50);
@@ -1656,9 +1555,8 @@ async function renderSearch(q) {
       ${qPerHtml()}
       ${favN && !srcFilter ? `<div class="fubar qfav"><button class="fubtn favbtn ${onlyFav ? "on" : ""}" data-qfav aria-pressed="${onlyFav}" title="${onlyFav ? "すべての媒体の検索結果に戻す" : "検索結果をお気に入りの媒体の記事だけにする"}">` +
         (onlyFav ? `♥ お気に入りだけ表示中（${favN.toLocaleString()}件） <span>✕ 解除</span>` : `♥ お気に入り ${favN.toLocaleString()}件 <span>押して絞り込む</span>`) + `</button></div>` : ""}
-      ${q ? qSrcHtml(srcCounts, newCounts) : ""}
+      ${q ? qSrcHtml(srcCounts) : ""}
       ${spark}
-      ${nwN ? `<p class="hint nwhint"><span class="badge nw">NEW</span> 前回この語で検索した後に出た記事 ${nwN.toLocaleString()}件</p>` : ""}
       ${loadingNote}
       ${mutedN ? `<p class="hint">🔇 ミュート中の語・媒体の${mutedN.toLocaleString()}件を隠しています（<a href="#" data-gomute>ミュートを見直す</a>）</p>` : ""}
       ${aliasUsed.length ? `<p class="hint">言い換えも検索中：${esc(aliasUsed.join("、"))}</p>` : ""}
@@ -1672,7 +1570,7 @@ async function renderSearch(q) {
       ${q ? `・ワードを減らす／言い換える（例：「週10時間」→「雇用保険」だけ）<br>
       ・最新の記事を直接探す → <a href="${gnews}" target="_blank" rel="noopener">Googleニュースで「${esc(q)}」を検索 ↗</a>` : ""}</div>` : ""}
     ${items.length && !srcFilter && searchView === "src" ? srcGroupsHtml(items, pq.words) : items.length ? `<div class="feed">
-      ${sortBy === "pop" ? items.slice(0, shown).map(i => rowHtml(i, pq.words)).join("") : rowsWithDays(items.slice(0, shown), pq.words, q ? newBadge : null)}
+      ${sortBy === "pop" ? items.slice(0, shown).map(i => rowHtml(i, pq.words)).join("") : rowsWithDays(items.slice(0, shown), pq.words)}
       ${items.length > shown ? `<button class="more" data-more="${shown}">もっと見る（残り${(items.length - shown).toLocaleString()}件）</button>` : ""}
     </div>` : ""}
     ${partial.length ? `<p class="sec-title partial"><span>一部のワードに一致した記事</span><span>${partial.length}件</span></p>
@@ -1924,22 +1822,16 @@ function showRelated(art, l) {
 }
 
 function renderSide() {
-  // 新着＝前回この検索を開いた後に出た記事（未読・ミュート以外・英語の設定に従う、同じニュースは1件）
-  const svs = saved.map(s => { const pq = parseQuery(s.q), hits = latest.filter(i => matches(i, pq)); return { q:s.q, n:hits.length, nw:savedNew(s, hits) }; });
-  // 「新着のある順」でも見た目の並びだけを変え、保存の順番（saved）はそのまま。新着の有無が同じ語どうしは保存した順
-  // ▲▼ で並べ替えている間は、いつも保存の順番で見せる
+  const svs = saved.map(s => { const pq = parseQuery(s.q), hits = latest.filter(i => matches(i, pq)); return { q:s.q, n:hits.length }; });
   if (saved.length < 2) savedEdit = false;
-  const svSort = savedEdit ? "saved" : savedSort, svLast = svs.length - 1;
-  if (svSort === "new") svs.sort((a, b) => !!b.nw - !!a.nw);
+  const svLast = svs.length - 1;
   $("#savedSortBox").hidden = saved.length < 2;
   const sve = $("[data-svedit]"); sve.textContent = savedEdit ? "✓ 完了" : "並べ替え"; sve.classList.toggle("on", savedEdit);
-  for (const b of $("#savedSortBox").querySelectorAll("[data-svsort]")) { const on = b.dataset.svsort === svSort; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
-  $("#saved").innerHTML = svs.length ? svs.map(({ q, n, nw }, k) => savedEdit ?
+  $("#saved").innerHTML = svs.length ? svs.map(({ q, n }, k) => savedEdit ?
     `<li><button class="go" data-q="${esc(q)}">🔍 ${esc(q)}</button>` +
       `<button class="mv" data-svmv="${esc(q)}" data-dir="-1" aria-label="${esc(q)}を上へ" ${k ? "" : "disabled"}>▲</button>` +
       `<button class="mv" data-svmv="${esc(q)}" data-dir="1" aria-label="${esc(q)}を下へ" ${k < svLast ? "" : "disabled"}>▼</button></li>` :
     `<li><button class="go" data-q="${esc(q)}">🔍 ${esc(q)}</button>` +
-      (nw ? `<span class="nw" title="前回この検索を開いた後に出た未読記事" aria-label="新着${nw}件">新着${nw > 99 ? "99+" : nw}</span>` : "") +
       `${n ? `<span class="n" title="直近の件数">${n}件</span>` : ""}<button class="x" data-unsave="${esc(q)}" aria-label="削除">×</button></li>`
   ).join("") : '<li class="small">検索後に「☆ ワードを保存」を押すと、ここからワンタップで検索できます</li>';
 
@@ -2031,21 +1923,15 @@ function showSugg() {
   const cur = nz(raw.trim());
   // 入力が空なら保存した検索と話題の上位、入力中なら最後の語を含む候補（前の語はそのまま残す）
   const rq = recentQ.filter(q => !cur || (nz(q).includes(cur) && nz(q) !== cur)).slice(0, 5);
-  // 保存した検索は新着のあるものを先に（それぞれの中では保存した順のまま）。件数は1回の表示につき語ごとに1度だけ数える
-  const nws = {}, nwOf = q => { if (!(q in nws)) { const s = saved.find(x => x.q === q); nws[q] = s ? savedNew(s) : 0; } return nws[q]; };
-  const sv = saved.map(s => s.q).filter(q => !rq.includes(q) && (!cur || (nz(q).includes(cur) && nz(q) !== cur)))
-    .sort((a, b) => (nwOf(b) > 0) - (nwOf(a) > 0)).slice(0, 5);
+  const sv = saved.map(s => s.q).filter(q => !rq.includes(q) && (!cur || (nz(q).includes(cur) && nz(q) !== cur))).slice(0, 5);
   const tw = trendWords.filter(([w]) => !head.some(h => nz(h) === nz(w)) && (!last || (nz(w).includes(last) && nz(w) !== last)))
     .sort((a, b) => !last ? 0 : (nz(b[0]).startsWith(last) - nz(a[0]).startsWith(last)) || b[1] - a[1])
     .slice(0, cur ? 6 : 8).map(([w, n]) => [[...head, w].join(" "), w, n]).filter(([q]) => !sv.includes(q) && !rq.includes(q));
   if (!rq.length && !sv.length && !tw.length) return hideSugg();
-  // 保存した検索には新着の件数を添える（最近の検索のほうに出ている語も同じ）
-  const nb = q => { const n = nwOf(q);
-    return n ? `<b class="nw" title="前回この検索を開いた後に出た未読記事" aria-label="新着${n}件">新着${n > 99 ? "99+" : n}</b>` : ""; };
   $("#sugg").innerHTML =
-    (rq.length ? '<li class="gh">最近の検索</li>' + rq.map(q => `<li class="rq"><button type="button" role="option" data-q="${esc(q)}">🕘 <span>${esc(q)}</span>${nb(q)}</button>` +
+    (rq.length ? '<li class="gh">最近の検索</li>' + rq.map(q => `<li class="rq"><button type="button" role="option" data-q="${esc(q)}">🕘 <span>${esc(q)}</span></button>` +
       `<button type="button" class="rqx" data-unrecent="${esc(q)}" aria-label="「${esc(q)}」を最近の検索から消す" title="消す">×</button></li>`).join("") : "") +
-    (sv.length ? '<li class="gh">保存した検索</li>' + sv.map(q => `<li><button type="button" role="option" data-q="${esc(q)}">☆ <span>${esc(q)}</span>${nb(q)}</button></li>`).join("") : "") +
+    (sv.length ? '<li class="gh">保存した検索</li>' + sv.map(q => `<li><button type="button" role="option" data-q="${esc(q)}">☆ <span>${esc(q)}</span></button></li>`).join("") : "") +
     (tw.length ? '<li class="gh">話題のキーワード</li>' + tw.map(([q, w, n]) =>
       `<li><button type="button" role="option" data-q="${esc(q)}"># <span>${head.length ? esc(head.join(" ")) + " " : ""}${hl(w)}</span><small>${n}件</small></button></li>`).join("") : "");
   suggAt = -1; $("#sugg").hidden = false; $("#q").setAttribute("aria-expanded", "true");
@@ -2086,8 +1972,8 @@ const resetFilters = () => { srcFilter = ""; qFav = false; shown = 30; clusterVi
 $("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { resetFilters(); if (tab === "picks") tab = "all"; render(); }, 250); });
 $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(timer); resetFilters(); addRecent($("#q").value); render(); $("#q").blur(); } });
 $("#clr").addEventListener("click", () => { $("#q").value = ""; period = "all"; resetFilters(); render(); });
-$("#home").addEventListener("click", () => { savePos(); delete tabPos.all; $("#q").value = ""; period = "all"; resetFilters(); markSeen(tab); tab = "all"; markSeen(tab); kind = "all"; hotOnly = false; fuOnly = false; favOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); });
-for (const id of ["en", "hideRead", "readLast"]) $("#" + id).addEventListener("change", e => { store.set(id, e.target.checked); render(); });
+$("#home").addEventListener("click", () => { savePos(); delete tabPos.all; $("#q").value = ""; period = "all"; resetFilters(); tab = "all"; kind = "all"; hotOnly = false; fuOnly = false; favOnly = false; store.set("tab", tab); render(); window.scrollTo(0, 0); });
+for (const id of ["en", "hideRead"]) $("#" + id).addEventListener("change", e => { store.set(id, e.target.checked); render(); });
 $("#compact").addEventListener("change", e => { compact = e.target.checked; store.set("compact", compact); applyCompact(); render(); });
 $("#savedTabs").addEventListener("change", e => { savedTabs = e.target.checked; store.set("savedTabs", savedTabs); renderTabs(); });
 $("#smallThumb").addEventListener("change", e => { smallThumb = e.target.checked; store.set("smallThumb", smallThumb); applySmallThumb(); render(); });
@@ -2193,8 +2079,6 @@ document.addEventListener("click", e => {
     if (!mutedSrc.includes(s)) addMute([s], true, $("#imenu").dataset.link);
     return; }
   // 見出しとリンクをコピー：共有シートを使わずにすぐクリップボードへ
-  const ibl = e.target.closest("[data-ibelow]");
-  if (ibl) { const l = ibl.dataset.ibelow; closeIMenu(); markRead(unreadBelow(l), l); return; }
   const ird = e.target.closest("[data-iread]");
   if (ird) { setReadOne(ird.dataset.iread, ird.dataset.on === "1", true); return; }
   const icp = e.target.closest("[data-icopy]");
@@ -2229,21 +2113,21 @@ document.addEventListener("click", e => {
   if (qp) { period = period === qp.dataset.qper ? "all" : qp.dataset.qper; shown = 30; render(); return; }
   const isr = e.target.closest("[data-isrc]");
   if (isr) { $("#q").value = ""; period = "30d"; resetFilters(); srcFilter = isr.dataset.isrc;
-    if (tab !== "all") { markSeen(tab); tab = "all"; markSeen(tab); store.set("tab", tab); }
+    if (tab !== "all") { tab = "all"; store.set("tab", tab); }
     kind = "all"; hotOnly = false; fuOnly = false; favOnly = false; render(); window.scrollTo(0, 0); return; }
   // この記事のジャンルのタブを開く：検索や絞り込みは解除して、そのタブの先頭から表示（隠したタブも開いている間は出る）
   const ign = e.target.closest("[data-igenre]");
   if (ign) { savePos(); $("#q").value = ""; period = "all"; resetFilters();
-    markSeen(tab); tab = ign.dataset.igenre; markSeen(tab); store.set("tab", tab);
+    tab = ign.dataset.igenre; store.set("tab", tab);
     kind = "all"; hotOnly = false; fuOnly = false; favOnly = false; render(); window.scrollTo(0, 0); return; }
   const t = e.target.closest("[data-tab]");
   if (t) { const same = t.dataset.tab === tab;  // 開いているタブをもう一度押したら先頭へ。別のタブなら前に見ていた位置へ戻す
     if (same) delete tabPos[tab]; else savePos();
-    clusterView = null; markSeen(tab); tab = t.dataset.tab; markSeen(tab); shown = 30; kind = "all"; hotOnly = false; fuOnly = false; favOnly = false; store.set("tab", tab);
+    clusterView = null; tab = t.dataset.tab; shown = 30; kind = "all"; hotOnly = false; fuOnly = false; favOnly = false; store.set("tab", tab);
     if (same || !browsing() || !restorePos()) { render(); window.scrollTo(0, 0); } return; }
   const sqt = e.target.closest("[data-sqtab]");
   if (sqt) { const w = sqt.dataset.sqtab;  // 保存した検索のタブ：総合の30日分からその語で検索（もう一度押すと先頭へ）
-    if (tab !== "all") { markSeen(tab); tab = "all"; markSeen(tab); store.set("tab", tab); }
+    if (tab !== "all") { tab = "all"; store.set("tab", tab); }
     clusterView = null; $("#q").value = w; addRecent(w); period = "all"; resetFilters(); render(); window.scrollTo(0, 0); return; }
   const q = e.target.closest("[data-q]");
   if (q) { if (q.closest("#sugg")) { hideSugg(); $("#q").blur(); }
@@ -2252,13 +2136,11 @@ document.addEventListener("click", e => {
   if (sv) { const w = sv.dataset.save;
     if (saved.some(s => s.q === w)) { unsaveSearch(w, "を外しました"); return; }
     if (toast.key === "unsave:" + w) $("#toast").classList.remove("show", "act");  // 保存し直したら、出ている「元に戻す」は用済み
-    putSaved([{ q:w, seen:newestD() }, ...saved]); return; }
+    putSaved([{ q:w }, ...saved]); return; }
   const mso = e.target.closest("[data-mutesort]");
   if (mso) { muteSort = mso.dataset.mutesort; store.set("muteSort", muteSort); keepAt("#muteSortBox", renderSide); return; }
   const fso = e.target.closest("[data-favsort]");
   if (fso) { favSort = fso.dataset.favsort; store.set("favSort", favSort); keepAt("#favSortBox", renderSide); return; }
-  const svo = e.target.closest("[data-svsort]");
-  if (svo) { savedSort = svo.dataset.svsort; store.set("savedSort", savedSort); savedEdit = false; renderSide(); return; }
   if (e.target.closest("[data-svedit]")) { savedEdit = !savedEdit; renderSide(); return; }
   const svm = e.target.closest("[data-svmv]");
   if (svm) { moveSaved(svm.dataset.svmv, +svm.dataset.dir); return; }
@@ -2336,7 +2218,6 @@ document.addEventListener("click", e => {
   const as = e.target.closest("[data-allsrc]");
   if (as) { srcFilter = as.dataset.allsrc; shown = 30; render(); $("#main").scrollIntoView({ block:"start" }); return; }
   if (e.target.closest("[data-more]")) { shown += 30; render(); return; }
-  if (e.target.closest("[data-allread]")) { markAllRead(); return; }
   if (e.target.closest("[data-tts]")) { ttsStart(); return; }
   const a = e.target.closest("a[data-link]");
   if (e.target.closest("[data-closerel]")) { e.target.closest(".related").remove(); return; }
@@ -2388,12 +2269,11 @@ function openIMenu(l, btn, x, y) {
   // この記事のジャンル（複数あればそれぞれ、なければ「その他」）。いま見ているそのジャンルの一覧では出さない
   const gs = meta.genres.filter(g => (i.g || []).includes(g.id));
   const gl = (gs.length ? gs : [{ id:"other", name:"その他", emoji:"📰" }]).filter(g => g.id !== tab || !browsing());
-  const nb = unreadBelow(i.l).length;  // この記事より下の未読の数（タブの一覧のときだけ）
   m.innerHTML = (fd ? `<div class="ih idate">🕒 ${esc(fd)} 公開<span>（${ago(i.d)}）</span></div><hr>` : "") +
     (compact && peekText(i) ? `<button role="menuitem" data-ipeek="${esc(i.l)}">📄 説明を見る</button>` : "") +
     `<button role="menuitem" data-icopy="${esc(i.l)}">📋 見出しとリンクをコピー</button>` +
     `<button role="menuitem" data-iread="${esc(i.l)}" data-on="${read.has(i.l) ? 0 : 1}">${read.has(i.l) ? "↩ 未読に戻す" : "✓ 既読にする"}</button>` +
-    (nb ? `<button role="menuitem" data-ibelow="${esc(i.l)}">✓ この記事より下を既読にする（${nb.toLocaleString()}件）</button>` : "") + "<hr>" +
+    "<hr>" +
     (ws.length ? '<div class="ih">この語で検索（右の 🔇 でミュート）</div>' +
       ws.map(w => `<div class="iq" role="none"><button role="menuitem" data-q="${esc(w)}">🔍 ${esc(w)}</button>` +
         (muted.some(m => nz(m) === nz(w)) ? "" : `<button role="menuitem" class="imw" data-imuteword="${esc(w)}" title="「${esc(w)}」をミュート（含む記事を隠す）" aria-label="「${esc(w)}」をミュート">🔇</button>`) +
@@ -2555,7 +2435,7 @@ document.addEventListener("change", e => {
   const id = c.dataset.tedshow;
   tabHidden = c.checked ? tabHidden.filter(x => x !== id) : [...new Set([...tabHidden, id])];
   // 開いているタブを隠したら総合へ
-  if (!c.checked && tab === id) { markSeen(tab); tab = "all"; markSeen(tab); shown = 30; store.set("tab", tab); }
+  if (!c.checked && tab === id) { tab = "all"; shown = 30; store.set("tab", tab); }
   saveTabs(); $(`#tabed [data-tedshow="${id}"]`)?.focus({ preventScroll:true });
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#tabed") && !$("#tabed").hidden) { closeTabEd(); $("#tabs .tabcfg")?.focus(); } });
@@ -2853,7 +2733,7 @@ function hashTab() {
 // アドレス欄で #tab= を書き換えたりリンクから来たりしたときもそのタブへ
 addEventListener("hashchange", () => {
   const ht = meta && hashTab(); if (!ht || ht === tab) return;
-  savePos(); clusterView = null; markSeen(tab); tab = ht; markSeen(tab); shown = 30; kind = "all"; hotOnly = false; fuOnly = false; favOnly = false;
+  savePos(); clusterView = null; tab = ht; shown = 30; kind = "all"; hotOnly = false; fuOnly = false; favOnly = false;
   $("#q").value = ""; period = "all"; resetFilters(); store.set("tab", tab); render(); window.scrollTo(0, 0);
 });
 
@@ -2885,10 +2765,7 @@ try { lastOpen = JSON.parse(sessionStorage.getItem("lastOpen")); } catch {}
   const ht = hashTab();  // URL の #tab=ai で開いたらそのタブ（前回のタブより優先）
   if (ht) { tab = ht; store.set("tab", tab); }
   if (!["all", "other", "picks", ...meta.genres.map(g => g.id)].includes(tab)) tab = "all";
-  // 初めて見るタブは「いま」から数える（初回にいきなり大量の未読が出ないように）。開いているタブは既読扱い
-  for (const id of ["all", "other", ...meta.genres.map(g => g.id)]) if (!tabSeen[id]) tabSeen[id] = meta.updated || new Date().toISOString();
-  markSeen(tab);
-  const m = location.hash.match(/^#q=(.*)$/);
+    const m = location.hash.match(/^#q=(.*)$/);
   if (m) $("#q").value = decodeURIComponent(m[1]);
   let back = null; try { back = JSON.parse(sessionStorage.getItem("tabPos")); } catch {}
   if (back && back.tab === tab && back.p && !m) tabPos[tab] = back.p;

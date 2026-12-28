@@ -1,4 +1,4 @@
-// 画面の動作確認（検索（候補・保存した検索・結果の書き出し・媒体ごと・期間・NEW 印・共有））：node tests/smoke-search.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
+// 画面の動作確認（検索（候補・保存した検索・結果の書き出し・媒体ごと・期間・共有））：node tests/smoke-search.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
 // 時間短縮のため smoke*.js に分けて同時に走らせる。ページのエラーが出ないこと、主な操作が動くことを、パソコンとスマホの画面サイズで確かめる
 const { chromium, devices } = require('./lib/pw');
 const url = process.argv[2] || 'http://localhost:8765/';
@@ -14,39 +14,13 @@ const shots = process.argv[3];
     // 検索ワードの候補：入力欄に触れると候補が出て、文字を打つと絞られ、選ぶとその語で検索する
     await p.evaluate(() => { localStorage.setItem('savedSearches', JSON.stringify([{ q: '雇用保険 高齢者' }, { q: 'enzyme', seen: '2000-01-01T00:00:00Z' }])); localStorage.removeItem('recentQ'); });
     await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
-    // 保存した検索の新着件数：前回開いた後の記事があれば「新着N」が出る
-    const nw0 = await p.locator('#saved li:has([data-q="enzyme"]) .nw').textContent().catch(() => '');
-    console.log(`[${name}] saved search new badge:`, nw0);
-    if (shots) await p.locator('[data-fold="saved"]').screenshot({ path: `${shots}/${name}-savednew.png` });
-    if (!/^新着\d/.test(nw0 || '')) { errors++; console.log(`[${name}] NG: saved search new badge missing`); }
-    // 検索欄の候補の「保存した検索」にも同じ新着件数が出る（最近の検索に出ている語でも）。前回の記録がない語には出ない
-    const sgNw = q => p.locator(`#sugg button[data-q="${q}"] .nw`).allTextContents();
-    await p.locator('#q').click(); await p.waitForTimeout(150);
-    const sn1 = await sgNw('enzyme'), sn2 = await sgNw('雇用保険 高齢者');
-    if (shots) await p.screenshot({ path: `${shots}/${name}-suggestnew.png` });
-    await p.locator('#q').blur(); await p.waitForTimeout(250);
-    await p.evaluate(() => addRecent('enzyme')); await p.locator('#q').click(); await p.waitForTimeout(150);
-    const sn3 = await p.locator('#sugg li.rq button[data-q="enzyme"] .nw').allTextContents();
-    await p.locator('#sugg li.rq .rqx').first().click(); await p.locator('#q').blur(); await p.waitForTimeout(250);
-    console.log(`[${name}] suggest new badge:`, sn1.join(), '| no record', sn2.length, '| recent', sn3.join());
-    if (sn1.join() !== nw0 || sn2.length || sn3.join() !== nw0) { errors++; console.log(`[${name}] NG: suggest new badge`); }
-    // 保存した検索が6件以上でも、新着のある語が候補の先頭に来る（残りは保存した順のまま、最大5件。保存の順番は変えない）
-    const so = await p.evaluate(() => {
-      const keep = saved; saved = [..."abcdef"].map(x => ({ q: 'zzz' + x })).concat([{ q: 'enzyme', seen: '2000-01-01T00:00:00Z' }]);
-      const get = () => { showSugg(); return [...document.querySelectorAll('#sugg li:not(.rq) button[data-q]')].filter(b => b.textContent.startsWith('☆')).map(b => b.dataset.q).join(); };
-      const top = get(), order = saved.map(s => s.q).join();
-      saved[6].seen = newestD(); const none = get();
-      saved = keep; hideSugg(); return { top, order, none };
-    });
-    console.log(`[${name}] suggest new first:`, so.top, '| no new ->', so.none);
-    if (so.top !== 'enzyme,zzza,zzzb,zzzc,zzzd' || so.none !== 'zzza,zzzb,zzzc,zzzd,zzze' || !so.order.endsWith('zzzf,enzyme')) { errors++; console.log(`[${name}] NG: suggest new first`); }
-    // 保存した検索のタブ：タブ列に「🔖 語」が並び（新着の数つき）、押すとその語で検索して選択中になる。設定で消せる
-    const sqn = await p.locator('#tabs [data-sqtab]').count(), sqb = await p.locator('#tabs [data-sqtab="enzyme"] .nb').textContent().catch(() => '');
+    // 保存した検索のタブ：タブ列に「🔖 語」が並び、押すとその語で検索して選択中になる。設定で消せる
+    const sqn = await p.locator('#tabs [data-sqtab]').count();
     await p.locator('#tabs [data-sqtab="enzyme"]').click(); await p.waitForTimeout(800);
     const sqq = await p.inputValue('#q'), sqOn = await p.locator('#tabs .on').getAttribute('data-sqtab'), sqBox = await p.locator('.sbox').count();
-    console.log(`[${name}] saved tabs:`, sqn, '| badge', sqb, '| clicked ->', sqq, sqOn, sqBox);
+    console.log(`[${name}] saved tabs:`, sqn, '| clicked ->', sqq, sqOn, sqBox);
     if (shots) await p.screenshot({ path: `${shots}/${name}-savedtabs.png` });
-    if (sqn !== 2 || !/^\d/.test(sqb || '') || sqq !== 'enzyme' || sqOn !== 'enzyme' || !sqBox) { errors++; console.log(`[${name}] NG: saved search tabs`); }
+    if (sqn !== 2 || sqq !== 'enzyme' || sqOn !== 'enzyme' || !sqBox) { errors++; console.log(`[${name}] NG: saved search tabs`); }
     if (await p.evaluate(() => document.documentElement.scrollWidth - innerWidth) > 1) { errors++; console.log(`[${name}] NG: saved tabs overflow`); }
     if (name === 'desktop') { await p.locator('#savedTabs').uncheck();
       if (await p.locator('#tabs [data-sqtab]').count()) { errors++; console.log(`[${name}] NG: saved tabs did not turn off`); }
@@ -151,24 +125,6 @@ const shots = process.argv[3];
     console.log(`[${name}] day separators:`, seps.slice(0, 4).join(' / '));
     if (!seps.length) { errors++; console.log(`[${name}] NG: no day separators in newest-first list`); }
     if (shots) await p.screenshot({ path: `${shots}/${name}-daysep.png` });
-    // 検索の NEW 印：初めての語には出ない。前回の検索時刻を30日前にして（ダミー記事の日付の偏りに左右されないよう）同じ語を検索し直すと、その後の未読記事に NEW がつく
-    {
-      const nq = '発表 OR 雇用保険 OR 日経平均 OR 台風 OR 大谷翔平 OR 札幌';
-      const nw0 = await p.locator('main .row .badge.nw').count(), qd0 = await p.locator('main .qsrc .qd').count();
-      await p.evaluate(q => { const k = nz(q).trim(); qSeen[k] = new Date(Date.now() - 30 * 864e5).toISOString(); newMark = { q: "", since: "" }; }, nq);
-      await p.fill('#q', ''); await p.waitForTimeout(300); await p.fill('#q', nq); await p.waitForTimeout(800);
-      const nw1 = await p.locator('main .row .badge.nw').count(), hint = await p.locator('main .nwhint').count();
-      const saved2 = await p.evaluate(() => JSON.parse(localStorage.getItem('qSeen') || '{}'));
-      console.log(`[${name}] search NEW marks:`, nw0, '->', nw1, 'hint', hint);
-      if (nw0 || !nw1 || !hint || !Object.keys(saved2).length) { errors++; console.log(`[${name}] NG: search NEW marks`); }
-      // 多く報じた媒体の札にも「+N」（前回検索後に増えた件数）が添わる。初回の検索では出ない
-      const qd1 = await p.locator('main .qsrc .qd').allTextContents();
-      console.log(`[${name}] source chip increases:`, qd0, '->', qd1.join(' '));
-      if (qd0 || !qd1.length || qd1.some(t => !/^\+\d+$/.test(t))) { errors++; console.log(`[${name}] NG: source chip increases`); }
-      if (shots) await p.screenshot({ path: `${shots}/${name}-searchnew.png` });
-      await p.selectOption('#sort', 'pop'); await p.waitForTimeout(300);
-      if (await p.locator('main .row .badge.nw').count()) { errors++; console.log(`[${name}] NG: NEW marks in popularity order`); }
-    }
     await p.selectOption('#sort', 'pop'); await p.waitForTimeout(300);
     if (await p.locator('main .daysep').count()) { errors++; console.log(`[${name}] NG: day separators in popularity order`); }
     await p.fill('#q', ''); await p.waitForTimeout(300);

@@ -31,7 +31,7 @@ const shots = process.argv[3];
     await p.evaluate(() => scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(200);
     await undo('hide', l, 'data-imenu');
     if (shots) await p.screenshot({ path: `${shots}/${name}-undofocus.png` });
-    for (const item of ['[data-imutesrc]', '[data-imuteword]', '[data-ifav]', '[data-iread]', '[data-ibelow]']) { await menu(l, item); await undo(item, l, 'data-imenu'); }
+    for (const item of ['[data-imutesrc]', '[data-imuteword]', '[data-ifav]', '[data-iread]']) { await menu(l, item); await undo(item, l, 'data-imenu'); }
     // j/k で選んでいるときは、続きも戻した記事から
     await p.evaluate(l => { kbLink = l; kbMark(); }, l);
     await menu(l, '[data-ihide]');
