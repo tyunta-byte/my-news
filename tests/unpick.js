@@ -1,4 +1,4 @@
-// 一覧・マイピックの「✓ ピック済」で外したときの「元に戻す」の確認：node tests/unpick.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
+// 一覧・マイピックの「✓ ピック済」や「⏰ 今日中」を外したときの「元に戻す」の確認：node tests/unpick.js http://localhost:8765/ [スクリーンショット保存先フォルダ]
 const { chromium, devices } = require('./lib/pw');
 const url = process.argv[2] || 'http://localhost:8765/';
 const shots = process.argv[3];
@@ -46,6 +46,17 @@ const shots = process.argv[3];
     await undo.click(); if (await rows() !== all) ng('picks tab: undo');
     await btn(ls[2]).click(); await btn(ls[0]).click(); if (await rows()) ng('picks tab: not empty');
     await undo.click(); if (await rows() !== ls[0]) ng('picks tab: undo last');
+    // 「⏰ 今日中」を外すと下へ移り、「元に戻す」で印も位置も戻る。付けたときは「元に戻す」を出さない
+    await p.evaluate(ls => { picks = [...picks, ...ls.filter(l => !isPicked(l)).map(l => pickOf(latest.find(v => v.l === l)))]; store.set('picks', picks); render(); }, ls);
+    const order = await rows(), last = order.split(',').pop(), td = p.locator(`#pickbody [data-today="${last}"]`), first = async () => (await rows()).split(',')[0];
+    await td.click(); if (await first() !== last || await undo.count()) ng('today on');
+    const marked = await raw(), mOrder = await rows();
+    await td.click(); if (await rows() !== order || !(await p.locator('#toast').textContent()).includes('「今日中に読む」を外しました')) ng('today off');
+    const tr = await p.locator('#toast').boundingBox(); if (tr.x < 0 || tr.x + tr.width > await p.evaluate(() => innerWidth)) ng(`today toast ${JSON.stringify(tr)}`);
+    await p.waitForTimeout(300); if (shots) await p.screenshot({ path: `${shots}/${name}-untoday.png` });
+    await undo.click(); if (await raw() !== marked || await rows() !== mOrder || await td.getAttribute('aria-pressed') !== 'true' || await shown()) ng('today undo');
+    // 外したあとピック自体も外したら、出ているのはピックの「元に戻す」（印はないまま戻る）
+    await td.click(); await btn(last).click(); await undo.click(); if (await rows() !== order || await td.getAttribute('aria-pressed') !== 'false') ng('today then unpick');
     console.log(`[${name}] unpick: checked`);
     await c.close();
   }));

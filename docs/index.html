@@ -1720,10 +1720,12 @@ const isTodayPick = p => !!p.td && p.td === jstDay(Date.now());
 const todayFirst = list => [...list.filter(isTodayPick), ...list.filter(p => !isTodayPick(p))];
 function toggleToday(l) {
   const p = picks.find(x => x.l === l); if (!p) return;
-  const on = !isTodayPick(p);
+  const on = !isTodayPick(p), old = p.td;
   if (on) p.td = jstDay(Date.now()); else delete p.td;
   store.set("picks", picks); render(); renderSide();
-  toast(on ? "⏰ 今日中に読むピックにしました" : "「今日中に読む」を外しました");
+  // 外すと一覧の途中へ移って見失いやすいので、「元に戻す」で印を付け直せる（ピックの順番は変えていないので、元の位置に戻る）
+  toast(on ? "⏰ 今日中に読むピックにしました" : "「今日中に読む」を外しました", on ? null : { label:"元に戻す", fn: () => {
+    const q = picks.find(x => x.l === l); if (q) { q.td = old; store.set("picks", picks); render(); renderSide(); } } });
 }
 // マイピックの絞り込み：見出し・媒体・メモに、空白で区切った語をすべて含むピックだけ表示（全角半角・大文字小文字は区別しない）
 let pickQ = "";
