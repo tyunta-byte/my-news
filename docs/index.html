@@ -270,6 +270,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .badge.tp { color:#c92a2a; border:1px solid #c92a2a; }
   .badge.done { color:var(--pick); border:1px solid var(--pick); }
   .pickview { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 10px; }
+  .pickview .favbtn { padding:4px 11px; }
   .pickview .exp { margin-left:auto; display:flex; gap:8px; }
   .pickview .clean { margin-left:auto; }
   .pickview .clean + .exp { margin-left:0; }
@@ -1122,10 +1123,10 @@ $("#bkOut").addEventListener("click", exportSettings);
 $("#bkIn").addEventListener("click", importSettings);
 // Markdown に入れる文字とリンク：記号が書式として働いたり、リンクが途中で切れたりしないように
 const mdEsc = t => String(t).replace(/([\\\[\]<*`])/g, "\\$1"), mdUrl = u => String(u).replace(/[()\s]/g, c => ({ "(":"%28", ")":"%29" })[c] || encodeURIComponent(c));
-// マイピックの書き出し：表示中のピック（すべて／未読／読了・絞り込み欄に従う）を「・見出し（媒体）＋リンク」の形でコピー
+// マイピックの書き出し：表示中のピック（すべて／未読／読了・お気に入り・絞り込み欄に従う）を「・見出し（媒体）＋リンク」の形でコピー
 // fmt が "md" のときは Markdown（見出し＋「- [見出し](リンク)（媒体）」、メモは1段下げた項目）。ジャンルごとのときはジャンル名の見出しで区切る
 function exportPicks(fmt) {
-  const items = sortPicks(pickQueryFilter(picks).filter(i => pickView === "all" || (pickView === "done") === read.has(i.l)));
+  const items = sortPicks(pickFavFilter(pickQueryFilter(picks)).filter(i => pickView === "all" || (pickView === "done") === read.has(i.l)));
   if (!items.length) return;
   const md = fmt === "md", byGenre = pickSort === "genre";
   const line = i => {
@@ -1734,6 +1735,9 @@ function pickQueryFilter(list) {
   const ws = pickWords();
   return ws.length ? list.filter(i => { const h = nz(`${i.t} ${i.s || ""} ${i.m || ""}`); return ws.every(w => h.includes(w)); }) : list;
 }
+// お気に入りの媒体のピックだけを見る（保存はしない。お気に入りの媒体のピックが1件もなくなったら自然に外れる）
+let pickFav = false;
+const pickFavFilter = list => pickFav ? list.filter(i => favSet.has(i.s)) : list;
 // 古い読了ピックの整理：開いたことがあり、記事の日付が30日以上前（履歴で最近開いたもの・メモつき・今日中に読むは残す）
 const OLD_PICK_MS = 30 * 864e5;
 function oldDonePicks() {
@@ -1812,7 +1816,9 @@ function pickFollowUps() {
 function renderPickBody() {
   const box = $("#pickbody"); if (!box) return;
   const refocus = keepPickFocus();
-  const ws = pickWords(), all = pickQueryFilter(picks).map(p => ({ ...p, g:p.g || [], _h:"" }));
+  const hasFav = picks.some(i => favSet.has(i.s)); if (!hasFav) pickFav = false;
+  const ws = pickWords(), found = pickQueryFilter(picks), narrowed = ws.length > 0 || pickFav;
+  const all = pickFavFilter(found).map(p => ({ ...p, g:p.g || [], _h:"" }));
   const nDone = all.filter(i => read.has(i.l)).length, nNew = all.length - nDone;
   if (!["all", "unread", "done"].includes(pickView)) pickView = "all";
   if (!PICK_SORTS[pickSort]) pickSort = "picked";
@@ -1821,9 +1827,9 @@ function renderPickBody() {
   const gName = i => { const g = gOf(i); return g.id === "other" ? "📰 その他" : `${g.emoji} ${g.name}`; };
   const gCount = i => items.slice(nToday).filter(x => pickGenreRank(x) === pickGenreRank(i)).length;
   const gsep = (i, k) => pickSort !== "genre" || k < nToday || (k > nToday && pickGenreRank(items[k - 1]) === pickGenreRank(i)) ? ""
-    : `<div class="daysep gsep">${ws.length ? `${esc(gName(i))} <small>${gCount(i)}件</small>`
+    : `<div class="daysep gsep">${narrowed ? `${esc(gName(i))} <small>${gCount(i)}件</small>`
       : `<button data-pickfold="${esc(gOf(i).id)}" aria-expanded="${!pickFold.has(gOf(i).id)}" title="押すとこのジャンルを折りたたむ／開く"><span>${esc(gName(i))} <small>${gCount(i)}件</small></span></button>`}</div>`;
-  const isFolded = (i, k) => pickSort === "genre" && !ws.length && k >= nToday && pickFold.has(gOf(i).id);
+  const isFolded = (i, k) => pickSort === "genre" && !narrowed && k >= nToday && pickFold.has(gOf(i).id);
   const sep = (i, k) => (!nToday ? "" : k === 0 ? `<div class="daysep tdsep">⏰ 今日中に読む ${nToday}件</div>`
     : k === nToday && pickSort !== "genre" ? '<div class="daysep">そのほかのピック</div>' : "") + gsep(i, k);
   const b = (k, l, n) => `<button class="btn ${pickView === k ? "on" : ""}" data-pickview="${k}" aria-pressed="${pickView === k}">${l} ${n}</button>`;
@@ -1831,10 +1837,12 @@ function renderPickBody() {
   const fu = i => (f => f ? `<button class="badge fu" data-cluster="${esc(f.c)}" title="この記事より後に、同じニュースの新しい記事が ${f.n}件出ました（押すと一覧で見る）">🔁 続報 ${f.n}件</button>` : "")(fus.get(i.l));
   const done = '<span class="badge done" title="開いたことのある記事">✓ 読了</span>';
   const empty = !picks.length ? "気になる記事の「＋ ピック」を押すとここに保存されます"
-    : !all.length ? `「${esc(pickQ.trim())}」に一致するピックはありません`
+    : !all.length ? `「${esc(pickQ.trim())}」に一致する${pickFav ? "お気に入りの媒体の" : ""}ピックはありません`
+    : pickFav ? `お気に入りの媒体の${pickView === "unread" ? "未読の" : "読み終えた"}ピックはありません`
     : pickView === "unread" ? "未読のピックはありません 🎉" : "まだ読み終えたピックはありません";
+  const favb = hasFav && picks.length >= 2 ? `<button class="fubtn favbtn ${pickFav ? "on" : ""}" data-pickfav aria-pressed="${pickFav}" title="${pickFav ? "すべての媒体のピックに戻す" : "お気に入りの媒体のピックだけを表示"}">♥ お気に入り ${found.filter(i => favSet.has(i.s)).length}${pickFav ? " <span>✕</span>" : ""}</button>` : "";
   const memo = i => { const h = memoHtml(i); return ws.length && memoEdit !== i.l && i.m ? `<p class="memo" title="メモ">📝 ${hl(i.m, ws)}</p>` : h; };
-  box.innerHTML = `${picks.length ? `<div class="filters pickview">${b("all", "すべて", all.length)}${b("unread", "未読", nNew)}${b("done", "読了", nDone)}${all.length >= 2 ? `<select data-picksort aria-label="ピックの並び順" title="ピックの並び順">${Object.entries(PICK_SORTS).map(([k, l]) => `<option value="${k}"${pickSort === k ? " selected" : ""}>↕ ${l}</option>`).join("")}</select>` : ""}${(nOld => nOld ? `<button class="btn clean" data-cleanpicks title="開いたことがあり、記事の日付が30日以上前のピックをまとめて外します（メモつき・今日中に読む・最近開いたものは残します。外した後に元に戻せます）">🧹 古い読了 ${nOld}件を整理</button>` : "")(oldDonePicks().length)}${items.length ? `<span class="exp"><button class="btn" data-exportpicks title="表示中のピックの見出しとリンクをまとめてコピー（メモやメールに貼れます）">📋 書き出し</button><button class="btn" data-exportpicks="md" title="同じ内容を Markdown 形式（- [見出し](リンク)）でコピー（メモアプリやブログに貼るとリンクになります）">Ⓜ MD</button></span>` : ""}</div>` : ""}
+  box.innerHTML = `${picks.length ? `<div class="filters pickview">${b("all", "すべて", all.length)}${b("unread", "未読", nNew)}${b("done", "読了", nDone)}${favb}${all.length >= 2 ? `<select data-picksort aria-label="ピックの並び順" title="ピックの並び順">${Object.entries(PICK_SORTS).map(([k, l]) => `<option value="${k}"${pickSort === k ? " selected" : ""}>↕ ${l}</option>`).join("")}</select>` : ""}${(nOld => nOld ? `<button class="btn clean" data-cleanpicks title="開いたことがあり、記事の日付が30日以上前のピックをまとめて外します（メモつき・今日中に読む・最近開いたものは残します。外した後に元に戻せます）">🧹 古い読了 ${nOld}件を整理</button>` : "")(oldDonePicks().length)}${items.length ? `<span class="exp"><button class="btn" data-exportpicks title="表示中のピックの見出しとリンクをまとめてコピー（メモやメールに貼れます）">📋 書き出し</button><button class="btn" data-exportpicks="md" title="同じ内容を Markdown 形式（- [見出し](リンク)）でコピー（メモアプリやブログに貼るとリンクになります）">Ⓜ MD</button></span>` : ""}</div>` : ""}
     <div class="feed">${items.length ? items.map((i, k) => sep(i, k) + (isFolded(i, k) ? "" : rowHtml(i, ws, fu(i) + (read.has(i.l) ? done : "") +
         `<button class="memobtn tdbtn ${isTodayPick(i) ? "on" : ""}" data-today="${esc(i.l)}" aria-pressed="${isTodayPick(i)}" title="${isTodayPick(i) ? "「今日中に読む」を外す" : "今日中に読むピックとして上にまとめる（日付が変わると外れます）"}">⏰<span class="lbl"> 今日中</span></button>` +
         `<button class="memobtn" data-memo="${esc(i.l)}" title="このピックに一言メモを付ける">📝 ${i.m ? "メモを編集" : "メモ"}</button>`, memo(i)))).join("")
@@ -2255,6 +2263,7 @@ document.addEventListener("click", e => {
   const kd = e.target.closest("[data-kind]");
   const pv = e.target.closest("[data-pickview]");
   if (pv) { pickView = pv.dataset.pickview; store.set("pickView", pickView); renderPickBody(); return; }
+  if (e.target.closest("[data-pickfav]")) { pickFav = !pickFav; renderPickBody(); return; }
   if (e.target.closest("[data-pickqclear]")) { pickQ = ""; render(); $("main [data-pickq]")?.focus(); return; }
   const pf = e.target.closest("[data-pickfold]");
   if (pf) { togglePickFold(pf.dataset.pickfold); return; }
