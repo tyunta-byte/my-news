@@ -272,6 +272,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .badge.done { color:var(--pick); border:1px solid var(--pick); }
   .pickview { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 10px; }
   .pickview .favbtn { padding:4px 11px; }
+  .fubar.qfav { margin:8px 0 6px; }
   .pickview .exp { margin-left:auto; display:flex; gap:8px; }
   .pickview .clean { margin-left:auto; }
   .pickview .clean + .exp { margin-left:0; }
@@ -704,6 +705,7 @@ let tab = store.get("tab", "all"), shown = 30;
 let tabOrder = store.get("tabOrder", []), tabHidden = store.get("tabHidden", []);
 let period = "all", srcFilter = "", sortBy = "pop", kind = "all", hotOnly = false, fuOnly = false, favOnly = false, clusterView = null;
 let browseSort = store.get("browseSort", "pop");
+let qFav = false;  // 検索結果でお気に入りの媒体だけを見せるか（保存しない。媒体を1つ選んでいる間はそちらを優先）
 let searchView = store.get("searchView", "list");  // 検索結果の見せ方：list（一覧）／src（媒体ごと）
 const read = new Set(store.get("read", []));
 // 既読は新しい順に最大1万件まで覚える（「すべて既読」で一度に数千件増えても、前の既読が押し出されにくいように）
@@ -1184,14 +1186,14 @@ function exportHist(fmt) {
   }
   copyText(out.join("\n"), md ? `履歴${items.length}件を Markdown 形式でコピーしました` : `履歴${items.length}件の見出しとリンクをコピーしました`);
 }
-// 検索結果の書き出し：表示中の検索結果（期間・媒体・並び順に従う）を「・見出し（媒体・日付）＋リンク」で最大100件コピー
+// 検索結果の書き出し：表示中の検索結果（期間・媒体・お気に入り・並び順に従う）を「・見出し（媒体・日付）＋リンク」で最大100件コピー
 // fmt が "md" のときは Markdown（見出し＋「- [見出し](リンク)（媒体・日付）」）
 function exportSearch(fmt) {
   const r = lastSearch; if (!r || !r.items.length) return;
   const items = r.items.slice(0, 100);
   const md = d => { const t = new Date(new Date(d).getTime() + 9 * 36e5); return isNaN(t) ? "" : `${t.getUTCMonth() + 1}/${t.getUTCDate()}`; };
   const pl = { today:"今日", "1d":"24時間以内", "3d":"3日以内", "7d":"1週間以内", "30d":"30日以内" }[r.period];
-  const cond = [r.src && `媒体：${r.src}`, pl].filter(Boolean).join("・");
+  const cond = [r.src && `媒体：${r.src}`, r.fav && "お気に入りの媒体", pl].filter(Boolean).join("・");
   const head = `${r.q ? `「${r.q}」の検索結果` : r.src ? `${r.src} の記事` : "すべての記事"}（${r.items.length > 100 ? `${r.items.length}件中 上位100件` : `${r.items.length}件`}${cond ? `・${cond}` : ""}・${new Date().toLocaleDateString("ja-JP")}）`;
   if (fmt === "md") {
     copyText([`## ${head}`, "", ...items.map(i => { const m = [i.s, md(i.d)].filter(Boolean).join("・"); return `- [${mdEsc(i.t)}](${mdUrl(i.l)})${m ? `（${m}）` : ""}`; })].join("\n"),
@@ -1542,7 +1544,7 @@ function relaxHtml(opts) {
 function relaxSearch(ks, byKey) {
   const q = $("#q").value.trim();
   if (ks.includes("period")) period = widest(q);
-  if (ks.includes("src")) srcFilter = "";
+  if (ks.includes("src")) { srcFilter = ""; qFav = false; }
   if (ks.includes("kind")) { kind = "all"; hotOnly = false; }
   if (ks.includes("tab")) { markSeen(tab); tab = "all"; markSeen(tab); store.set("tab", tab); }
   const st = [["en", "en", true, "英語記事も"], ["read", "hideRead", false, "既読も"]].filter(([k]) => ks.includes(k));
@@ -1592,12 +1594,17 @@ async function renderSearch(q) {
   const srcCounts = {};
   for (const i of items) srcCounts[i.s] = (srcCounts[i.s] || 0) + 1;
   const allHits = items;
+  // お気に入りの媒体だけを見る：結果にお気に入りの媒体の記事があるときだけボタンを出す（なくなったら自然に外れる）
+  const favN = allHits.filter(i => favSet.has(i.s)).length;
+  if (!favN && !pending.length) qFav = false;
+  const onlyFav = qFav && favN > 0 && !srcFilter;
   if (srcFilter) items = items.filter(i => i.s === srcFilter);
+  else if (onlyFav) { items = items.filter(i => favSet.has(i.s)); partial = partial.filter(([i]) => favSet.has(i.s)); }
   const spark = q ? sparkHtml(items) : "";  // 並べ替え（まとめ）前の件数で数える
   if (sortBy === "old") items = [...items].reverse();
   if (sortBy === "pop") items = collapse([...items].sort(byRank));
 
-  lastSearch = { q, src: srcFilter, period, items };
+  lastSearch = { q, src: srcFilter, fav: onlyFav, period, items };
   const isSaved = saved.some(s => s.q === q);
   if (isSaved) markSavedSeen(q);
   updateNewMark(q);
@@ -1647,6 +1654,8 @@ async function renderSearch(q) {
           <button class="btn ${searchView === "src" ? "on" : ""}" data-sview="src" aria-pressed="${searchView === "src"}">🗞 媒体ごと</button></span>` : ""}
       </div>
       ${qPerHtml()}
+      ${favN && !srcFilter ? `<div class="fubar qfav"><button class="fubtn favbtn ${onlyFav ? "on" : ""}" data-qfav aria-pressed="${onlyFav}" title="${onlyFav ? "すべての媒体の検索結果に戻す" : "検索結果をお気に入りの媒体の記事だけにする"}">` +
+        (onlyFav ? `♥ お気に入りだけ表示中（${favN.toLocaleString()}件） <span>✕ 解除</span>` : `♥ お気に入り ${favN.toLocaleString()}件 <span>押して絞り込む</span>`) + `</button></div>` : ""}
       ${q ? qSrcHtml(srcCounts, newCounts) : ""}
       ${spark}
       ${nwN ? `<p class="hint nwhint"><span class="badge nw">NEW</span> 前回この語で検索した後に出た記事 ${nwN.toLocaleString()}件</p>` : ""}
@@ -1685,7 +1694,7 @@ function srcGroupsHtml(items, words) {
   const by = new Map();
   for (const i of items) { if (!by.has(i.s)) by.set(i.s, []); by.get(i.s).push(i); }
   const groups = [...by].sort((a, b) => favSet.has(b[0]) - favSet.has(a[0]) || b[1].length - a[1].length);
-  const hasFav = groups.length > 0 && favSet.has(groups[0][0]);
+  const hasFav = groups.length > 0 && favSet.has(groups[0][0]) && !favSet.has(groups[groups.length - 1][0]);
   const nG = Math.ceil(shown / 3);
   return `<p class="hint" style="margin:0 0 8px">${groups.length}媒体が報じています（${hasFav ? "♥ お気に入りが先・" : ""}件数の多い順・各3件まで）</p>` +
     groups.slice(0, nG).map(([s, list]) => `<section class="sgrp">
@@ -2073,7 +2082,7 @@ $("#sugg").addEventListener("click", e => {
 
 // ---------- 操作 ----------
 let timer;
-const resetFilters = () => { srcFilter = ""; shown = 30; clusterView = null; };
+const resetFilters = () => { srcFilter = ""; qFav = false; shown = 30; clusterView = null; };
 $("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { resetFilters(); if (tab === "picks") tab = "all"; render(); }, 250); });
 $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(timer); resetFilters(); addRecent($("#q").value); render(); $("#q").blur(); } });
 $("#clr").addEventListener("click", () => { $("#q").value = ""; period = "all"; resetFilters(); render(); });
@@ -2321,6 +2330,7 @@ document.addEventListener("click", e => {
   if (sv2) { searchView = sv2.dataset.sview; store.set("searchView", searchView); shown = 30; render(); return; }
   const rx = e.target.closest("[data-relax]");
   if (rx) { relaxSearch(rx.dataset.relax.split(" "), rx.matches(":focus-visible")); return; }
+  if (e.target.closest("[data-qfav]")) { qFav = !qFav; shown = 30; render(); return; }
   const qs = e.target.closest("[data-qsrc]");
   if (qs) { srcFilter = srcFilter === qs.dataset.qsrc ? "" : qs.dataset.qsrc; shown = 30; render(); return; }
   const as = e.target.closest("[data-allsrc]");
