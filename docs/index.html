@@ -554,6 +554,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     <div><dt><kbd>p</kbd></dt><dd>選んだ記事をピック／外す</dd></div>
     <div><dt><kbd>m</kbd></dt><dd>選んだ記事を既読／未読に</dd></div>
     <div><dt><kbd>.</kbd></dt><dd>選んだ記事の「⋯」メニュー</dd></div>
+    <div><dt><kbd>z</kbd></dt><dd>画面の下に出ている「元に戻す」を押す</dd></div>
     <div><dt><kbd>Tab</kbd></dt><dd>選んだ記事の中のボタンへ</dd></div>
     <div><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>メニューの中を移動</dd></div>
     <div><dt><kbd>/</kbd></dt><dd>検索欄へ</dd></div>
@@ -636,7 +637,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     <div class="box" data-fold="about">
       <p class="sec-title"><span>このサイトについて</span></p>
       <p class="small" id="stats"></p>
-      <p class="small kbhelp">⌨ キーボード：<kbd>j</kbd>/<kbd>k</kbd> 次・前の記事、<kbd>o</kbd> 開く、<kbd>p</kbd> ピック、<kbd>m</kbd> 既読／未読、<kbd>.</kbd> 「⋯」メニュー、<kbd>Tab</kbd> 記事の中のボタンへ、<kbd>/</kbd> 検索、<kbd>Esc</kbd> 検索を抜ける、メニュー内は <kbd>↑</kbd><kbd>↓</kbd> で移動、<kbd>?</kbd> 操作の一覧</p>
+      <p class="small kbhelp">⌨ キーボード：<kbd>j</kbd>/<kbd>k</kbd> 次・前の記事、<kbd>o</kbd> 開く、<kbd>p</kbd> ピック、<kbd>m</kbd> 既読／未読、<kbd>.</kbd> 「⋯」メニュー、<kbd>z</kbd> 元に戻す、<kbd>Tab</kbd> 記事の中のボタンへ、<kbd>/</kbd> 検索、<kbd>Esc</kbd> 検索を抜ける、メニュー内は <kbd>↑</kbd><kbd>↓</kbd> で移動、<kbd>?</kbd> 操作の一覧</p>
       <p class="small ttshelp">🔈 「読み上げ」を押すと、表示中の一覧の見出しを上から順に読み上げます（端末の音声を使用）</p>
       <p class="small swhelp">👆 一覧を左右に大きくスワイプすると、隣のタブへ切り替わります</p>
       <details class="small"><summary>取得元一覧</summary><ul id="srcList"></ul></details>
@@ -1049,20 +1050,23 @@ function toast(msg, action) {
   let t = $("#toast");
   if (!t) { t = document.createElement("div"); t.id = "toast"; t.className = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
   t.textContent = msg; t.classList.toggle("act", !!action);
-  if (action) { const b = document.createElement("button"); b.textContent = action.label;
-    b.onclick = () => { const byKey = document.activeElement === b && b.matches(":focus-visible");
-      t.classList.remove("show", "act"); action.fn(); if (byKey && action.back) focusBack(b, ...action.back); }; t.appendChild(b); }
+  toast.undo = null;
+  if (action) { const b = document.createElement("button"); b.textContent = action.label; b.title = "z キーでも押せます"; b.setAttribute("aria-keyshortcuts", "z");
+    const run = (byKey, z) => { t.classList.remove("show", "act"); action.fn(); if (byKey && action.back) focusBack(b, z, ...action.back); };
+    b.onclick = () => run(document.activeElement === b && b.matches(":focus-visible"));
+    toast.undo = () => run(true, true); t.appendChild(b); }  // z キー（キーボード操作のところ）から
   t.classList.add("show"); toast.key = action && action.key;  // key：いま出ている取り消しが何のものか（要るときだけ）
   clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show", "act"), action ? 6000 : 1800);
 }
 // キーボードで「元に戻す」を押したあと：選択位置を、戻した記事（l）の元のボタン（attr。なければ見出し）へ移し、画面の外なら見える所まで動かす。
-// 取り消しの処理がほかへ移したとき（履歴の ★ など）や、その記事が今の一覧にないときは何もしない。マウス・指の操作では呼ばない
-function focusBack(b, l, attr = "data-imenu") {
+// 取り消しの処理がほかへ移したとき（履歴の ★ など）や、その記事が今の一覧にないときは何もしない。マウス・指の操作では呼ばない。
+// j/k で選んでいる途中に z キーで戻したとき（z）は、続けて Enter で記事を開けるよう、ボタンへは移さず j/k の印だけを戻した記事へ付ける
+function focusBack(b, z, l, attr = "data-imenu") {
   setTimeout(() => {  // 一覧の描き直しが済んでから
-    const a = document.activeElement; if (a && a !== b && a !== document.body) return;
+    const a = document.activeElement; if (a && a !== b && a !== document.body && !(z && a.closest("#main"))) return;  // z は、隠したあと隣の記事へ移っている選択位置からも戻す
     const row = kbList().find(x => x.querySelector("a[data-link]").dataset.link === l);
     const el = row && (row.querySelector(`[${attr}]`) || row.querySelector("a[data-link]")); if (!el) return;
-    el.focus({ preventScroll:true });
+    if (z && kbLink) { a?.blur(); kbFresh = true; } else el.focus({ preventScroll:true });
     if (!inView(el)) el.scrollIntoView({ block:"center", behavior:"instant" });
     if (kbLink) { kbLink = l; kbMark(); }  // j/k の続きもその記事から
   }, 0);
@@ -2510,6 +2514,7 @@ document.addEventListener("keydown", e => {
     return;
   }
   if (e.key === "?") { if (!e.repeat) { e.preventDefault(); keyHelp.showModal(); } return; }
+  if (e.key === "z") { if (!e.repeat && $("#toast")?.classList.contains("act")) { e.preventDefault(); toast.undo?.(); } return; }  // 出ている「元に戻す」を押す
   if (e.key === "/") { e.preventDefault(); $("#q").focus(); $("#q").select(); return; }
   if (e.key === "j" || e.key === "k") {
     const list = kbList(); if (!list.length) return;
