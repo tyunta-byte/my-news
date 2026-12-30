@@ -1052,7 +1052,7 @@ function toast(msg, action) {
   t.textContent = msg; t.classList.toggle("act", !!action);
   toast.undo = null;
   if (action) { const b = document.createElement("button"); b.textContent = action.label; b.title = "z キーでも押せます"; b.setAttribute("aria-keyshortcuts", "z");
-    const run = (byKey, z) => { t.classList.remove("show", "act"); action.fn(); if (byKey && action.back) focusBack(b, z, ...action.back); };
+    const run = (byKey, z) => { t.classList.remove("show", "act"); action.fn(); if (byKey && action.back) focusBack(b, z, ...action.back); if (byKey && action.chip) focusChip(b, z, ...action.chip); };
     b.onclick = () => run(document.activeElement === b && b.matches(":focus-visible"));
     toast.undo = () => run(true, true); t.appendChild(b); }  // z キー（キーボード操作のところ）から
   t.classList.add("show"); toast.key = action && action.key;  // key：いま出ている取り消しが何のものか（要るときだけ）
@@ -1069,6 +1069,18 @@ function focusBack(b, z, l, attr = "data-imenu") {
     if (z && kbLink) { a?.blur(); kbFresh = true; } else el.focus({ preventScroll:true });
     if (!inView(el)) el.scrollIntoView({ block:"center", behavior:"instant" });
     if (kbLink) { kbLink = l; kbMark(); }  // j/k の続きもその記事から
+  }, 0);
+}
+// サイドバーの欄（ミュート・お気に入りの媒体・保存した検索・履歴）で × で消したものをキーボードで戻したあと：戻した札・行の ×（box の中の attr が v のもの）へ選択位置を移す。
+// 欄を折りたたんだときや、戻した行が見えていないとき（履歴の9件目以降など）は動かさない。
+// マウス・指で消して（keyed でない）j/k で記事を選んでいるときの z キーも、記事の方を見ているので動かさない
+function focusChip(b, z, box, attr, v, keyed) {
+  if (z && kbLink && !keyed) return;
+  setTimeout(() => {
+    const a = document.activeElement; if (a && a !== b && a !== document.body && !$(box).closest(".box").contains(a)) return;
+    const el = [...document.querySelectorAll(`${box} [${attr}]`)].find(x => x.getAttribute(attr) === v); if (!el || !el.offsetParent) return;
+    el.focus({ preventScroll:true });
+    if (!inView(el)) el.scrollIntoView({ block:"center", behavior:"instant" });
   }, 0);
 }
 // 共有：スマホなどは共有シート、使えなければリンクをコピー
@@ -1377,11 +1389,11 @@ function sparkHtml(items) {
 
 function putSaved(list) { saved = list; store.set("savedSearches", saved); render(); renderSide(); }
 // 保存した検索を消す（サイドバーの × と、検索結果の「★ 保存済み」で共通）。トーストの「元に戻す」で、元の位置へ戻す
-function unsaveSearch(w, msg) {
+function unsaveSearch(w, msg, btn) {  // btn：サイドバーの × から消したときのボタン
   const at = saved.findIndex(s => s.q === w); if (at < 0) return;
-  const gone = saved[at], after = saved.slice(at + 1).map(s => s.q), ch = [...w];
+  const gone = saved[at], after = saved.slice(at + 1).map(s => s.q), ch = [...w], byKey = !!btn && document.activeElement === btn && btn.matches(":focus-visible");
   putSaved(saved.filter(s => s.q !== w));
-  toast(`「${ch.length > 9 ? ch.slice(0, 8).join("") + "…" : w}」${msg}`, { label:"元に戻す", key:"unsave:" + w, fn: () => {
+  toast(`「${ch.length > 9 ? ch.slice(0, 8).join("") + "…" : w}」${msg}`, { label:"元に戻す", key:"unsave:" + w, chip: btn && ["#saved", "data-unsave", w, byKey], fn: () => {
     if (saved.some(s => s.q === w)) return;  // その間に保存し直していたら何もしない
     const k = saved.findIndex(s => after.includes(s.q)), a = [...saved]; a.splice(k < 0 ? a.length : k, 0, gone); putSaved(a); } });
 }
@@ -1997,7 +2009,7 @@ function unmute(btn, v, isSrc) {
   const pos = [...document.querySelectorAll(box + " button")].indexOf(btn);  // 件数順に並べているときは登録の順番と違う
   put(get().filter(x => x !== v));
   if (byKey) { const xs = document.querySelectorAll(box + " button"); (xs[Math.min(pos, xs.length - 1)] || $(isSrc ? "#muteSrcIn" : "#muteIn")).focus(); }  // キーボードで押したら次の語へ
-  toast(`「${ch.length > 7 ? ch.slice(0, 6).join("") + "…" : v}」を解除しました`, { label:"元に戻す", fn: () => {
+  toast(`「${ch.length > 7 ? ch.slice(0, 6).join("") + "…" : v}」を解除しました`, { label:"元に戻す", chip:[box, isSrc ? "data-unmutesrc" : "data-unmute", v, byKey], fn: () => {
     const now = get(); if (now.some(x => isSrc ? x === v : nz(x) === nz(v))) return;  // その間に登録し直していたら何もしない
     const k = now.findIndex(x => after.includes(x)), a = [...now]; a.splice(k < 0 ? a.length : k, 0, v); put(a); } });
 }
@@ -2009,7 +2021,7 @@ function unfav(btn, s) {
   const pos = [...document.querySelectorAll("#favSrcList [data-unfav]")].indexOf(btn);  // 件数順に並べているときは登録の順番と違う
   put(favSrc.filter(x => x !== s));
   if (byKey) { const xs = document.querySelectorAll("#favSrcList [data-unfav]"); (xs[Math.min(pos, xs.length - 1)] || $("#favBox .fold-btn")).focus(); }  // キーボードで押したら次の媒体へ（最後の1つなら、欄の見出しのボタンへ）
-  toast(`「${ch.length > 7 ? ch.slice(0, 6).join("") + "…" : s}」を外しました`, { label:"元に戻す", fn: () => {
+  toast(`「${ch.length > 7 ? ch.slice(0, 6).join("") + "…" : s}」を外しました`, { label:"元に戻す", chip:["#favSrcList", "data-unfav", s, byKey], fn: () => {
     if (favSet.has(s)) return;  // その間に登録し直していたら何もしない
     const k = favSrc.findIndex(x => after.includes(x)), a = [...favSrc]; a.splice(k < 0 ? a.length : k, 0, s); put(a); } });
 }
@@ -2149,7 +2161,7 @@ document.addEventListener("click", e => {
   const svm = e.target.closest("[data-svmv]");
   if (svm) { moveSaved(svm.dataset.svmv, +svm.dataset.dir); return; }
   const us = e.target.closest("[data-unsave]");
-  if (us) { unsaveSearch(us.dataset.unsave, "を消しました"); return; }
+  if (us) { unsaveSearch(us.dataset.unsave, "を消しました", us); return; }
   const sh = e.target.closest("[data-share]");
   if (sh) { shareLink(sh.dataset.stitle, sh.dataset.share); return; }
   const p = e.target.closest("[data-pick]");
@@ -2237,7 +2249,7 @@ document.addEventListener("click", e => {
       if (had !== !!hist.length) render(); };  // 0件になった／戻ったときは、一覧の上の「🕘 履歴」ボタンも合わせる
     put(hist.filter(h => h.l !== l));
     if (!e.detail) { const xs = document.querySelectorAll("#hist .x"); xs[Math.min(row, xs.length - 1)]?.focus(); }  // キーボードで押したら次の行の × へ
-    toast(`「${ch.length > 9 ? ch.slice(0, 8).join("") + "…" : gone.t}」を消しました`, { label:"元に戻す", fn: () => {
+    toast(`「${ch.length > 9 ? ch.slice(0, 8).join("") + "…" : gone.t}」を消しました`, { label:"元に戻す", chip:["#hist", "data-histdel", l, !e.detail], fn: () => {
       if (hist.some(h => h.l === l)) return;  // その間に開き直していたら何もしない
       const k = hist.findIndex(h => after.has(h.l)), a = [...hist]; a.splice(k < 0 ? a.length : k, 0, gone); put(a.slice(0, 50)); } });
     return; }
