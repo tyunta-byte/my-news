@@ -1619,13 +1619,15 @@ function srcGroupsHtml(items, words) {
     (groups.length > nG ? `<div class="feed"><button class="more" data-more="${shown}">もっと見る（残り${(groups.length - nG).toLocaleString()}媒体）</button></div>` : "");
 }
 
+// 同じニュースを報じた記事の一覧：お気に入りの媒体を先頭に、それぞれの中は写真付き・説明が詳しい順
 function renderCluster() {
   const pool = searchPool(archiveIndex || []).filter(i => i.c === clusterView)
-    .sort((a, b) => (b.r || 0) - (a.r || 0) || !!b.i - !!a.i || (b.x || "").length - (a.x || "").length);
+    .sort((a, b) => favSet.has(b.s) - favSet.has(a.s) || (b.r || 0) - (a.r || 0) || !!b.i - !!a.i || (b.x || "").length - (a.x || "").length);
+  const hasFav = pool.some(i => favSet.has(i.s));
   const refocus = $("#main [data-back]") ? keepRowFocus() : () => {};  // 「N社が報道」を押して開いたときは、先頭から見せる
   $("#main").innerHTML = `<div class="sbox"><div class="head"><button class="btn" data-back>← 戻る</button>
       <strong>同じニュースを報じた記事</strong><span class="small">${pool.length}件</span></div>
-      <p class="hint">写真付き・説明が詳しい記事を上に並べています</p></div>
+      <p class="hint">${hasFav ? "♥ お気に入りの媒体を先頭に、" : ""}写真付き・説明が詳しい記事を上に並べています</p></div>
     <div class="feed">${pool.map(i => rowHtml(i, [])).join("") || '<div class="empty">記事が見つかりませんでした</div>'}</div>`;
   refocus();
 }
