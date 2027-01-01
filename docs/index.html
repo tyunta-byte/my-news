@@ -507,6 +507,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .svsort[hidden] { display:none; }
   .svsort .btn { font-size:12px; }
   #savedSortBox { flex-wrap:wrap; }
+  #savedSortBox [hidden] { display:none; }
   #savedSortBox .btn { padding-left:9px; padding-right:9px; }
   #muteSortBox, #favSortBox { padding-bottom:10px; }
   .fsz .btn.on { background:var(--text); border-color:var(--text); color:var(--card); }
@@ -586,7 +587,7 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
     </div>
     <div class="box" data-fold="saved">
       <p class="sec-title"><span>保存した検索ワード</span></p>
-      <div class="fsz svsort" id="savedSortBox" role="group" aria-label="保存した検索の並べ替え" hidden><button class="btn" data-svedit title="▲▼ で自分の好きな順に入れ替える">並べ替え</button></div>
+      <div class="fsz svsort" id="savedSortBox" role="group" aria-label="保存した検索の並べ替え" hidden><button class="btn" data-svsort="own" title="保存した順（「並べ替え」で変えられます）">自分の順</button><button class="btn" data-svsort="recent" title="最近その語で検索したものを上に（タブの並びは変わりません）">最近使った順</button><button class="btn" data-svedit title="▲▼ で自分の好きな順に入れ替える">並べ替え</button></div>
       <ul class="saved" id="saved"></ul>
     </div>
     <div class="box" data-fold="kw">
@@ -843,6 +844,7 @@ let savedTabs = store.get("savedTabs", true) !== false;
 $("#savedTabs").checked = savedTabs;
 let muteSort = store.get("muteSort", "added") === "count" ? "count" : "added";
 let favSort = store.get("favSort", "added") === "count" ? "count" : "added";
+let savedSort = store.get("savedSort", "own") === "recent" ? "recent" : "own";  // サイドバーの「保存した検索」の並び。使った時刻は saved の各語の used
 let savedEdit = false;  // 「並べ替え」を押している間だけ、保存した順の一覧に ▲▼ を出す（ブラウザには保存しない）
 const THEMES = { auto:"自動", light:"ライト", dark:"ダーク" };
 const THEME_ICON = { auto:"🌗", light:"☀️", dark:"🌙" };
@@ -1102,7 +1104,7 @@ async function copyText(text, okMsg) {
 }
 // 設定の引っ越し：ブラウザに保存した設定を JSON にまとめてコピー／貼り付けた JSON を読み込んで再読み込み
 const BK_KEYS = ["picks", "muteWords", "muteSources", "favSources", "savedSearches", "recentQ", "hiddenArts", "hiddenInfo", "history", "read", "tabOrder", "tabHidden",
-  "theme", "fontSize", "compact", "smallThumb", "savedTabs", "muteSort", "favSort", "en", "hideRead", "folded", "pickView", "pickSort", "pickFold", "searchView", "browseSort"];
+  "theme", "fontSize", "compact", "smallThumb", "savedTabs", "savedSort", "muteSort", "favSort", "en", "hideRead", "folded", "pickView", "pickSort", "pickFold", "searchView", "browseSort"];
 function exportSettings() {
   const data = {};
   for (const k of BK_KEYS) { try { const v = localStorage.getItem(k); if (v !== null) data[k] = JSON.parse(v); } catch (e) {} }
@@ -1839,12 +1841,15 @@ function showRelated(art, l) {
   art.after(box);
 }
 
-function renderSide() {
-  const svs = saved.map(s => { const pq = parseQuery(s.q), hits = latest.filter(i => matches(i, pq)); return { q:s.q, n:hits.length }; });
-  if (saved.length < 2) savedEdit = false;
+// サイドバーの「保存した検索」。最近使った順は見た目の並びだけで、保存の順番（タブ・検索欄の候補）はそのまま。まだ使っていない語は自分の順で後ろに
+function renderSaved() {
+  const list = savedSort === "recent" && saved.length > 1 ? [...saved].sort((a, b) => (b.used || 0) - (a.used || 0)) : saved;
+  const svs = list.map(s => { const pq = parseQuery(s.q), hits = latest.filter(i => matches(i, pq)); return { q:s.q, n:hits.length }; });
+  if (saved.length < 2 || savedSort === "recent") savedEdit = false;
   const svLast = svs.length - 1;
   $("#savedSortBox").hidden = saved.length < 2;
-  const sve = $("[data-svedit]"); sve.textContent = savedEdit ? "✓ 完了" : "並べ替え"; sve.classList.toggle("on", savedEdit);
+  const sve = $("[data-svedit]"); sve.textContent = savedEdit ? "✓ 完了" : "並べ替え"; sve.classList.toggle("on", savedEdit); sve.hidden = savedSort === "recent";
+  for (const b of document.querySelectorAll("[data-svsort]")) { const on = b.dataset.svsort === savedSort; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
   $("#saved").innerHTML = svs.length ? svs.map(({ q, n }, k) => savedEdit ?
     `<li><button class="go" data-q="${esc(q)}">🔍 ${esc(q)}</button>` +
       `<button class="mv" data-svmv="${esc(q)}" data-dir="-1" aria-label="${esc(q)}を上へ" ${k ? "" : "disabled"}>▲</button>` +
@@ -1852,7 +1857,9 @@ function renderSide() {
     `<li><button class="go" data-q="${esc(q)}">🔍 ${esc(q)}</button>` +
       `${n ? `<span class="n" title="直近の件数">${n}件</span>` : ""}<button class="x" data-unsave="${esc(q)}" aria-label="削除">×</button></li>`
   ).join("") : '<li class="small">検索後に「☆ ワードを保存」を押すと、ここからワンタップで検索できます</li>';
-
+}
+function renderSide() {
+  renderSaved();
   const stop = stopWords();
   const count = {};
   for (const i of latest) {
@@ -1976,6 +1983,16 @@ function addRecent(q) {
   q = (q || "").normalize("NFKC").trim().replace(/\s+/g, " ");
   if (!q || q.length > 60) return;
   recentQ = [q, ...recentQ.filter(x => nz(x) !== nz(q))].slice(0, 5); store.set("recentQ", recentQ);
+  useSaved(q);
+}
+// 保存した検索の語で検索したら、使った時刻を覚える（最近使った順のため）。並びが変わるときだけ一覧を作り直し、キーボードの選択位置は同じ語に残す
+function useSaved(q) {
+  const s = saved.find(s => nz(s.q) === nz(q)); if (!s) return;
+  s.used = Date.now(); store.set("savedSearches", saved);
+  if (savedSort !== "recent" || $("#saved .go")?.dataset.q === s.q) return;
+  const had = document.activeElement.closest("#saved .go")?.dataset.q;
+  renderSaved();
+  if (had) [...document.querySelectorAll("#saved .go")].find(b => b.dataset.q === had)?.focus({ preventScroll:true });
 }
 $("#q").addEventListener("blur", () => setTimeout(() => addRecent($("#q").value), 150));
 $("#sugg").addEventListener("click", e => {
@@ -2154,11 +2171,13 @@ document.addEventListener("click", e => {
   if (sv) { const w = sv.dataset.save;
     if (saved.some(s => s.q === w)) { unsaveSearch(w, "を外しました"); return; }
     if (toast.key === "unsave:" + w) $("#toast").classList.remove("show", "act");  // 保存し直したら、出ている「元に戻す」は用済み
-    putSaved([{ q:w }, ...saved]); return; }
+    putSaved([{ q:w, used:Date.now() }, ...saved]); return; }
   const mso = e.target.closest("[data-mutesort]");
   if (mso) { muteSort = mso.dataset.mutesort; store.set("muteSort", muteSort); keepAt("#muteSortBox", renderSide); return; }
   const fso = e.target.closest("[data-favsort]");
   if (fso) { favSort = fso.dataset.favsort; store.set("favSort", favSort); keepAt("#favSortBox", renderSide); return; }
+  const svo = e.target.closest("[data-svsort]");
+  if (svo) { savedSort = svo.dataset.svsort; store.set("savedSort", savedSort); keepAt("#savedSortBox", renderSaved); return; }
   if (e.target.closest("[data-svedit]")) { savedEdit = !savedEdit; renderSide(); return; }
   const svm = e.target.closest("[data-svmv]");
   if (svm) { moveSaved(svm.dataset.svmv, +svm.dataset.dir); return; }
