@@ -186,7 +186,8 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
   .keyhelp::backdrop { background:rgba(0,0,0,.4); }
   .keyhelp .kh { display:flex; align-items:center; justify-content:space-between; padding:10px 10px 8px 16px; font-size:14px; font-weight:700; }
   .keyhelp .kh button { background:none; border:0; color:var(--sub); font-size:18px; line-height:1; cursor:pointer; padding:6px 8px; }
-  .keyhelp dl { margin:0; padding-bottom:6px; }
+  .keyhelp h3 { margin:0; padding:7px 16px 6px; font-size:12px; font-weight:700; color:var(--sub); background:var(--bg); border-top:1px solid var(--line); }
+  .keyhelp dl { margin:0; } .keyhelp dl:last-child { padding-bottom:6px; }
   .keyhelp dl div { display:flex; align-items:center; gap:12px; padding:7px 16px; border-top:1px solid var(--line); font-size:13px; }
   .keyhelp dt { flex:none; width:92px; } .keyhelp dd { margin:0; }
   .keyhelp kbd { display:inline-block; min-width:22px; text-align:center; font:12px ui-monospace,monospace; background:var(--bg); border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:2px 5px; margin-right:4px; }
@@ -549,16 +550,20 @@ try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || 
 <button class="totop" id="totop" type="button" aria-label="ページの先頭に戻る" title="先頭に戻る" tabindex="-1">↑</button>
 <dialog class="keyhelp" id="keyhelp" aria-labelledby="keyhelpT">
   <div class="kh"><span id="keyhelpT">⌨ キーボード操作</span><button type="button" aria-label="閉じる">×</button></div>
-  <dl>
+  <h3 id="keyhelpA">📰 記事</h3>
+  <dl aria-labelledby="keyhelpA">
     <div><dt><kbd>j</kbd><kbd>k</kbd></dt><dd>次・前の記事を選ぶ</dd></div>
     <div><dt><kbd>o</kbd><kbd>Enter</kbd></dt><dd>選んだ記事を開く</dd></div>
     <div><dt><kbd>p</kbd></dt><dd>選んだ記事をピック／外す</dd></div>
     <div><dt><kbd>m</kbd></dt><dd>選んだ記事を既読／未読に</dd></div>
     <div><dt><kbd>.</kbd></dt><dd>選んだ記事の「⋯」メニュー</dd></div>
-    <div><dt><kbd>z</kbd></dt><dd>画面の下に出ている「元に戻す」を押す</dd></div>
     <div><dt><kbd>Tab</kbd></dt><dd>選んだ記事の中のボタンへ</dd></div>
     <div><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>メニューの中を移動</dd></div>
+  </dl>
+  <h3 id="keyhelpS">🖥 画面</h3>
+  <dl aria-labelledby="keyhelpS">
     <div><dt><kbd>/</kbd></dt><dd>検索欄へ</dd></div>
+    <div><dt><kbd>z</kbd></dt><dd>画面の下に出ている「元に戻す」を押す</dd></div>
     <div><dt><kbd>Esc</kbd></dt><dd>検索欄を抜ける・メニューや一覧を閉じる</dd></div>
     <div><dt><kbd>?</kbd></dt><dd>この一覧を開く／閉じる</dd></div>
   </dl>

@@ -21,6 +21,9 @@ const shots = process.argv[3];
     await key('?'); await want(true, '?');
     const r = await p.locator('#keyhelp').evaluate(e => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: innerWidth - r.right, b: innerHeight - r.bottom, sw: e.scrollWidth - e.clientWidth }; });
     if (r.l < 0 || r.t < 0 || r.r < 0 || r.b < 0 || r.sw > 0) ng(`out of the screen ${JSON.stringify(r)}`);
+    // 「記事」「画面」の小見出しごとに分かれている（キーの抜け・重複がない）
+    const groups = await p.locator('#keyhelp dl').evaluateAll(l => l.map(d => `${d.previousElementSibling.textContent.replace(/[^ぁ-んァ-ヶ一-龠]/g, '')}:${[...d.querySelectorAll('kbd')].map(k => k.textContent).join(' ')}`).join(' | '));
+    if (groups !== '記事:j k o Enter p m . Tab ↑ ↓ | 画面:/ z Esc ?') ng(`groups: ${groups}`);
     if (shots) await p.screenshot({ path: `${shots}/${name}-keyhelp.png` });
     // 後ろの記事は動かない・ピックされない
     const picks = () => p.evaluate(() => localStorage.getItem('picks'));
